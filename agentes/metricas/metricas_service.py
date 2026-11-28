@@ -14,8 +14,8 @@ from typing import Any
 from langfuse import propagate_attributes
 
 from agentes.metricas.registro_consumo import (
-    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO, ContextoConsumo, LlamadaHerramienta, TurnoAgente,
-    UsoModelo,
+    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO, ContextoConsumo, DecisionConfianzaPersona,
+    EvaluacionConfianza, LlamadaHerramienta, TurnoAgente, UsoModelo,
 )
 from agentes.metricas.repositorio_consumo import RepositorioConsumo, desde_dias
 
@@ -63,6 +63,10 @@ class MetricasService:
 
     async def registrar_herramienta(self, llamada: LlamadaHerramienta, contexto: ContextoConsumo) -> None:
         await asyncio.to_thread(self.repositorio.guardar_herramienta, llamada, contexto)
+
+    async def registrar_confianza(self, dato: EvaluacionConfianza | DecisionConfianzaPersona,
+                                  contexto: ContextoConsumo) -> None:
+        await asyncio.to_thread(self.repositorio.guardar_confianza, dato, contexto)
 
     def _enviar_a_langfuse(self, uso: UsoModelo, contexto: ContextoConsumo) -> None:
         """Una generación por respuesta del modelo. Todas las de un flujo van a la misma traza (su id sale del id

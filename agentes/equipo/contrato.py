@@ -48,6 +48,9 @@ class DefinicionAgente:
     # Model router: «liviano» si la tarea es acotada (clasificar, resumir, diagnosticar) y basta un modelo más
     # barato; «principal» si redacta o analiza a fondo. Si el liviano falla, el turno se repite con el principal.
     nivel_modelo: Literal["liviano", "principal"] = "principal"
+    # Escalado por baja confianza: si el agente declara una confianza menor, una persona revisa antes de
+    # continuar (ver agentes/analista/core/confianza.py). Más alto donde un error cuesta más.
+    umbral_confianza: float = 0.8
     # «modulo:funcion» que agrega herramientas propias del agente a su servidor MCP (opcional).
     herramienta_extra: str | None = None
     carpeta: Path = field(default=CARPETA_EQUIPO)

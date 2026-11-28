@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertaComponent } from './AlertaComponent';
 import { BotonComponent } from './BotonComponent';
-import { puedeResponder, registroInterrupcion, textoDe } from '../../flujo/interrupciones';
+import { AlertaConfianzaComponent, puedeResponder, registroInterrupcion, textoDe } from '../../flujo/interrupciones';
 import { useSesion } from '../Sesion/SesionContext';
 import { sesionApi } from '../../services/seguridadApi';
 import { useConfirmacion } from './ConfirmacionComponent';
@@ -62,7 +62,7 @@ export const WorkflowInterruptionForm = ({
       titulo: 'Confirmar decisión',
       mensaje: resultado.confirmar,
       textoConfirmar: 'Confirmar',
-      peligro: ['rechazar', 'detener'].includes(resultado.response?.decision),
+      peligro: ['rechazar', 'detener', 'manual'].includes(resultado.response?.decision),
     }))) return;
     setValidationError('');
     await onResume({ kind: interrupt.kind, interrupt_id: interrupt.interrupt_id, response: resultado.response });
@@ -77,6 +77,10 @@ export const WorkflowInterruptionForm = ({
     <form onSubmit={submit} className="workflow-human-form" aria-label="Intervención humana requerida">
       {titulo && <h3>{titulo}</h3>}
       {descripcion && <p>{descripcion}</p>}
+      {/* Escalado por baja confianza: si el agente no estaba seguro, la persona lo ve en la decisión que le toca. */}
+      {interrupt.kind !== 'baja_confianza' && (
+        <AlertaConfianzaComponent lista={interrupt.payload?.alerta_confianza ?? []} titulo="Revise con cuidado: un agente tiene baja confianza" />
+      )}
       <Campos interrupt={interrupt} valor={valor} cambiar={cambiar} puede={puede} />
 
       {validationError && <AlertaComponent type="warning" title="Revise la respuesta">{validationError}</AlertaComponent>}

@@ -5,6 +5,7 @@ import { TarjetaItemsAyudaComponent } from './TarjetaItemsAyudaComponent';
 import { EjemploHuAyudaComponent } from './EjemploHuAyudaComponent';
 import { EquipoAyudaComponent } from './EquipoAyudaComponent';
 import { ArquitecturaAyudaComponent } from './ArquitecturaAyudaComponent';
+import { GobernanzaAyudaComponent } from './GobernanzaAyudaComponent';
 import {
   ACCIONES_HISTORIA, NAVEGACION_ASISTENTE, PASOS_ASISTENTE, PENDIENTES, PRUEBAS_AUTOMATIZADAS,
 } from '../../data/ayudaDocumentacion';
@@ -40,6 +41,8 @@ const SECCIONES = [
   },
   { id: 'ejemplo', titulo: 'Ejemplo de HU generada', contenido: <EjemploHuAyudaComponent /> },
   { id: 'arquitectura', titulo: 'Arquitectura', contenido: <ArquitecturaAyudaComponent /> },
+  // Documento de gobernanza de la IA: fichas de los agentes, política de uso, baja confianza y amenazas.
+  { id: 'gobernanza', titulo: 'Gobernanza', contenido: <GobernanzaAyudaComponent /> },
   {
     id: 'pruebas',
     titulo: 'Pruebas automatizadas',

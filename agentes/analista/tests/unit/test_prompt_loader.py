@@ -1,13 +1,13 @@
 from agentes.analista.core.prompt_loader import load_prompt, verify_loaded_prompt
 
-PROMPT_REFERENCE_SHA256 = "f4a0d39f71685aef2f20cc862dafe4280cf59fac7b7c3739ab078bbaf0b04662"
+PROMPT_REFERENCE_SHA256 = "1bf75e8a1fed0e3430f73a93ae84533fee789fb8ca436c5d43923232d37c82af"
 
 
 def test_prompt_has_stable_version_hash_and_required_role_boundaries():
     snapshot = load_prompt()
     normalized = snapshot.text.casefold()
 
-    assert snapshot.version == "1.10.0"
+    assert snapshot.version == "1.11.0"
     assert snapshot.sha256 == PROMPT_REFERENCE_SHA256
     assert "no eres un generador ni aprobador" in normalized
     assert "no inventes" in normalized

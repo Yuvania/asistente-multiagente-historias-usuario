@@ -9,6 +9,8 @@ import { usePendientes } from '../../hooks/usePendientes';
 export const CATEGORIA = Object.freeze({
   por_aprobar: { texto: 'Por aprobar', clase: 'accion', accion: true },
   cambio_por_decidir: { texto: 'Cambio por decidir', clase: 'cambio', accion: true },
+  // Un agente declaró baja confianza y el flujo espera que una persona decida cómo seguir.
+  baja_confianza: { texto: 'Baja confianza', clase: 'advertencia', accion: true },
   devuelta: { texto: 'Devuelta', clase: 'advertencia', accion: false },
   rechazada: { texto: 'Rechazada', clase: 'peligro', accion: false },
   aprobada: { texto: 'Aprobada', clase: 'exito', accion: false },
@@ -43,6 +45,7 @@ export const unirNotificaciones = (porDecidir = [], avisos = []) => {
     titulo: item.titulo,
     detalle: item.tipo === 'cambio_por_decidir'
       ? 'Falta su decisión sobre el cambio.'
+      : item.tipo === 'baja_confianza' ? 'Un agente no está seguro de su resultado: decida si continúa, repite el paso o sigue a mano.'
       : `${item.creado_por ? `${item.creado_por} la envió` : 'Se envió'} para su aprobación.`,
     fecha: item.actualizado_en,
     leido: false,

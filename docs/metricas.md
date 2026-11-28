@@ -83,10 +83,13 @@ pregunta: **¿está funcionando bien ahora?** Muestra:
   | Cuota | Un error de cuota del modelo en la última hora | Crítica |
   | Costo no exacto | Llamadas con costo estimado o sin precio | Advertencia |
   | Tope de gasto | El mes pasó el 80 % (advertencia) o el 100 % (crítica); una historia detenida por su tope | Según el caso |
+  | Baja confianza | Un agente declaró una confianza menor a su umbral (escalado a una persona) | Advertencia |
 
 - **Tope de gasto:** lo gastado en el mes contra `PRESUPUESTO_MENSUAL_USD`, y el tope por historia.
 - **Latencia por paso:** mediana, 95 % y máxima del turno de cada agente y de cada fuente de conocimiento (MCP).
   Cada consulta MCP se guarda en `llamada_herramienta` (agente, herramienta, estado y duración).
+- **Confianza de los agentes:** por agente, cuántas evaluaciones, la confianza promedio, su umbral, cuántas quedaron
+  bajo el umbral y qué decidió la persona (tabla `evaluacion_confianza`; ver `docs/arquitectura.md`).
 - **Trazas:** cada creación o cambio, con su estado (terminó, con reintentos, falló o detenida por el tope), su
   duración, su costo, sus consultas y sus pasos.
 

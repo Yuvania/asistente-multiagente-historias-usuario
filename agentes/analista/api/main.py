@@ -36,8 +36,9 @@ from agentes.metricas.metricas_service import MetricasService
 from agentes.metricas.observabilidad_service import ObservabilidadService
 from agentes.metricas.presupuesto_service import PresupuestoService
 from agentes.metricas.registro_consumo import (
-    agregar_guardian, agregar_registrador, agregar_registrador_herramienta, agregar_registrador_turno,
-    quitar_guardian, quitar_registrador, quitar_registrador_herramienta, quitar_registrador_turno,
+    agregar_guardian, agregar_registrador, agregar_registrador_confianza, agregar_registrador_herramienta,
+    agregar_registrador_turno, quitar_guardian, quitar_registrador, quitar_registrador_confianza,
+    quitar_registrador_herramienta, quitar_registrador_turno,
 )
 from agentes.metricas.repositorio_consumo import RepositorioConsumo
 from agentes.pruebas.repositorio_pruebas import RepositorioPrueba
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI):
     agregar_registrador(app.state.metricas.registrar)
     agregar_registrador_turno(app.state.metricas.registrar_turno)
     agregar_registrador_herramienta(app.state.metricas.registrar_herramienta)
+    agregar_registrador_confianza(app.state.metricas.registrar_confianza)
     # Kill-switch financiero: tope de gasto por historia y por mes, revisado antes de cada llamada al modelo.
     app.state.presupuesto = PresupuestoService(repositorio_consumo)
     agregar_guardian(app.state.presupuesto)
@@ -118,6 +120,7 @@ async def lifespan(app: FastAPI):
         quitar_registrador(app.state.metricas.registrar)
         quitar_registrador_turno(app.state.metricas.registrar_turno)
         quitar_registrador_herramienta(app.state.metricas.registrar_herramienta)
+        quitar_registrador_confianza(app.state.metricas.registrar_confianza)
         quitar_guardian(app.state.presupuesto)
         await app.state.store.stop_cleanup()
         await app.state.observability.shutdown()

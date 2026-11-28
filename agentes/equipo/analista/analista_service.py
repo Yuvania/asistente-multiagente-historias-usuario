@@ -336,6 +336,8 @@ def _to_response(
         duracion_ms=duration_ms,
         prompt_version=load_prompt().version,
         plan_agente=plan or [],
+        confianza=output.confianza,
+        motivo_confianza=(output.motivo_confianza or None) and output.motivo_confianza.strip()[:400],
     )
 
 

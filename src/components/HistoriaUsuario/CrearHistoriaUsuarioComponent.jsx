@@ -12,6 +12,7 @@ import { AvanceAgentesComponent } from './crear/AvanceAgentesComponent';
 import { AsistenteHistoriaContext } from './crear/AsistenteHistoriaContext';
 import { LISTA_PASO, pasoPorId } from './crear/pasosAsistente';
 import { PASO } from './crear/constantesAsistente';
+import { WorkflowInterruptionForm } from '../Comun/WorkflowInterruptionForm';
 import '../Comun/workflow-panels.scss';
 
 // Asistente para crear una historia (capas):
@@ -45,6 +46,7 @@ const CrearHistoriaUsuarioContenido = () => {
     workflowError,
     workflowErrorStatus,
     workflowResponse,
+    resumeWorkflowInterrupt,
   } = asistente;
   const PasoActivoComponent = pasoPorId(activeStep)?.Componente;
 
@@ -187,6 +189,11 @@ const CrearHistoriaUsuarioContenido = () => {
               </div>
             )}
           </AlertaComponent>
+        )}
+
+        {/* Escalado por baja confianza: el flujo se detuvo antes del siguiente agente y espera a la persona. */}
+        {!isProcessing && workflowResponse?.interrupt?.kind === 'baja_confianza' && (
+          <WorkflowInterruptionForm interrupt={workflowResponse.interrupt} onResume={resumeWorkflowInterrupt} busy={workflowBusy} />
         )}
 
         {!isProcessing && (

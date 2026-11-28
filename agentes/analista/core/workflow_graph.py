@@ -21,6 +21,10 @@ from agentes.analista.core.conversation_store import ConversationStore, StoreErr
 from agentes.analista.core.models import AgentTurnResponse, SendMessageRequest, QuestionState
 from agentes.metricas.registro_consumo import MODO_CAMBIO, MODO_CREACION, contexto_consumo
 from agentes.analista.core.reintento import con_reintento
+from agentes.analista.core.confianza import (
+    ConfianzaDecisionSubmission, DecisionConfianza, evaluar as evaluar_confianza, registrar_decision,
+    reemplazar_alerta,
+)
 from agentes.analista.core.aviso_fallo import TIPO_AVISO_FALLO, agente_del_error, detalle_fallo, es_fallo_de_agente
 from agentes.analista.core.observability import Observability
 from agentes.analista.core.prompt_loader import load_prompt
@@ -320,7 +324,10 @@ def build_workflow_graph(
             ) if key in approved_story
         }
         _trace_stage(observability, state, stage=WorkflowStage.CHANGE_MANAGER, agent=AgentId.CHANGE_MANAGER)
+        # Lo que sigue ya es una persona (la decisión del cambio): la alerta se muestra ahí, sin otra pausa.
+        alerta = await evaluar_confianza(AgentId.CHANGE_MANAGER.value, recommendation, pausa=False)
         return {
+            "alerta_confianza": reemplazar_alerta(state.get("alerta_confianza"), AgentId.CHANGE_MANAGER.value, alerta),
             "approved_story_context": context,
             "change_recommendation": recommendation.model_dump(mode="json"),
             "current_stage": WorkflowStage.HUMAN_DECISION,
@@ -332,6 +339,7 @@ def build_workflow_graph(
         recommendation = ChangeRecommendation.model_validate(state.get("change_recommendation"))
         raw_decision = interrupt({
             "kind": "change_decision",
+            "alerta_confianza": state.get("alerta_confianza") or [],
             "recommendation": recommendation.model_dump(mode="json"),
             "decisions": [item.value for item in ChangeDecision],
             "lesson_decisions": ["aprobar", "rechazar"],
@@ -445,6 +453,74 @@ def build_workflow_graph(
         _trace_stage(observability, state, stage=WorkflowStage.APPLY_DECISION, agent=AgentId.CHANGE_MANAGER)
         return updates
 
+    async def _con_confianza(state: WorkflowState, updates: dict[str, Any], salida: Any, *, nodo: str,
+                             agente: AgentId, etapa: WorkflowStage) -> dict[str, Any]:
+        """Escalado por baja confianza. Si lo que sigue es otro agente, pausa para que una persona decida; si ya
+        sigue una persona (Negocio), la alerta viaja en esa decisión."""
+        siguiente_es_agente = updates.get("status") == WorkflowStatus.RUNNING
+        alerta = await evaluar_confianza(agente.value, salida, pausa=siguiente_es_agente)
+        updates["alerta_confianza"] = reemplazar_alerta(state.get("alerta_confianza"), agente.value, alerta)
+        updates["pausa_confianza"] = None
+        if alerta and siguiente_es_agente:
+            updates["pausa_confianza"] = {
+                "nodo": nodo, "etapa": etapa.value, "agente": agente.value,
+                "etapa_siguiente": WorkflowStage(updates["current_stage"]).value,
+                "agente_siguiente": AgentId(updates["active_agent"]).value,
+                "estado_siguiente": WorkflowStatus(updates["status"]).value,
+            }
+            updates.update({
+                "current_stage": WorkflowStage.CONFIDENCE_REVIEW, "active_agent": agente,
+                "status": WorkflowStatus.INTERRUPTED,
+            })
+        return updates
+
+    async def confidence_review_node(state: WorkflowState) -> dict[str, Any]:
+        """Pausa: un agente declaró baja confianza y lo que seguía era otro agente. Una persona decide."""
+        pausa = dict(state.get("pausa_confianza") or {})
+        alerta = [item for item in state.get("alerta_confianza") or [] if item.get("agente") == pausa.get("agente")]
+        raw = interrupt({
+            "kind": "baja_confianza",
+            "alerta_confianza": alerta,
+            "decisions": [item.value for item in DecisionConfianza],
+        })
+        decision = ConfianzaDecisionSubmission.model_validate(raw)
+        await registrar_decision(pausa.get("agente", ""), decision.decision)
+        _trace_stage(observability, state, stage=WorkflowStage.CONFIDENCE_REVIEW, agent=AgentId(pausa["agente"]))
+        updates: dict[str, Any] = {
+            "pausa_confianza": None,
+            "decision_confianza": {**decision.model_dump(mode="json"), "agente": pausa.get("agente"),
+                                   "nodo": pausa.get("nodo")},
+            # La persona ya vio esta alerta: no se repite en la próxima decisión.
+            "alerta_confianza": reemplazar_alerta(state.get("alerta_confianza"), pausa.get("agente", ""), None),
+        }
+        if decision.decision == DecisionConfianza.CONTINUAR:
+            updates.update({
+                "current_stage": WorkflowStage(pausa["etapa_siguiente"]),
+                "active_agent": AgentId(pausa["agente_siguiente"]),
+                "status": WorkflowStatus(pausa["estado_siguiente"]),
+            })
+        elif decision.decision == DecisionConfianza.REPETIR:
+            updates.update({
+                "current_stage": WorkflowStage(pausa["etapa"]), "active_agent": AgentId(pausa["agente"]),
+                "status": WorkflowStatus.RUNNING,
+            })
+        else:
+            nombre = (alerta[0]["nombre"] if alerta else "Un agente")
+            updates.update({
+                "current_stage": WorkflowStage(pausa["etapa"]), "active_agent": AgentId(pausa["agente"]),
+                "status": WorkflowStatus.CANCELLED,
+                "completion_reason": (f"Se detuvo el flujo para terminar la historia en modo manual: {nombre} "
+                                      "tenía baja confianza."),
+            })
+        return updates
+
+    def _limpiar_alerta(nodo: Callable[[WorkflowState], dict[str, Any]]) -> Callable[[WorkflowState], dict[str, Any]]:
+        """Después de una decisión humana, las alertas de confianza que vio esa persona ya quedaron atendidas."""
+        def envuelto(state: WorkflowState) -> dict[str, Any]:
+            return {**nodo(state), "alerta_confianza": []}
+        envuelto.__name__ = nodo.__name__
+        return envuelto
+
     async def analyst_node(state: WorkflowState) -> dict[str, Any]:
         response = AgentTurnResponse.model_validate(await call_analyst(state))
         pending = [question.model_dump(mode="json") for question in response.preguntas
@@ -462,7 +538,7 @@ def build_workflow_graph(
             # Fail closed: without an open question there is no valid Business interrupt to resume.
             stage, agent, status = WorkflowStage.ANALYST, AgentId.ANALYST, WorkflowStatus.FAILED
         _trace_stage(observability, state, stage=WorkflowStage.ANALYST, agent=AgentId.ANALYST)
-        return {
+        updates = {
             "analyst_response": response.model_dump(mode="json"),
             "analyst_ready": ready,
             "pending_questions": pending,
@@ -471,6 +547,8 @@ def build_workflow_graph(
             "status": status,
             "completion_reason": None if ready or pending else "El Analista reportó vacíos sin preguntas pendientes.",
         }
+        return await _con_confianza(state, updates, response, nodo="analyst", agente=AgentId.ANALYST,
+                                    etapa=WorkflowStage.ANALYST)
 
     def wait_for_business(state: WorkflowState) -> dict[str, Any]:
         """Una sola ronda para Negocio: las preguntas del Analista y las decisiones del Asesor, juntas."""
@@ -478,6 +556,7 @@ def build_workflow_graph(
         lista_decision = list(state.get("decisiones_pendientes", []))
         payload = {
             "kind": "business_answers",
+            "alerta_confianza": state.get("alerta_confianza") or [],
             "questions": [*lista_analista, *lista_decision],
             "impacto_negocio": (state.get("technical_assessment") or {}).get("impacto_negocio", []),
             "max_answer_chars": 1000,
@@ -574,7 +653,10 @@ def build_workflow_graph(
         stage = WorkflowStage.WRITER if should_correct else WorkflowStage.PO_APPROVAL
         workflow_status = WorkflowStatus.RUNNING if should_correct else WorkflowStatus.INTERRUPTED
         _trace_stage(observability, state, stage=WorkflowStage.REVIEW, agent=AgentId.WRITER_REVIEWER)
+        # Si vuelve a redactar, la confianza de esta pasada no aplica; si va al PO, él ve la alerta al decidir.
+        alerta = None if should_correct else await evaluar_confianza(AgentId.WRITER_REVIEWER.value, result, pausa=False)
         return {
+            "alerta_confianza": reemplazar_alerta(state.get("alerta_confianza"), AgentId.WRITER_REVIEWER.value, alerta),
             "draft_story": revised_story.model_dump(mode="json"),
             "review_observations": observations,
             "ultima_revision": list(result.observations),
@@ -604,7 +686,7 @@ def build_workflow_graph(
             stage, agent, status = WorkflowStage.WRITER, AgentId.WRITER_REVIEWER, WorkflowStatus.RUNNING
         else:
             stage, agent, status = WorkflowStage.ANALYST, AgentId.ANALYST, WorkflowStatus.FAILED
-        return {
+        updates = {
             "technical_assessment": assessment.model_dump(mode="json"),
             "asesor_ejecutado": True,
             "impact_decisions": [],
@@ -613,11 +695,14 @@ def build_workflow_graph(
             "active_agent": agent,
             "status": status,
         }
+        return await _con_confianza(state, updates, assessment, nodo="technical_advisor",
+                                    agente=AgentId.TECHNICAL_ADVISOR, etapa=WorkflowStage.TECHNICAL_ADVISOR)
 
     def po_approval_node(state: WorkflowState) -> dict[str, Any]:
         """Wait for an explicit, validated human decision before taking any write path."""
         raw_decision = interrupt({
             "kind": "product_owner_approval",
+            "alerta_confianza": state.get("alerta_confianza") or [],
             "story": state.get("draft_story"),
             "review_observations": state.get("review_observations", []),
             "ultima_revision": state.get("ultima_revision", []),
@@ -793,20 +878,46 @@ def build_workflow_graph(
         FlowMode.PRE_GROOMING.value: "prepare_pre_grooming",
         FlowMode.POST_GROOMING.value: "prepare_post_grooming",
     })
+    ruta_analista = (_siguiente_del_analista, {
+        "asesor": "technical_advisor", "negocio": "business_wait", "redactor": "writer",
+        "vacios": "hold_for_unresolved_gaps",
+    })
+    ruta_asesor = (_siguiente_del_asesor, {
+        "negocio": "business_wait", "redactor": "writer", "vacios": "hold_for_unresolved_gaps",
+    })
+    # Para «continuar» después de una pausa por baja confianza: a dónde iba cada agente.
+    ruta_original = {"analyst": ruta_analista, "technical_advisor": ruta_asesor}
+
+    def _con_pausa(ruta: tuple[Callable[[Mapping[str, Any]], str], dict[str, str]]) -> Ruta:
+        funcion, destino = ruta
+        return Ruta(lambda state: "confianza" if state.get("pausa_confianza") else funcion(state),
+                    {**destino, "confianza": "revision_confianza"})
+
+    def _despues_de_confianza(state: Mapping[str, Any]) -> str:
+        decision = state.get("decision_confianza") or {}
+        nodo = decision.get("nodo")
+        if decision.get("decision") == DecisionConfianza.REPETIR.value:
+            return nodo
+        if decision.get("decision") == DecisionConfianza.MANUAL.value or nodo not in ruta_original:
+            return "fin"
+        funcion, destino = ruta_original[nodo]
+        return destino[funcion(state)]
+
     lista_paso = [
         # Creación de una HU (pre-grooming)
         Paso("prepare_pre_grooming", prepare_pre_grooming,
              Ruta(lambda state: "analista" if state.get("execute_agents") else "fin",
                   {"analista": "analyst", "fin": FIN}),
              "Valida la solicitud de creación."),
-        Paso("analyst", analyst_node, Ruta(_siguiente_del_analista, {
-            "asesor": "technical_advisor", "negocio": "business_wait", "redactor": "writer",
-            "vacios": "hold_for_unresolved_gaps",
-        }), "Agente Analista: aclara los vacíos del requerimiento; lo que es del sistema lo pasa al Asesor."),
-        Paso("technical_advisor", technical_advisor_node, Ruta(_siguiente_del_asesor, {
-            "negocio": "business_wait", "redactor": "writer", "vacios": "hold_for_unresolved_gaps",
-        }), "Asesor Técnico: revisa el sistema y agrega sus decisiones a las preguntas para Negocio."),
-        Paso("business_wait", wait_for_business, Ruta(
+        Paso("analyst", analyst_node, _con_pausa(ruta_analista),
+             "Agente Analista: aclara los vacíos del requerimiento; lo que es del sistema lo pasa al Asesor."),
+        Paso("technical_advisor", technical_advisor_node, _con_pausa(ruta_asesor),
+             "Asesor Técnico: revisa el sistema y agrega sus decisiones a las preguntas para Negocio."),
+        Paso("revision_confianza", confidence_review_node, Ruta(_despues_de_confianza, {
+            "analyst": "analyst", "technical_advisor": "technical_advisor", "business_wait": "business_wait",
+            "writer": "writer", "hold_for_unresolved_gaps": "hold_for_unresolved_gaps", "fin": FIN,
+        }), "Pausa: un agente tiene baja confianza; la persona decide continuar, repetir el paso o seguir a mano."),
+        Paso("business_wait", _limpiar_alerta(wait_for_business), Ruta(
             lambda state: "analista" if state.get("current_stage") == WorkflowStage.ANALYST else "redactor",
             {"analista": "analyst", "redactor": "writer"},
         ), "Pausa: Negocio responde en una sola ronda las preguntas del Analista y las decisiones del Asesor."),
@@ -816,7 +927,7 @@ def build_workflow_graph(
              Ruta(lambda state: "corregir" if state.get("review_requires_correction") else "aprobar",
                   {"corregir": "writer", "aprobar": "aprobacion_po"}),
              "Redactor-Revisor: revisa la historia (hasta dos rondas)."),
-        Paso("aprobacion_po", po_approval_node,
+        Paso("aprobacion_po", _limpiar_alerta(po_approval_node),
              Ruta(lambda state: state["po_route"], {
                  "analyst": "analyst", "writer": "writer", "technical_advisor": "technical_advisor",
                  "repository": "repositorio", "end": FIN,
@@ -832,7 +943,7 @@ def build_workflow_graph(
              "Valida la solicitud de cambio."),
         Paso("change_manager", change_manager_node, "human_change_decision",
              "Gestor de Cambios: compara con la HU aprobada y recomienda."),
-        Paso("human_change_decision", human_change_decision_node,
+        Paso("human_change_decision", _limpiar_alerta(human_change_decision_node),
              Ruta(lambda state: state["change_route"],
                   {"apply": "apply_change_decision", "analyze": "analyst", "end": FIN}),
              "Pausa: el Product Owner decide sobre el cambio."),
@@ -1092,6 +1203,7 @@ class WorkflowRuntime:
         "business_answers": "Las preguntas para Negocio están listas para responder.",
         "product_owner_approval": "La historia está lista y espera la aprobación del Product Owner.",
         "change_decision": "La recomendación del Gestor de Cambios está lista para decidir.",
+        "baja_confianza": "Un agente tiene baja confianza y espera su decisión antes de continuar.",
     }
 
     def avisar_lista(self, workflow_id: UUID) -> None:
@@ -1264,6 +1376,8 @@ class WorkflowRuntime:
         current_stage = current.values.get("current_stage")
         if current_stage == WorkflowStage.PO_APPROVAL:
             submission = POApprovalSubmission.model_validate(answers)
+        elif current_stage == WorkflowStage.CONFIDENCE_REVIEW:
+            submission = ConfianzaDecisionSubmission.model_validate(answers)
         elif current_stage == WorkflowStage.HUMAN_DECISION:
             submission = ChangeDecisionSubmission.model_validate(answers)
         else:

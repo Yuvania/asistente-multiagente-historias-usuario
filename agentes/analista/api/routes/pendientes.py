@@ -1,7 +1,8 @@
 """Notificaciones de la persona (pantalla «Notificaciones»): lo que espera su decisión y los avisos sobre sus historias.
 
 - Espera su decisión: sale de los flujos guardados (``espera``) según las acciones de la persona:
-  con «Aprobar historia», las historias por aprobar; con «Decidir sobre un cambio», los cambios por decidir.
+  con «Aprobar historia», las historias por aprobar; con «Decidir sobre un cambio», los cambios por decidir; y
+  las pausas por baja confianza de un agente, a quien lleva la historia.
 - Avisos: su historia fue aprobada, devuelta (con el motivo) o rechazada. Se marcan como leídos (uno o todos)
   y siguen en la lista, con menos énfasis, entre los últimos 30.
 - total: lo que espera decisión más los avisos sin leer (el número del menú).
@@ -20,8 +21,10 @@ router = APIRouter()
 _ID = r"^[0-9a-fA-F-]{36}$"
 # Qué espera cada flujo → acción que hace falta para decidir y cómo se le llama a la persona.
 _POR_DECIDIR = {
-    "product_owner_approval": (ACCION.HISTORIA_APROBAR, "por_aprobar"),
-    "change_decision": (ACCION.CAMBIO_DECIDIR, "cambio_por_decidir"),
+    "product_owner_approval": ((ACCION.HISTORIA_APROBAR,), "por_aprobar"),
+    "change_decision": ((ACCION.CAMBIO_DECIDIR,), "cambio_por_decidir"),
+    # Escalado por baja confianza: le llega a quien lleva la historia (basta una de estas acciones).
+    "baja_confianza": ((ACCION.HISTORIA_CREAR, ACCION.HISTORIA_APROBAR, ACCION.CAMBIO_DECIDIR), "baja_confianza"),
 }
 
 
@@ -36,7 +39,7 @@ def listar_pendiente(request: Request, usuario: Annotated[dict[str, Any], Depend
     por_decidir = []
     for flujo in lista_flujo:
         regla = _POR_DECIDIR.get(flujo.get("espera") or "")
-        if regla and regla[0] in usuario["acciones"]:
+        if regla and any(codigo in usuario["acciones"] for codigo in regla[0]):
             por_decidir.append({
                 "tipo": regla[1], "workflow_id": flujo["id"], "titulo": flujo.get("titulo") or "Sin título",
                 "modo": flujo.get("modo"), "creado_por": flujo.get("creado_por"),

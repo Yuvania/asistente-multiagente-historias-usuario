@@ -420,3 +420,25 @@ def test_la_api_explica_el_tope_y_no_ofrece_reintentar():
 
     error = _translate_runtime_error(OpenCodeClientError("PRESUPUESTO_AGOTADO", "Esta historia alcanzó su tope de gasto."))
     assert (error.status_code, error.retryable, error.message) == (429, False, "Esta historia alcanzó su tope de gasto.")
+
+
+# --- Escalado por baja confianza en Observabilidad -------------------------------------------------------
+def test_confianza_por_agente_y_alerta_de_casos_escalados(repositorio):
+    from agentes.metricas.registro_consumo import DecisionConfianzaPersona, EvaluacionConfianza
+
+    repositorio.guardar_confianza(EvaluacionConfianza("analista", 0.9, 0.8, baja=False, pausa=False), _flujo("A"))
+    repositorio.guardar_confianza(EvaluacionConfianza("analista", 0.5, 0.8, baja=True, pausa=True), _flujo("A"))
+    repositorio.guardar_confianza(EvaluacionConfianza("analista", 0.4, 0.8, baja=True, pausa=True), _flujo("B"))
+    repositorio.guardar_confianza(EvaluacionConfianza("redactor_revisor", None, 0.9, baja=False, pausa=False), _flujo("A"))
+    repositorio.guardar_confianza(DecisionConfianzaPersona("analista", "repetir"), _flujo("A"))
+    repositorio.guardar(_uso("b", 0.01), _flujo("B"))
+
+    panel = ObservabilidadService(repositorio, PresupuestoService(repositorio)).panel("7")
+    analista = next(item for item in panel["confianza"] if item["agente"] == "analista")
+    assert (analista["evaluaciones"], analista["promedio"], analista["bajas"], analista["decision"]) == (3, 0.6, 2, {"repetir": 1})
+    redactor = next(item for item in panel["confianza"] if item["agente"] == "redactor_revisor")
+    assert (redactor["sin_dato"], redactor["promedio"]) == (1, None)
+    alerta = next(item for item in panel["alerta"] if item["id"] == "baja_confianza")
+    assert alerta["titulo"].startswith("2 caso(s)")
+    assert "1 espera(n)" in alerta["detalle"]
+    assert alerta["lista"] == [{"workflow_id": "B", "titulo": "Historia B"}]

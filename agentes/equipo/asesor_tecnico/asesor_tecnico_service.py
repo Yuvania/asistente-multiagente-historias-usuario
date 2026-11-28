@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentes.analista.core.presupuesto_evidencia import ajustar_fuente, estimar_token
 from agentes.analista.core.agent_registry import AgentId
+from agentes.analista.core.models import campo_confianza, campo_motivo_confianza
 from agentes.analista.core.ciclo_agente import ResultadoCiclo, ejecutar_ciclo
 from agentes.analista.core.opencode_client import OpenCodeClient
 from agentes.analista.core.workflow_models import (
@@ -58,6 +59,8 @@ class _TechnicalAdviceDraft(BaseModel):
     risks: list[EvidenceReference] = Field(default_factory=list, max_length=30)
     critical_processes: list[EvidenceReference] = Field(default_factory=list, max_length=30)
     uncertainties: list[str] = Field(default_factory=list, max_length=20)
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
 
 _PROMPT = ChatPromptTemplate.from_messages([

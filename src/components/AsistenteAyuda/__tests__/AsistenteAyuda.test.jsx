@@ -109,7 +109,21 @@ describe('página de Ayuda', () => {
     // Agentes y Tecnologías ya no son pestañas aparte.
     expect(screen.queryByRole('tab', { name: /Los agentes/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Tecnologías/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getAllByRole('tab')).toHaveLength(8);
+
+    // Gobernanza: el documento con la ficha de cada agente, la política de uso, la baja confianza y las amenazas.
+    await user.click(screen.getByRole('tab', { name: /Gobernanza/ }));
+    const gobernanza = screen.getByRole('tabpanel');
+    expect(within(within(gobernanza).getByRole('navigation', { name: 'Contenido de Gobernanza' })).getAllByRole('link')
+      .map((enlace) => enlace.textContent))
+      .toEqual(['Principio', 'Fichas de los agentes', 'Política de uso', 'Baja confianza', 'Amenazas', 'Quién decide']);
+    ['Agente Analista', 'Asesor Técnico', 'Redactor-Revisor', 'Gestor de Cambios', 'Agente de Pruebas'].forEach((agente) => {
+      expect(within(gobernanza).getByText(agente)).toBeInTheDocument();
+    });
+    ['Lo pueden hacer solos', 'Necesitan a una persona', 'Está prohibido', 'Inyección de instrucciones (prompt injection)',
+      'Cadena de suministro de MCP', '3. Alerta a la persona responsable'].forEach((titulo) => {
+      expect(within(gobernanza).getByRole('heading', { name: titulo })).toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('tab', { name: /Por definir/ }));
     expect(screen.getByRole('heading', { name: 'Bitácora de seguridad' })).toBeInTheDocument();

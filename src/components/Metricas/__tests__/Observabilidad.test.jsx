@@ -22,6 +22,10 @@ const PANEL = {
   latencia_herramienta: [
     { herramienta: 'consultar_glosario', nombre: 'Glosario', cantidad: 9, p50_ms: 120, p95_ms: 900, maxima_ms: 900, fallidas: 0 },
   ],
+  confianza: [
+    { agente: 'redactor_revisor', nombre: 'Redactor-Revisor', evaluaciones: 4, sin_dato: 0, promedio: 0.88, umbral: 0.9, bajas: 2,
+      decision: { en_decision_humana: 1, repetir: 1 } },
+  ],
   traza: [
     {
       workflow_id: 'w1', titulo: 'Consulta de saldos', modo: 'creacion', estado: 'con_reintento', inicio: '2026-11-28T10:00:00.000+00:00',
@@ -59,6 +63,10 @@ describe('ObservabilidadComponent', () => {
     const asesor = within(agente).getByRole('rowheader', { name: 'Asesor Técnico' }).closest('tr');
     expect(within(asesor).getAllByText('03:20')).toHaveLength(2);
     expect(within(screen.getByRole('table', { name: 'Latencia por fuente' })).getByRole('rowheader', { name: 'Glosario' })).toBeInTheDocument();
+
+    const confianza = within(screen.getByRole('table', { name: 'Confianza por agente' })).getByRole('rowheader', { name: 'Redactor-Revisor' }).closest('tr');
+    expect(within(confianza).getByText('88 %')).toBeInTheDocument();
+    expect(within(confianza).getByText('1 lo vio en su decisión · 1 repitió')).toBeInTheDocument();
 
     const trazas = screen.getByRole('list', { name: 'Trazas' });
     expect(within(trazas).getByText('Terminó con reintentos')).toBeInTheDocument();

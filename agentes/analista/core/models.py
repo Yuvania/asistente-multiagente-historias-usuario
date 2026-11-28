@@ -3,12 +3,32 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator, model_validator
 
 from agentes.analista.core.opencode_compat import is_supported_opencode_version
+
+
+# Escalado por baja confianza (ver agentes/analista/core/confianza.py): lo que se le pide a cada agente.
+DESCRIPCION_CONFIANZA = (
+    "Qué tan seguro estás, de 0 a 1, de que tu salida se apoya en la evidencia recibida y no en suposiciones. "
+    "1 = todo está respaldado; 0,5 = falta información importante. Sé honesto: una confianza baja no es un "
+    "error, hace que una persona revise antes de continuar."
+)
+DESCRIPCION_MOTIVO = (
+    "En una o dos oraciones, en lenguaje de negocio: qué te falta o qué no pudiste confirmar. Vacío si la "
+    "confianza es alta."
+)
+
+
+def campo_confianza() -> Any:
+    return Field(default=None, ge=0, le=1, description=DESCRIPCION_CONFIANZA)
+
+
+def campo_motivo_confianza() -> Any:
+    return Field(default=None, max_length=400, description=DESCRIPCION_MOTIVO)
 
 
 class ContractModel(BaseModel):
@@ -212,6 +232,9 @@ class AgentTurnResponse(ContractModel):
     supuesto_validar_po: list[str] = Field(default_factory=list, max_length=50)
     # Temas que verifica el Asesor Técnico en el código; no son preguntas para Negocio.
     para_asesor: list[str] = Field(default_factory=list, max_length=20)
+    # Escalado por baja confianza: lo que declaró el Analista (None si no lo informó).
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
     @field_validator("respuesta_markdown")
     @classmethod

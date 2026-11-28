@@ -4,7 +4,9 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from langchain_core.output_parsers import PydanticOutputParser
 
-from agentes.analista.core.models import Analysis, QuestionCategory, QuestionState
+from agentes.analista.core.models import (
+    Analysis, QuestionCategory, QuestionState, campo_confianza, campo_motivo_confianza,
+)
 
 
 class AgentQuestionOutput(BaseModel):
@@ -43,6 +45,8 @@ class AgentOutput(BaseModel):
     # Temas que solo se resuelven revisando el sistema (dónde más aparece un dato, qué módulos lo usan):
     # no se le preguntan a Negocio, los verifica el Asesor Técnico.
     para_asesor: list[str] = Field(default_factory=list, max_length=20)
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
     @field_validator("para_asesor")
     @classmethod

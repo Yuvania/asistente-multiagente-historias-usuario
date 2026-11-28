@@ -116,6 +116,38 @@ const TablaLatencia = ({ lista, etiqueta, columna, clave, extra }) => (
   </div>
 );
 
+const NOMBRE_DECISION = { continuar: 'continuó', repetir: 'repitió', manual: 'pasó a manual', en_decision_humana: 'lo vio en su decisión' };
+const pct = (valor) => (valor === null || valor === undefined ? '—' : `${Math.round(valor * 100)} %`);
+
+// Escalado por baja confianza: qué tan seguros dicen estar los agentes y qué decidió la gente cuando no lo estaban.
+const TablaConfianza = ({ lista }) => (
+  <div className="metricas__tabla-contenedor">
+    <table className="metricas__tabla" aria-label="Confianza por agente">
+      <thead>
+        <tr>
+          <th scope="col">Agente</th><th scope="col" className="metricas__numero">Evaluaciones</th>
+          <th scope="col" className="metricas__numero">Promedio</th><th scope="col" className="metricas__numero">Umbral</th>
+          <th scope="col" className="metricas__numero">Bajo el umbral</th><th scope="col">Qué decidió la persona</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lista.map((item) => (
+          <tr key={item.agente}>
+            <th scope="row" data-etiqueta="Agente" className="metricas__fila-nombre">{item.nombre}</th>
+            <td data-etiqueta="Evaluaciones" className="metricas__numero">{item.evaluaciones}</td>
+            <td data-etiqueta="Promedio" className="metricas__numero">{pct(item.promedio)}</td>
+            <td data-etiqueta="Umbral" className="metricas__numero">{pct(item.umbral)}</td>
+            <td data-etiqueta="Bajo el umbral" className={`metricas__numero ${item.bajas > 0 ? 'metricas__alerta' : ''}`}>{item.bajas}</td>
+            <td data-etiqueta="Qué decidió la persona">
+              {Object.entries(item.decision ?? {}).map(([decision, cantidad]) => `${cantidad} ${NOMBRE_DECISION[decision] ?? decision}`).join(' · ') || '—'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
 const Traza = ({ traza }) => {
   const [abierta, setAbierta] = useState(false);
   const idPasos = `traza-${traza.workflow_id}`;
@@ -183,7 +215,7 @@ export const ObservabilidadComponent = () => {
         <p className="metricas__nota">
           Umbrales: una historia que cuesta más del doble del promedio de 30 días, un paso de más de 3 minutos, un agente
           con más de 10 % de fallos en 24 horas (mínimo 5 turnos), un error de cuota en la última hora y llamadas con costo
-          estimado o sin precio.
+          estimado o sin precio, y casos de baja confianza escalados a una persona.
         </p>
       </section>
 
@@ -201,6 +233,17 @@ export const ObservabilidadComponent = () => {
           ? <TablaLatencia lista={panel.latencia_herramienta} etiqueta="Latencia por fuente" columna="Fuente" clave="herramienta"
             extra={{ titulo: 'Sin respuesta', campo: 'fallidas' }} />
           : <p className="metricas__vacio">{cargando ? 'Consultando…' : 'Sin datos.'}</p>}
+      </section>
+
+      <section className="metricas__tarjeta" aria-labelledby="observabilidad-confianza">
+        <h2 id="observabilidad-confianza" className="metricas__subtitulo">Confianza de los agentes</h2>
+        <p className="metricas__nota">
+          Cada agente dice qué tan seguro está de su resultado. Si queda bajo su umbral, una persona decide antes de seguir:
+          continuar, repetir el paso o terminar la historia a mano.
+        </p>
+        {(panel?.confianza?.length ?? 0) > 0
+          ? <TablaConfianza lista={panel.confianza} />
+          : <p className="metricas__vacio">{cargando ? 'Consultando…' : 'Sin evaluaciones en este periodo.'}</p>}
       </section>
 
       <section className="metricas__tarjeta" aria-labelledby="observabilidad-traza">

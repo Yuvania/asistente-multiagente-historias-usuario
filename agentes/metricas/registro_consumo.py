@@ -96,6 +96,31 @@ class LlamadaHerramienta:
     creado_en: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="milliseconds"))
 
 
+# La persona revisó la alerta en la decisión que ya le tocaba (Negocio, el PO o el cambio): no hubo pausa extra.
+DECISION_EN_PERSONA = "en_decision_humana"
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluacionConfianza:
+    """La confianza que declaró un agente contra su umbral. Sin el texto del motivo (contenido del modelo)."""
+
+    agente: str
+    confianza: float | None  # None: el agente no la informó
+    umbral: float
+    baja: bool
+    pausa: bool
+    decision: str | None = None
+    creado_en: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="milliseconds"))
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionConfianzaPersona:
+    """Lo que decidió la persona ante una pausa por baja confianza: continuar, repetir o manual."""
+
+    agente: str
+    decision: str
+
+
 class PresupuestoAgotadoError(RuntimeError):
     """Kill-switch financiero: la historia o el mes alcanzaron su tope de gasto. El flujo se congela y pasa
     a una persona; no se reintenta solo."""
@@ -119,6 +144,7 @@ ALCANCE_MES = "mes"
 Registrador = Callable[[UsoModelo, ContextoConsumo], Awaitable[None]]
 RegistradorTurno = Callable[[TurnoAgente, ContextoConsumo], Awaitable[None]]
 RegistradorHerramienta = Callable[[LlamadaHerramienta, ContextoConsumo], Awaitable[None]]
+RegistradorConfianza = Callable[[EvaluacionConfianza | DecisionConfianzaPersona, ContextoConsumo], Awaitable[None]]
 # Revisa el presupuesto antes de cada llamada al modelo; lanza PresupuestoAgotadoError si se pasó.
 Guardian = Callable[[ContextoConsumo], Awaitable[None]]
 
@@ -127,6 +153,7 @@ _lista_registrador: list[Registrador] = []
 _lista_registrador_turno: list[RegistradorTurno] = []
 _lista_registrador_herramienta: list[RegistradorHerramienta] = []
 _lista_guardian: list[Guardian] = []
+_lista_registrador_confianza: list[RegistradorConfianza] = []
 
 
 @contextmanager
@@ -208,6 +235,37 @@ async def registrar_herramienta(llamada: LlamadaHerramienta) -> None:
             logger.warning("herramienta_no_registrada", extra={
                 "event": "herramienta_no_registrada", "error": type(exc).__name__, "agente": llamada.agente,
             })
+
+
+def agregar_registrador_confianza(registrador: RegistradorConfianza) -> None:
+    if registrador not in _lista_registrador_confianza:
+        _lista_registrador_confianza.append(registrador)
+
+
+def quitar_registrador_confianza(registrador: RegistradorConfianza) -> None:
+    if registrador in _lista_registrador_confianza:
+        _lista_registrador_confianza.remove(registrador)
+
+
+async def _entregar_confianza(dato: EvaluacionConfianza | DecisionConfianzaPersona) -> None:
+    contexto = _contexto.get()
+    for registrador in list(_lista_registrador_confianza):
+        try:
+            await registrador(dato, contexto)
+        except Exception as exc:
+            logger.warning("confianza_no_registrada", extra={
+                "event": "confianza_no_registrada", "error": type(exc).__name__, "agente": dato.agente,
+            })
+
+
+async def registrar_confianza(evaluacion: EvaluacionConfianza) -> None:
+    """Entrega la confianza declarada por un agente (para Observabilidad). Nunca detiene el flujo."""
+    await _entregar_confianza(evaluacion)
+
+
+async def registrar_decision_confianza(decision: DecisionConfianzaPersona) -> None:
+    """Entrega la decisión de la persona ante una pausa por baja confianza. Nunca detiene el flujo."""
+    await _entregar_confianza(decision)
 
 
 def agregar_guardian(guardian: Guardian) -> None:

@@ -171,3 +171,15 @@ def test_la_regla_del_menu_de_dos_niveles_esta_documentada_y_probada():
     assert "el menú no pasa de 2 niveles: grupo › opción" in prueba
     skill = (RAIZ / ".claude" / "skills" / "agregar-ruta" / "SKILL.md").read_text(encoding="utf-8")
     assert "máximo 2 niveles" in skill
+
+
+def test_la_gobernanza_tiene_la_ficha_de_cada_agente_y_su_umbral():
+    """Ayuda › Gobernanza (src/data/ayudaGobernanza.js): una ficha por agente, con su umbral de confianza vigente."""
+    gobernanza = (RAIZ / "src" / "data" / "ayudaGobernanza.js").read_text(encoding="utf-8")
+    for definicion in DEFINICION:
+        assert f"nombre: '{definicion.nombre}'" in gobernanza, \
+            f"Falta la ficha de «{definicion.nombre}» en Ayuda › Gobernanza (src/data/ayudaGobernanza.js)."
+        if definicion.id != "probador":
+            umbral = f"{definicion.umbral_confianza:g}".replace(".", ",")
+            bloque = gobernanza.split(f"nombre: '{definicion.nombre}'", 1)[1].split("nombre: '", 1)[0]
+            assert f"umbral: '{umbral}" in bloque, f"El umbral de «{definicion.nombre}» en la Gobernanza no es {umbral}."

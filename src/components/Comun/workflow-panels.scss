@@ -29,6 +29,17 @@
   background: var(--color-bg);
 }
 
+// Escalado por baja confianza: el aviso lleva texto, no solo color.
+.workflow-human-form__confianza {
+  padding: 0.75rem;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 8px;
+  color: var(--color-warning-text);
+  background: var(--color-warning-light);
+
+  ul { margin: 0.4rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.3rem; }
+}
+
 .workflow-human-form__lesson {
   padding: 0.75rem;
   border-left: 3px solid var(--color-secondary-text);

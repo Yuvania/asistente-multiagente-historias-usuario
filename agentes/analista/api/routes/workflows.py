@@ -29,6 +29,7 @@ from agentes.equipo.analista.analista_service import OrchestrationError
 from agentes.equipo.redactor_revisor.redactor_revisor_service import WriterOutputError
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import TechnicalAdvisorError, TechnicalAdvisorOutputError
 from agentes.analista.core.segundo_plano import SegundoPlanoService
+from agentes.analista.core.confianza import AlertaConfianza, ConfianzaDecisionSubmission
 from agentes.analista.core.workflow_graph import (
     WorkflowDependencyError,
     WorkflowNotFoundError,
@@ -75,6 +76,14 @@ class POApprovalResume(BaseModel):
     response: POApprovalSubmission
 
 
+class ConfianzaResume(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["baja_confianza"]
+    interrupt_id: str = Field(min_length=1, max_length=120)
+    response: ConfianzaDecisionSubmission
+
+
 class ChangeDecisionResume(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -84,7 +93,7 @@ class ChangeDecisionResume(BaseModel):
 
 
 ResumeSubmission = Annotated[
-    BusinessAnswersResume | POApprovalResume | ChangeDecisionResume,
+    BusinessAnswersResume | POApprovalResume | ChangeDecisionResume | ConfianzaResume,
     Field(discriminator="kind"),
 ]
 
@@ -128,13 +137,15 @@ class WorkflowInterruptPayload(BaseModel):
     decisions: list[str] | None = None
     return_requires_reason: bool | None = None
     lesson_decisions: list[str] | None = None
+    # Escalado por baja confianza: qué agente, con qué confianza, contra qué umbral y por qué.
+    alerta_confianza: list[AlertaConfianza] | None = None
 
 
 class WorkflowInterrupt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     interrupt_id: str = Field(min_length=1, max_length=120)
-    kind: Literal["business_answers", "po_approval", "change_decision"]
+    kind: Literal["business_answers", "po_approval", "change_decision", "baja_confianza"]
     payload: WorkflowInterruptPayload
     response_schema: dict[str, Any]
 
@@ -302,6 +313,7 @@ def _interrupt_response(runtime: WorkflowRuntime, workflow_id: UUID) -> Workflow
         "business_answers": BusinessAnswerSubmission,
         "po_approval": POApprovalSubmission,
         "change_decision": ChangeDecisionSubmission,
+        "baja_confianza": ConfianzaDecisionSubmission,
     }
     schema = schema_map.get(kind)
     if schema is None:
@@ -500,12 +512,19 @@ _ACCION_DECISION_PO = {
 }
 
 
+# Ante una pausa por baja confianza decide quien lleva la historia: quien la crea, el PO o quien decide el cambio.
+ACCION_CONFIANZA = (ACCION.HISTORIA_CREAR, ACCION.HISTORIA_APROBAR, ACCION.CAMBIO_DECIDIR)
+
+
 def _exigir_permiso_respuesta(body: Any, usuario: dict[str, Any]) -> None:
     """La acción depende de qué se responde: preguntas a negocio, decisión del PO o decisión de un cambio."""
     if body.kind == "business_answers":
         exigir_accion(usuario, ACCION.HISTORIA_RESPONDER_NEGOCIO)
     elif body.kind == "change_decision":
         exigir_accion(usuario, ACCION.CAMBIO_DECIDIR)
+    elif body.kind == "baja_confianza":
+        # Decide quien lleva la historia: quien la crea o, en un cambio, quien decide los cambios.
+        exigir_accion(usuario, *ACCION_CONFIANZA)
     else:
         # Quien tenga la acción puede decidir, también sobre una historia que él mismo creó.
         exigir_accion(usuario, _ACCION_DECISION_PO[body.response.decision])
@@ -570,6 +589,8 @@ def _expected_interrupt_kind(snapshot: WorkflowSnapshot) -> str | None:
         return "po_approval"
     if snapshot.current_stage == WorkflowStage.HUMAN_DECISION:
         return "change_decision"
+    if snapshot.current_stage == WorkflowStage.CONFIDENCE_REVIEW:
+        return "baja_confianza"
     return None
 
 

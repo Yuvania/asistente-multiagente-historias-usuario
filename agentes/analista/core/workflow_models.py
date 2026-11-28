@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator, model_validator
 
 from agentes.analista.core.agent_registry import AgentId
-from agentes.analista.core.models import AgentTurnResponse, Question
+from agentes.analista.core.models import AgentTurnResponse, Question, campo_confianza, campo_motivo_confianza
 from agentes.conocimiento.repositorio_codigo import es_ruta_codigo
 
 
@@ -22,6 +22,7 @@ class WorkflowStage(StrEnum):
     BUSINESS_WAIT = "espera_negocio"
     WRITER = "redactor"
     REVIEW = "revision"
+    CONFIDENCE_REVIEW = "revision_confianza"  # pausa: un agente tiene baja confianza y una persona decide
     TECHNICAL_ADVISOR = "asesor_tecnico"
     IMPACT_WAIT = "espera_impacto"  # ya no se usa: las decisiones del Asesor van en la ronda de Negocio
     PO_APPROVAL = "aprobacion_po"
@@ -172,6 +173,8 @@ class StoryReviewOutput(BaseModel):
     observations: list[str] = Field(default_factory=list, max_length=20)
     notas_hu: list[NotaHu] = Field(default_factory=list, max_length=10)
     atencion_devolucion: str | None = Field(default=None, min_length=1, max_length=1000)
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
     @field_validator("observations")
     @classmethod
@@ -286,6 +289,8 @@ class TechnicalAssessment(BaseModel):
     critical_processes: list[EvidenceReference] = Field(default_factory=list, max_length=30)
     consulted_sources: list[SourceCitation] = Field(default_factory=list, max_length=30)
     uncertainties: list[str] = Field(default_factory=list, max_length=20)
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
     @field_validator("decision_pendiente")
     @classmethod
@@ -316,6 +321,8 @@ class ChangeRecommendation(BaseModel):
     rationale: str = Field(min_length=1, max_length=2000)
     uncertainties: list[str] = Field(default_factory=list, max_length=20)
     lessons_proposed: list["ProposedLesson"] = Field(default_factory=list, max_length=20)
+    confianza: float | None = campo_confianza()
+    motivo_confianza: str | None = campo_motivo_confianza()
 
     @field_validator("impact", "uncertainties")
     @classmethod
@@ -493,6 +500,10 @@ class WorkflowState(TypedDict, total=False):
     change_route: str
     approved_story_context: dict
     completion_reason: str | None
+    # Escalado por baja confianza: alertas sin resolver (las ve la próxima persona que decide) y la pausa activa.
+    alerta_confianza: list[dict]
+    pausa_confianza: dict | None
+    decision_confianza: dict | None
 
 
 class WorkflowSnapshot(BaseModel):

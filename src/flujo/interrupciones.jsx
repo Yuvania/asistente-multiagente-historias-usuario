@@ -20,6 +20,31 @@ export const OPCION_PO = [
   ['detener', 'Detener flujo', ACCION.HISTORIA_RECHAZAR],
 ];
 
+// Escalado por baja confianza: decide quien lleva la historia (quien la crea, el PO o quien decide el cambio).
+export const ACCION_CONFIANZA = [ACCION.HISTORIA_CREAR, ACCION.HISTORIA_APROBAR, ACCION.CAMBIO_DECIDIR];
+export const OPCION_CONFIANZA = [
+  ['continuar', 'Continuar con lo que hizo el agente', ACCION_CONFIANZA],
+  ['repetir', 'Repetir el paso del agente', ACCION_CONFIANZA],
+  ['manual', 'Detener y terminar la historia en modo manual', ACCION_CONFIANZA],
+];
+
+const porcentaje = (valor) => `${Math.round((Number(valor) || 0) * 100)} %`;
+
+/** Las alertas de baja confianza de un agente: quién, cuánta confianza, contra qué umbral y por qué. */
+export const AlertaConfianzaComponent = ({ lista = [], titulo = 'Un agente tiene baja confianza' }) => (lista.length ? (
+  <div className="workflow-human-form__confianza" role="note" aria-label="Baja confianza">
+    <strong>{titulo}</strong>
+    <ul>
+      {lista.map((alerta) => (
+        <li key={alerta.agente}>
+          <span>{alerta.nombre}: confianza de {porcentaje(alerta.confianza)} (se pide al menos {porcentaje(alerta.umbral)}).</span>
+          {' '}<span>Motivo: {alerta.motivo}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+) : null);
+
 export const OPCION_CAMBIO = [
   ['aplicar', 'Aceptar recomendación', ACCION.CAMBIO_DECIDIR],
   ['rechazar', 'Rechazar solicitud', ACCION.CAMBIO_DECIDIR],
@@ -102,6 +127,24 @@ const conMotivo = (valor) => (valor.reason.trim() ? { reason: valor.reason.trim(
 const etiquetaDe = (lista, decision) => lista.find(([opcion]) => opcion === decision)?.[1] ?? 'Confirmar decisión';
 
 export const registroInterrupcion = Object.freeze({
+  baja_confianza: {
+    opciones: OPCION_CONFIANZA,
+    titulo: 'Un agente no está seguro: decida cómo seguir',
+    descripcion: 'El agente prefirió avisar en lugar de inventar. Revise el motivo y decida antes de que el flujo continúe.',
+    Campos: ({ interrupt, valor, cambiar, puede }) => (
+      <>
+        <AlertaConfianzaComponent lista={interrupt.payload?.alerta_confianza ?? []} titulo="Motivo del agente" />
+        <SelectorDecision id="workflow-confianza-decision" lista={OPCION_CONFIANZA} valor={valor} cambiar={cambiar} puede={puede} />
+      </>
+    ),
+    construir: (_interrupt, valor) => {
+      if (!valor.decision) return { error: 'Seleccione cómo seguir.' };
+      return {
+        confirmar: `¿Confirma “${etiquetaDe(OPCION_CONFIANZA, valor.decision)}”?`,
+        response: { decision: valor.decision },
+      };
+    },
+  },
   business_answers: {
     accion: ACCION.HISTORIA_RESPONDER_NEGOCIO,
     titulo: 'Respuestas de Negocio',

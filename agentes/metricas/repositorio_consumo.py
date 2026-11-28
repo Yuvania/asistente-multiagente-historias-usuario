@@ -10,12 +10,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, select
+from sqlalchemy import Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from agentes.metricas.registro_consumo import (
-    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO, ContextoConsumo, LlamadaHerramienta, TurnoAgente,
-    UsoModelo,
+    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO, ContextoConsumo, DecisionConfianzaPersona,
+    EvaluacionConfianza, LlamadaHerramienta, TurnoAgente, UsoModelo,
 )
 
 logger = logging.getLogger(__name__)
@@ -77,9 +77,26 @@ llamada_herramienta = Table(
     Index("ix_llamada_herramienta_creado", "creado_en"),
 )
 
+# Escalado por baja confianza: cada confianza que declaró un agente, contra su umbral, y lo que decidió la persona.
+# Sin el motivo (es texto del modelo): para la mejora continua bastan el agente, los números y la decisión.
+evaluacion_confianza = Table(
+    "evaluacion_confianza", _metadata,
+    Column("id", String(36), primary_key=True),
+    Column("workflow_id", String(36)),
+    Column("agente", String(40), nullable=False),
+    Column("confianza", Float),  # None: el agente no la informó
+    Column("umbral", Float, nullable=False),
+    Column("baja", Boolean, nullable=False),
+    Column("pausa", Boolean, nullable=False),
+    Column("decision", String(30)),  # continuar | repetir | manual | en_decision_humana
+    Column("creado_en", String(40), nullable=False),
+    Index("ix_evaluacion_confianza_creado", "creado_en"),
+)
+
 _C = consumo_modelo.c
 _T = turno_agente.c
 _H = llamada_herramienta.c
+_E = evaluacion_confianza.c
 _TOKENS_TOTAL = _C.tokens_entrada + _C.tokens_salida + _C.tokens_razonamiento + _C.tokens_cache_lectura + _C.tokens_cache_escritura
 
 
@@ -149,6 +166,32 @@ class RepositorioConsumo:
                 herramienta=llamada.herramienta[:80], estado=llamada.estado[:20],
                 duracion_ms=max(0, llamada.duracion_ms), creado_en=llamada.creado_en,
             ))
+
+    def guardar_confianza(self, dato: EvaluacionConfianza | DecisionConfianzaPersona, contexto: ContextoConsumo) -> None:
+        """Una evaluación nueva, o la decisión de la persona sobre la última pausa de ese agente en el flujo."""
+        with self.motor.begin() as conexion:
+            if isinstance(dato, DecisionConfianzaPersona):
+                ultima = conexion.execute(
+                    select(_E.id).where(_E.workflow_id == contexto.workflow_id, _E.agente == dato.agente[:40],
+                                        _E.pausa.is_(True), _E.decision.is_(None))
+                    .order_by(_E.creado_en.desc()).limit(1)
+                ).scalar()
+                if ultima:
+                    conexion.execute(update(evaluacion_confianza).where(_E.id == ultima).values(decision=dato.decision[:30]))
+                return
+            conexion.execute(insert(evaluacion_confianza).values(
+                id=str(uuid.uuid4()), workflow_id=contexto.workflow_id, agente=dato.agente[:40],
+                confianza=dato.confianza, umbral=dato.umbral, baja=dato.baja, pausa=dato.pausa,
+                decision=(dato.decision or None) and dato.decision[:30], creado_en=dato.creado_en,
+            ))
+
+    def lista_confianza(self, *, desde: str | None = None, limite: int = 5000) -> list[dict[str, Any]]:
+        consulta = select(_E.workflow_id, _E.agente, _E.confianza, _E.umbral, _E.baja, _E.pausa, _E.decision,
+                          _E.creado_en).order_by(_E.creado_en.desc()).limit(limite)
+        if desde:
+            consulta = consulta.where(_E.creado_en >= desde)
+        with self.motor.connect() as conexion:
+            return [dict(fila._mapping) for fila in conexion.execute(consulta)]
 
     # --- Kill-switch financiero ---------------------------------------------------------------------
     def costo(self, *, workflow_id: str | None = None, desde: str | None = None) -> float:

@@ -12,6 +12,7 @@ Umbrales de alerta aprobados (``UMBRAL``):
 4. Un error de cuota del modelo en la última hora.
 5. Llamadas con costo estimado o sin precio (el costo no es exacto).
 6. El tope de gasto: el mes pasó el 80 % (o el 100 %) o una historia se detuvo por su tope.
+7. Baja confianza: un agente declaró una confianza menor a su umbral (escalado a una persona).
 """
 from __future__ import annotations
 
@@ -103,15 +104,18 @@ class ObservabilidadService:
         lista_herramienta = self.repositorio.lista_herramienta(desde=desde)
         costo_flujo = self.repositorio.costo_por_flujo(desde=desde)
         presupuesto = self.presupuesto.estado()
+        lista_confianza = self.repositorio.lista_confianza(desde=desde)
         return {
             "periodo": periodo,
             "lista_periodo": [{"codigo": p["codigo"], "nombre": p["nombre"]} for p in LISTA_PERIODO],
             "umbral": UMBRAL,
             "presupuesto": presupuesto,
-            "alerta": self._alertas(lista_turno, turno_periodo, costo_flujo, presupuesto, desde),
+            "alerta": [*self._alertas(lista_turno, turno_periodo, costo_flujo, presupuesto, desde),
+                       *self._alerta_confianza(lista_confianza, costo_flujo)],
             "latencia_agente": self._latencia_agente(turno_periodo),
             "latencia_herramienta": self._latencia_herramienta(lista_herramienta),
             "traza": self._trazas(turno_periodo, lista_herramienta, costo_flujo),
+            "confianza": self._confianza_por_agente(lista_confianza),
         }
 
     # --- Latencia ------------------------------------------------------------------------------------
@@ -214,6 +218,46 @@ class ObservabilidadService:
                           "titulo": f"{inexacto} llamada(s) con costo estimado o sin precio",
                           "detalle": "OpenCode no informó el costo; el tope de gasto puede quedarse corto. Los tokens sí son exactos."})
         return sorted(lista, key=lambda alerta: alerta["nivel"] != NIVEL_CRITICA)
+
+    # --- Escalado por baja confianza -----------------------------------------------------------------
+    def _alerta_confianza(self, lista: list[dict[str, Any]], costo_flujo: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        baja = [item for item in lista if item["baja"]]
+        if not baja:
+            return []
+        pendiente = [item for item in baja if item["pausa"] and not item["decision"]]
+        nombres = sorted({_nombre(item["agente"]) for item in baja})
+        detalle = f"Agentes: {', '.join(nombres)}."
+        if pendiente:
+            detalle += f" {len(pendiente)} espera(n) la decisión de una persona."
+        return [{
+            "id": "baja_confianza", "nivel": NIVEL_ADVERTENCIA,
+            "titulo": f"{len(baja)} caso(s) de baja confianza escalados a una persona",
+            "detalle": detalle,
+            "lista": self._titulos({item["workflow_id"] for item in pendiente if item["workflow_id"]}, costo_flujo),
+        }]
+
+    @staticmethod
+    def _confianza_por_agente(lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Por agente: cuántas evaluaciones, la confianza promedio, cuántas bajo el umbral y qué decidió la gente."""
+        por_agente: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for item in lista:
+            por_agente[item["agente"]].append(item)
+        resultado = []
+        for agente, items in por_agente.items():
+            con_dato = [float(item["confianza"]) for item in items if item["confianza"] is not None]
+            decision: dict[str, int] = defaultdict(int)
+            for item in items:
+                if item["decision"]:
+                    decision[item["decision"]] += 1
+            resultado.append({
+                "agente": agente, "nombre": _nombre(agente), "evaluaciones": len(items),
+                "sin_dato": len(items) - len(con_dato),
+                "promedio": round(sum(con_dato) / len(con_dato), 2) if con_dato else None,
+                "umbral": items[0]["umbral"],
+                "bajas": sum(1 for item in items if item["baja"]),
+                "decision": dict(decision),
+            })
+        return sorted(resultado, key=lambda item: item["bajas"], reverse=True)
 
     @staticmethod
     def _titulos(lista_flujo: set[str], costo_flujo: dict[str, dict[str, Any]], limite: int = 5) -> list[dict[str, Any]]:

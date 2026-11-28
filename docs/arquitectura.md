@@ -93,7 +93,7 @@ Esta regla vale para cualquier persona o herramienta de IA que cambie el proyect
 | Cambio | Qué se toca |
 |---|---|
 | Pantalla nueva | Su componente + una entrada en `src/config/rutas.jsx` (con `menu` si va en el menú), sin pasar de 2 niveles de menú. |
-| Agente nuevo | Carpeta `agentes/equipo/<id>/` con sus cuatro archivos, entrada en `opencode.jsonc`, su `Paso` en la tabla del flujo (`workflow_graph.py`) y su descripción en la Ayuda. Si pide una decisión humana, una entrada en `src/flujo/interrupciones.jsx`. |
+| Agente nuevo | Carpeta `agentes/equipo/<id>/` con sus cuatro archivos, entrada en `opencode.jsonc`, su `Paso` en la tabla del flujo (`workflow_graph.py`), su descripción en la Ayuda y su ficha en Ayuda › Gobernanza. Si pide una decisión humana, una entrada en `src/flujo/interrupciones.jsx`. |
 | Paso nuevo en el asistente | Su vista `Paso<Nombre>Component.jsx` en `crear/`, una entrada en `pasosAsistente.js` y su valor en `PASO`; la lógica va en `useCrearHistoria.js`. |
 | Herramienta MCP para un agente existente | Agregarla a `herramienta` (y su namespace a `fuente`) en la definición del agente. |
 | Cambiar lo que dice un agente | Su `prompt.md`, subiendo la versión editorial. |
@@ -163,6 +163,28 @@ no cambiaría.
   Notificaciones «Falló un agente», con el agente y el motivo, sin detalles internos. No se repite mientras esté sin
   leer y se cierra solo cuando el flujo vuelve a avanzar.
 - **Fiabilidad**: cada turno queda en `turno_agente` y se ve por agente en Mantenimiento › Consumo del modelo, y su latencia y alertas en Mantenimiento › Observabilidad.
+
+## Escalado por baja confianza
+
+`agentes/analista/core/confianza.py`. Cada agente devuelve `confianza` (0 a 1) y `motivo_confianza`; el umbral es
+`umbral_confianza` en su `definicion.py` (0,8; 0,9 el Redactor-Revisor), configurable con
+`CONFIANZA_UMBRAL_<AGENTE>`.
+
+1. **Confianza baja:** el nodo compara la confianza con el umbral.
+2. **El agente declina y explica:** el motivo llega tal cual a la persona; decir «no estoy seguro» es válido.
+3. **Alerta a la persona responsable:** si lo que sigue es otro agente (Analista → Asesor o Redactor, Asesor →
+   Redactor), el flujo pasa por `revision_confianza` y se pausa con `baja_confianza`. La persona (con «Crear
+   historia», «Aprobar historia» o «Decidir sobre un cambio») elige continuar, repetir el paso o seguir en modo
+   manual; le llega en Notificaciones. Si lo que sigue ya es una persona (Negocio, el PO o la decisión del cambio),
+   no hay otra pausa: la alerta viaja en esa decisión (`alerta_confianza`) y se limpia al decidir.
+4. **Registro:** tabla `evaluacion_confianza` (agente, confianza, umbral, si pausó y la decisión), sin el motivo;
+   se ve en Mantenimiento › Observabilidad. Si el agente no informa su confianza, no se pausa y queda «sin dato».
+
+## Gobernanza
+
+El documento de gobernanza de la IA está en **Ayuda › Gobernanza** (`src/data/ayudaGobernanza.js`): la ficha de
+cada agente (Model Card), la política de uso aceptable, el escalado por baja confianza, el mapa de amenazas y
+quién decide. Un agente nuevo necesita su ficha: la prueba de estructura lo exige.
 
 ## Convenciones
 

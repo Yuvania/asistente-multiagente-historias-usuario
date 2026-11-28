@@ -208,6 +208,61 @@ test('pre-grooming presenta análisis y HU, recoge respuestas y solicita aprobac
   expect(phase).toBe(2);
 });
 
+// Escalado por baja confianza (lámina 48): el agente explica por qué duda, el flujo se detiene antes del siguiente
+// agente y la persona decide. Luego la alerta del Redactor-Revisor llega a la aprobación del PO.
+const confianzaSnapshot = () => ({
+  workflow_id: 'workflow-pre-synthetic', mode: 'pre_grooming', status: 'interrupted', stage: 'revision_confianza',
+  results: { analyst: poSnapshot().results.analyst, story: null, review_observations: [] },
+  interrupt: {
+    interrupt_id: 'interrupt-confianza-1', kind: 'baja_confianza',
+    payload: {
+      alerta_confianza: [{ agente: 'analista', nombre: 'Agente Analista', confianza: 0.55, umbral: 0.8, motivo: 'No se confirmó el canal de la consulta.', pausa: true }],
+      decisions: ['continuar', 'repetir', 'manual'],
+    },
+  },
+});
+
+test('baja confianza: el agente explica por qué duda y la persona decide antes de seguir', { tag: ['@historias', '@crear-historia'] }, async ({ page }) => {
+  const decision = [];
+  await page.route('**/api/workflows**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.url().endsWith('/api/workflows')) {
+      return route.fulfill({ status: 201, json: confianzaSnapshot() });
+    }
+    if (request.method() === 'POST' && request.url().includes('/resume')) {
+      const body = request.postDataJSON();
+      decision.push(body);
+      const alPo = poSnapshot();
+      alPo.interrupt.payload.alerta_confianza = [{ agente: 'redactor_revisor', nombre: 'Redactor-Revisor', confianza: 0.85, umbral: 0.9, motivo: 'El plazo no quedó confirmado.', pausa: false }];
+      return route.fulfill({ status: 200, json: alPo });
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'WORKFLOW_NOT_FOUND' } } });
+  });
+
+  await fillRequirement(page);
+  await page.getByRole('button', { name: 'Analizar Requerimiento' }).click();
+
+  await test.step('Ve qué agente duda, con qué confianza y por qué', async () => {
+    const formulario = page.getByRole('form', { name: 'Intervención humana requerida' });
+    await expect(formulario.getByRole('heading', { name: 'Un agente no está seguro: decida cómo seguir' })).toBeVisible();
+    await expect(formulario.getByRole('note', { name: 'Baja confianza' })).toContainText('Agente Analista: confianza de 55 % (se pide al menos 80 %).');
+    await expect(formulario).toContainText('No se confirmó el canal de la consulta.');
+  });
+
+  await test.step('Decide continuar y la decisión llega al flujo', async () => {
+    await page.locator('#workflow-confianza-decision').selectOption('continuar');
+    await page.getByRole('button', { name: 'Confirmar y continuar' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect.poll(() => decision.length).toBe(1);
+    expect(decision[0]).toEqual({ kind: 'baja_confianza', interrupt_id: 'interrupt-confianza-1', response: { decision: 'continuar' } });
+  });
+
+  await test.step('El PO ve la alerta del Redactor-Revisor en su decisión', async () => {
+    await page.getByRole('button', { name: /Aprobación del Product Owner/ }).click();
+    await expect(page.getByRole('note', { name: 'Baja confianza' })).toContainText('Redactor-Revisor: confianza de 85 % (se pide al menos 90 %).');
+  });
+});
+
 test('post-grooming muestra al Gestor de Cambios y registra solo tras aceptar la recomendación', { tag: ['@historias', '@cambios'] }, async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(({ id }) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([

@@ -21,4 +21,6 @@ DEFINICION = DefinicionAgente(
         "hu_aprobadas": {"simulated_reference", "approved_history"},
     },
     maximo_ronda=1,
+    # Escribe la historia que se aprueba: se le exige más.
+    umbral_confianza=0.9,
 )

@@ -143,6 +143,18 @@ export const PREGUNTAS_AYUDA = [
     ],
   },
   {
+    id: 'gobernanza',
+    pregunta: '¿Qué puede hacer un agente por su cuenta?',
+    texto:
+      'Solo lo reversible y de solo lectura: consultar sus fuentes, analizar, preguntar, redactar borradores y recomendar. Aprobar, guardar, borrar o seguir cuando un agente no está seguro lo decide siempre una persona. En Ayuda → Gobernanza está la ficha de cada agente, la política de uso, el escalado por baja confianza y el mapa de amenazas.',
+  },
+  {
+    id: 'confianza',
+    pregunta: '¿Qué pasa si un agente no está seguro?',
+    texto:
+      'Cada agente dice qué tan seguro está. Si queda bajo su umbral, explica el motivo en lugar de inventar: si lo que sigue es otro agente, el flujo se detiene y le llega «Baja confianza» en Notificaciones para que decida si continúa, repite el paso o termina la historia a mano; si lo que sigue ya es una persona, la alerta aparece en esa decisión.',
+  },
+  {
     id: 'observabilidad',
     pregunta: '¿Cómo sé si los agentes funcionan bien?',
     texto:

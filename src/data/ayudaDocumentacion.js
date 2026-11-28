@@ -418,6 +418,8 @@ export const PRODUCCION_ARQUITECTURA = [
   'Observabilidad: pantalla propia con alertas (costo alto, pasos lentos, fallos, cuota, costo no exacto), latencia por agente y por fuente MCP y el estado de cada traza; trazas en Langfuse agrupadas por historia; registros estructurados que no guardan lo que genera el modelo ni datos personales.',
   'Tope de gasto (kill-switch financiero): por historia y por mes; al alcanzarlo el flujo se detiene y una persona decide (modo manual o subir el tope). Es supervisión humana por excepción.',
   'Model router: los agentes con tareas acotadas usan un modelo liviano y escalan al principal si falla.',
+  'Escalado por baja confianza: cada agente dice qué tan seguro está; bajo su umbral explica el motivo y una persona decide si se continúa, se repite el paso o se sigue a mano. Todo queda registrado.',
+  'Gobernanza: la ficha de cada agente, la política de uso aceptable y el mapa de amenazas están en Ayuda › Gobernanza.',
   'Costo medible: tokens y costo de cada llamada al modelo, por historia y por agente; se sabe cuánto cuesta crear o cambiar una historia.',
   'Agentes en segundo plano: la API responde al instante, los flujos esperan en una cola (2 a la vez) y el avance se ve en vivo (SSE, con respaldo por consulta). Nadie tiene que quedarse mirando la pantalla.',
   'Resiliencia: presupuesto de tokens por agente, reintentos automáticos solo para fallos pasajeros, un tiempo máximo para dejar de insistir, aviso a quien creó la historia y fiabilidad por agente en Consumo del modelo.',

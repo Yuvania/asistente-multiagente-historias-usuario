@@ -313,6 +313,10 @@ export function useCrearHistoria() {
       });
       borrarBorrador();
       navigate(`/historias/${id}`);
+    } else if (body.kind === 'baja_confianza' && body.response?.decision === 'manual') {
+      // La persona decidió terminar la historia a mano: el flujo de agentes se deja y sigue el modo manual.
+      setWorkflowResponse(null);
+      setWorkflowError(snapshot.results?.completion_reason || 'Se detuvo el flujo para terminar la historia en modo manual.');
     } else if (body.kind === 'po_approval' && body.response?.decision === 'aprobar'
       && persistence?.status === 'failed') {
       setWorkflowError(snapshot.results?.completion_reason || 'El backend no pudo persistir la HU aprobada.');
