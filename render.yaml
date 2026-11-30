@@ -78,6 +78,16 @@ services:
         sync: false
       - key: ALMACENAMIENTO_KEY
         sync: false
+      # Proveedor de documentos: b2 (por defecto) o azure (Azure Blob Storage). Con azure, B2 queda como respaldo de
+      # lectura: un documento subido antes del cambio se lee de B2 y se copia a Azure al descargarlo.
+      - key: ALMACENAMIENTO_PROVEEDOR
+        sync: false
+      - key: AZURE_STORAGE_ACCOUNT
+        sync: false
+      - key: AZURE_STORAGE_KEY
+        sync: false
+      - key: AZURE_STORAGE_CONTAINER
+        value: documentos-hu
       # Índice denso convencional: AWS us-east-1, 1024 dimensiones, cosine, multilingual-e5-large.
       # Namespaces autorizados: glosario, estandares, checklist, hu_aprobadas, lecciones y codigo.
       - key: PINECONE_INDEX_NAME
@@ -98,8 +108,9 @@ services:
         value: "1"
       # Dónde vive el conocimiento: pinecone (por defecto) o azure (Azure AI Search + embeddings de Azure OpenAI).
       # Con azure, la primera carga llena el índice nuevo sola; Pinecone queda intacto para volver atrás.
+      # Se define en el panel (sin valor aquí, para que sincronizar el Blueprint no lo regrese a pinecone).
       - key: BUSCADOR_CONOCIMIENTO
-        value: pinecone
+        sync: false
       - key: AZURE_SEARCH_ENDPOINT
         sync: false
       - key: AZURE_SEARCH_API_KEY

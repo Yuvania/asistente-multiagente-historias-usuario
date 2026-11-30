@@ -67,6 +67,9 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `ANALISTA_REPO_DB` | No | Ruta del SQLite local cuando no hay `DATABASE_URL` (desarrollo). |
 | `LANGFUSE_*` | No | Trazas en Langfuse: cada historia es una sesión con su costo. La pantalla Mantenimiento › Observabilidad funciona sin Langfuse. |
 | `ALMACENAMIENTO_ENDPOINT`, `ALMACENAMIENTO_BUCKET`, `ALMACENAMIENTO_KEY_ID`, `ALMACENAMIENTO_KEY` | No | Dónde se guardan la HU firmada y las adendas: un almacenamiento compatible con S3. Hoy es **Backblaze B2** (gratis y sin tarjeta: 10 GB; sin tarjeta, los topes quedan en $0 y no puede haber cobro): bucket privado con cifrado y una llave de aplicación de lectura y escritura solo sobre ese bucket. Para pasar a Cloudflare R2 o Amazon S3 se cambian solo estos valores. Sin ellas, la pestaña Documentos lo explica y no deja adjuntar. |
+| `ALMACENAMIENTO_PROVEEDOR` | No | `b2` (por defecto) o `azure`. Ver [Documentos en Azure Blob Storage](#documentos-en-azure-blob-storage). |
+| `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_KEY` | Con `azure` | Nombre de la cuenta de almacenamiento y una de sus claves de acceso (key1). |
+| `AZURE_STORAGE_CONTAINER` | No | Contenedor privado de los documentos (`documentos-hu`). Si no existe, se crea solo al subir el primer archivo. |
 | `DOCUMENTO_TAMANO_MAXIMO_MB` | No | Tamaño máximo de cada documento adjunto (10 por defecto). Solo PDF, Word (.docx) y Excel (.xlsx), sin macros. |
 | `VITE_ANIO`, `VITE_VERSION` | No | Año y versión del pie de página: «HISTORIAS DE USUARIO ® Derechos Reservados *año* - V.*versión*». Son de **compilación**: al cambiarlos Render vuelve a construir la imagen. Por defecto: año actual y `1.0.0`. |
 | `VITE_PREFIJO_HU` | No | Prefijo del número de la HU. Es de **compilación**: si lo cambias, hay que volver a desplegar. |
@@ -153,6 +156,19 @@ La rama `main-azure` permite guardar el conocimiento en Azure AI Search (en la c
 5. **Volver atrás:** `BUSCADOR_CONOCIMIENTO=pinecone`. Pinecone no se toca mientras se usa Azure.
 
 AI Search no tiene namespaces: cada documento lleva un campo `namespace` y toda consulta filtra por él. El código está en `agentes/conocimiento/azure_service.py` (API REST, sin SDK adicional) y la elección del proveedor en `agentes/conocimiento/proveedor.py`.
+
+## Documentos en Azure Blob Storage
+
+La HU firmada y las adendas pueden guardarse en Azure Blob Storage en lugar de Backblaze B2. Se elige con `ALMACENAMIENTO_PROVEEDOR`; con `b2` (por defecto) todo sigue igual.
+
+1. **Directiva:** si la suscripción limita los tipos de recursos, permite `Microsoft.Storage/storageAccounts` (y, si la directiva los revisa, `Microsoft.Storage/storageAccounts/blobServices` y `.../blobServices/containers`).
+2. **Cuenta de almacenamiento:** en portal.azure.com crea una «Cuenta de almacenamiento»: rendimiento **Estándar**, redundancia **LRS**, nivel de acceso **Frecuente (Hot)**, sin acceso anónimo a blobs. En *Protección de datos* activa el **versionado de blobs** y la **eliminación temporal de blobs** (7 días): así un archivo eliminado queda recuperable, como en B2. Costo: unos 0,018 US$ por GB al mes (los documentos pesan pocos MB: fracciones de centavo); las cuentas nuevas de Azure tienen 5 GB gratis durante 12 meses.
+3. **Clave:** en la cuenta, *Seguridad y redes › Claves de acceso*: copia el nombre de la cuenta y la **key1**.
+4. **Render:** `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_KEY` y `ALMACENAMIENTO_PROVEEDOR=azure`. No hace falta crear el contenedor: el backend crea `documentos-hu` (privado) con el primer archivo.
+5. **Documentos anteriores:** si las variables de B2 siguen en Render, B2 queda como respaldo de lectura: un documento subido antes del cambio se lee de B2 y se copia a Azure la primera vez que se descarga. Al eliminar un documento se elimina en los dos.
+6. **Volver atrás:** `ALMACENAMIENTO_PROVEEDOR=b2` (los documentos subidos mientras se usó Azure quedan solo en Azure).
+
+El código está en `agentes/documentos/almacenamiento_azure_service.py` (API REST con firma «Shared Key», sin SDK adicional; la firma se verificó contra el SDK oficial).
 
 ## Ingesta, salud y memoria
 

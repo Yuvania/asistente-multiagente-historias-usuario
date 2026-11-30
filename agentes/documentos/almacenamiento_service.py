@@ -1,6 +1,10 @@
-"""Almacenamiento de archivos compatible con S3 (hoy, Backblaze B2; sirve igual Cloudflare R2 o Amazon S3).
+"""Almacenamiento de los documentos de la HU: Backblaze B2 (API S3, por defecto) o Azure Blob Storage.
 
-Se configura con cuatro variables de entorno; cambiar de proveedor es solo cambiar sus valores:
+``ALMACENAMIENTO_PROVEEDOR`` elige el proveedor: ``b2`` (por defecto; sirve igual para Cloudflare R2 o Amazon S3)
+o ``azure`` (ver ``almacenamiento_azure_service.py``). Con ``azure``, si B2 sigue configurado, se usa como respaldo
+de lectura: un documento subido antes del cambio se lee de B2 y se copia a Azure la primera vez que se descarga.
+
+B2 se configura con cuatro variables de entorno; cambiar de proveedor compatible con S3 es solo cambiar sus valores:
 
 - ``ALMACENAMIENTO_ENDPOINT``: dirección S3 del proveedor, por ejemplo ``https://s3.us-west-004.backblazeb2.com``.
 - ``ALMACENAMIENTO_BUCKET``: nombre del bucket (privado).
@@ -29,6 +33,10 @@ VARIABLE_ALMACENAMIENTO = ("ALMACENAMIENTO_ENDPOINT", "ALMACENAMIENTO_BUCKET", "
 
 class AlmacenamientoError(RuntimeError):
     """El proveedor no respondió o rechazó la operación. El mensaje es seguro para mostrar."""
+
+
+class AlmacenamientoNoEncontradoError(AlmacenamientoError):
+    """El objeto (o el contenedor) no existe en el proveedor."""
 
 
 class Almacenamiento(Protocol):
@@ -140,6 +148,8 @@ class AlmacenamientoS3Service:
             if respuesta.status_code < 300 or (metodo == "DELETE" and respuesta.status_code == 404):
                 return respuesta.content
             ultimo = AlmacenamientoError(f"HTTP {respuesta.status_code}")
+            if metodo == "GET" and respuesta.status_code == 404:
+                raise AlmacenamientoNoEncontradoError(mensaje)
             if respuesta.status_code < 500:
                 break  # credenciales, permisos o clave inexistente: reintentar no cambia nada
         logger.warning("almacenamiento_fallido", extra={"event": "almacenamiento_fallido", "operacion": metodo,
@@ -147,9 +157,61 @@ class AlmacenamientoS3Service:
         raise AlmacenamientoError(mensaje)
 
 
-def almacenamiento_desde_entorno() -> AlmacenamientoS3Service | None:
+class AlmacenamientoConRespaldoService:
+    """Guarda en el proveedor principal; lee del respaldo lo que todavía no se copió y lo copia al principal."""
+
+    def __init__(self, principal: Almacenamiento, respaldo: Almacenamiento) -> None:
+        self.principal = principal
+        self.respaldo = respaldo
+        self.bucket = getattr(principal, "bucket", "")
+
+    def guardar(self, clave: str, contenido: bytes, tipo_contenido: str) -> None:
+        self.principal.guardar(clave, contenido, tipo_contenido)
+
+    def leer(self, clave: str) -> bytes:
+        try:
+            return self.principal.leer(clave)
+        except AlmacenamientoNoEncontradoError:
+            contenido = self.respaldo.leer(clave)
+        try:
+            self.principal.guardar(clave, contenido, "application/octet-stream")
+            logger.info("almacenamiento_copiado_desde_respaldo", extra={"event": "almacenamiento_copiado_desde_respaldo"})
+        except AlmacenamientoError:
+            logger.warning("almacenamiento_copia_fallida", extra={"event": "almacenamiento_copia_fallida"})
+        return contenido
+
+    def borrar(self, clave: str) -> None:
+        self.principal.borrar(clave)
+        try:
+            self.respaldo.borrar(clave)
+        except AlmacenamientoError:
+            logger.warning("almacenamiento_respaldo_no_borrado", extra={"event": "almacenamiento_respaldo_no_borrado"})
+
+
+def proveedor_almacenamiento() -> str:
+    valor = (os.environ.get("ALMACENAMIENTO_PROVEEDOR") or "b2").strip().casefold()
+    if valor not in {"b2", "azure"}:
+        logger.warning("almacenamiento_proveedor_desconocido", extra={"event": "almacenamiento_proveedor_desconocido"})
+        return "b2"
+    return valor
+
+
+def almacenamiento_desde_entorno() -> Almacenamiento | None:
+    """El proveedor elegido; None si le faltan variables (la pantalla explica que falta configurarlo)."""
     configuracion = configuracion_desde_entorno()
-    if configuracion is None:
+    b2 = AlmacenamientoS3Service(configuracion) if configuracion is not None else None
+    if proveedor_almacenamiento() == "azure":
+        from agentes.documentos.almacenamiento_azure_service import (
+            AlmacenamientoAzureBlobService,
+            configuracion_blob_desde_entorno,
+        )
+
+        configuracion_blob = configuracion_blob_desde_entorno()
+        if configuracion_blob is None:
+            logger.info("almacenamiento_no_configurado", extra={"event": "almacenamiento_no_configurado", "proveedor": "azure"})
+            return None
+        azure = AlmacenamientoAzureBlobService(configuracion_blob)
+        return AlmacenamientoConRespaldoService(azure, b2) if b2 is not None else azure
+    if b2 is None:
         logger.info("almacenamiento_no_configurado", extra={"event": "almacenamiento_no_configurado"})
-        return None
-    return AlmacenamientoS3Service(configuracion)
+    return b2
