@@ -10,11 +10,17 @@ El navegador nunca habla con el proveedor: todo pasa por el backend, que valida 
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Protocol
+from urllib.parse import quote, urlsplit
+
+import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -62,51 +68,83 @@ def configuracion_desde_entorno() -> ConfiguracionAlmacenamiento | None:
 
 
 class AlmacenamientoS3Service:
-    """Cliente S3 (boto3). Cada operación es una llamada; los errores se traducen sin exponer credenciales."""
+    """Cliente S3 mínimo (guardar, leer y borrar un objeto) con firma AWS Signature V4 sobre httpx.
 
-    def __init__(self, configuracion: ConfiguracionAlmacenamiento) -> None:
-        import boto3
-        from botocore.config import Config
+    No usa boto3: su dependencia ``python-dateutil`` choca con la que exige Pinecone. Las tres operaciones son
+    peticiones HTTP firmadas; los errores se traducen sin exponer credenciales.
+    """
 
+    _INTENTOS = 2
+
+    def __init__(self, configuracion: ConfiguracionAlmacenamiento, *, transporte: httpx.BaseTransport | None = None,
+                 reloj=None) -> None:
+        self.configuracion = configuracion
         self.bucket = configuracion.bucket
-        self._cliente = boto3.client(
-            "s3",
-            endpoint_url=configuracion.endpoint,
-            region_name=configuracion.region,
-            aws_access_key_id=configuracion.key_id,
-            aws_secret_access_key=configuracion.key,
-            # Solo las sumas de verificación que exige S3: algunos proveedores compatibles no aceptan las nuevas.
-            config=Config(
-                signature_version="s3v4", retries={"max_attempts": 3, "mode": "standard"},
-                connect_timeout=10, read_timeout=60,
-                request_checksum_calculation="when_required", response_checksum_validation="when_required",
-            ),
-        )
+        self._host = urlsplit(configuracion.endpoint).netloc
+        self._cliente = httpx.Client(base_url=configuracion.endpoint, timeout=httpx.Timeout(60.0, connect=10.0),
+                                     transport=transporte)
+        self._reloj = reloj or (lambda: datetime.now(UTC))
 
+    # --- Operaciones ---------------------------------------------------------------------------------
     def guardar(self, clave: str, contenido: bytes, tipo_contenido: str) -> None:
-        try:
-            self._cliente.put_object(Bucket=self.bucket, Key=clave, Body=contenido, ContentType=tipo_contenido)
-        except Exception as exc:  # boto3 lanza varias familias de errores; se registra el tipo y se avisa sin detalles.
-            logger.warning("almacenamiento_guardar_fallido", extra={"event": "almacenamiento_guardar_fallido",
-                                                                     "error": type(exc).__name__})
-            raise AlmacenamientoError("No se pudo guardar el archivo en el almacenamiento. Intente de nuevo.") from exc
+        self._enviar("PUT", clave, contenido, {"Content-Type": tipo_contenido},
+                     "No se pudo guardar el archivo en el almacenamiento. Intente de nuevo.")
 
     def leer(self, clave: str) -> bytes:
-        try:
-            respuesta = self._cliente.get_object(Bucket=self.bucket, Key=clave)
-            return respuesta["Body"].read()
-        except Exception as exc:
-            logger.warning("almacenamiento_leer_fallido", extra={"event": "almacenamiento_leer_fallido",
-                                                                  "error": type(exc).__name__})
-            raise AlmacenamientoError("No se pudo leer el archivo del almacenamiento. Intente de nuevo.") from exc
+        return self._enviar("GET", clave, b"", {}, "No se pudo leer el archivo del almacenamiento. Intente de nuevo.")
 
     def borrar(self, clave: str) -> None:
-        try:
-            self._cliente.delete_object(Bucket=self.bucket, Key=clave)
-        except Exception as exc:
-            logger.warning("almacenamiento_borrar_fallido", extra={"event": "almacenamiento_borrar_fallido",
-                                                                    "error": type(exc).__name__})
-            raise AlmacenamientoError("No se pudo eliminar el archivo del almacenamiento. Intente de nuevo.") from exc
+        self._enviar("DELETE", clave, b"", {}, "No se pudo eliminar el archivo del almacenamiento. Intente de nuevo.")
+
+    # --- Firma y envío -------------------------------------------------------------------------------
+    def ruta(self, clave: str) -> str:
+        """Estilo de ruta: /bucket/clave, con cada segmento codificado una sola vez."""
+        return "/" + quote(self.bucket, safe="") + "/" + quote(clave, safe="/-_.~")
+
+    def firmar(self, metodo: str, ruta: str, contenido: bytes) -> dict[str, str]:
+        ahora = self._reloj()
+        fecha_hora = ahora.strftime("%Y%m%dT%H%M%SZ")
+        fecha = ahora.strftime("%Y%m%d")
+        huella = hashlib.sha256(contenido).hexdigest()
+        encabezado_firmado = "host;x-amz-content-sha256;x-amz-date"
+        solicitud_canonica = "\n".join([
+            metodo, ruta, "",
+            f"host:{self._host}\nx-amz-content-sha256:{huella}\nx-amz-date:{fecha_hora}\n",
+            encabezado_firmado, huella,
+        ])
+        alcance = f"{fecha}/{self.configuracion.region}/s3/aws4_request"
+        texto_a_firmar = "\n".join([
+            "AWS4-HMAC-SHA256", fecha_hora, alcance, hashlib.sha256(solicitud_canonica.encode()).hexdigest(),
+        ])
+        llave = ("AWS4" + self.configuracion.key).encode()
+        for parte in (fecha, self.configuracion.region, "s3", "aws4_request"):
+            llave = hmac.new(llave, parte.encode(), hashlib.sha256).digest()
+        firma = hmac.new(llave, texto_a_firmar.encode(), hashlib.sha256).hexdigest()
+        return {
+            "x-amz-date": fecha_hora,
+            "x-amz-content-sha256": huella,
+            "Authorization": (f"AWS4-HMAC-SHA256 Credential={self.configuracion.key_id}/{alcance}, "
+                              f"SignedHeaders={encabezado_firmado}, Signature={firma}"),
+        }
+
+    def _enviar(self, metodo: str, clave: str, contenido: bytes, extra: dict[str, str], mensaje: str) -> bytes:
+        ruta = self.ruta(clave)
+        ultimo: Exception | None = None
+        for _ in range(self._INTENTOS):
+            try:
+                respuesta = self._cliente.request(metodo, ruta, content=contenido or None,
+                                                  headers={**self.firmar(metodo, ruta, contenido), **extra})
+            except httpx.HTTPError as exc:  # red o tiempo agotado: se reintenta una vez
+                ultimo = exc
+                continue
+            if respuesta.status_code < 300 or (metodo == "DELETE" and respuesta.status_code == 404):
+                return respuesta.content
+            ultimo = AlmacenamientoError(f"HTTP {respuesta.status_code}")
+            if respuesta.status_code < 500:
+                break  # credenciales, permisos o clave inexistente: reintentar no cambia nada
+        logger.warning("almacenamiento_fallido", extra={"event": "almacenamiento_fallido", "operacion": metodo,
+                                                         "error": str(ultimo)[:80] if ultimo else "desconocido"})
+        raise AlmacenamientoError(mensaje)
 
 
 def almacenamiento_desde_entorno() -> AlmacenamientoS3Service | None:

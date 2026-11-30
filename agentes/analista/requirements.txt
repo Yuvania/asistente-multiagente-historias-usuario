@@ -14,9 +14,8 @@ pytest==9.1.1
 pytest-asyncio==1.4.1
 langgraph==1.2.18
 pinecone==7.0.0
-# Documentos de la HU en un almacenamiento compatible con S3 (Backblaze B2).
-boto3==1.44.14
-python-multipart==0.0.34
+# Subida de archivos (documentos de la HU).
+python-multipart==0.0.32
 langchain-pinecone==0.2.13
 # Pinecone 7.0 imports readline on Windows; pyreadline3 provides that module there.
 pyreadline3==3.5.6; sys_platform == "win32"
