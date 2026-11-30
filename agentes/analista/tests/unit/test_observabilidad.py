@@ -204,6 +204,20 @@ def test_una_historia_que_siguio_despues_del_tope_ya_no_es_alerta(repositorio):
     assert [item["workflow_id"] for item in alerta["presupuesto_historia"]["lista"]] == ["B"]
 
 
+def test_el_tope_de_gasto_no_cuenta_como_fallo_ni_como_lentitud_del_agente(repositorio):
+    # Redactor: 4 turnos bien y 1 detenido por el tope (20 % si contara); no debe aparecer como fallo.
+    for _ in range(4):
+        repositorio.guardar_turno(_turno("redactor_revisor", duracion_ms=60_000), _flujo("A"))
+    repositorio.guardar_turno(_turno("redactor_revisor", exitoso=False, duracion_ms=5,
+                                     codigo_error="PRESUPUESTO_AGOTADO"), _flujo("A"))
+    panel = ObservabilidadService(repositorio, PresupuestoService(repositorio)).panel("7")
+    assert "fallo_redactor_revisor" not in {item["id"] for item in panel["alerta"]}
+    [latencia] = panel["latencia_agente"]
+    assert latencia["cantidad"] == 4
+    [fiabilidad] = repositorio.fiabilidad_por_agente()
+    assert (fiabilidad["turnos"], fiabilidad["fallidos"], fiabilidad["tasa_fallo"]) == (4, 0, 0.0)
+
+
 def test_sin_datos_no_hay_alertas(repositorio):
     panel = ObservabilidadService(repositorio, PresupuestoService(repositorio)).panel("todo")
     assert (panel["alerta"], panel["traza"], panel["latencia_agente"]) == ([], [], [])

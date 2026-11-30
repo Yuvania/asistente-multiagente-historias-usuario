@@ -76,6 +76,11 @@ def _latencia(lista_valor: list[int]) -> dict[str, int]:
     }
 
 
+def _es_tope(turno: dict[str, Any]) -> bool:
+    """El paso se detuvo por el tope de gasto: es una decisión de control, no un fallo del agente."""
+    return turno.get("codigo_error") == CODIGO_PRESUPUESTO
+
+
 def _hace(**delta: float) -> str:
     return (datetime.now(UTC) - timedelta(**delta)).isoformat(timespec="milliseconds")
 
@@ -112,7 +117,8 @@ class ObservabilidadService:
             "presupuesto": presupuesto,
             "alerta": [*self._alertas(lista_turno, turno_periodo, costo_flujo, presupuesto, desde),
                        *self._alerta_confianza(lista_confianza, costo_flujo)],
-            "latencia_agente": self._latencia_agente(turno_periodo),
+            # Un paso que no corrió porque se alcanzó el tope no es lentitud ni fallo del agente.
+            "latencia_agente": self._latencia_agente([t for t in turno_periodo if not _es_tope(t)]),
             "latencia_herramienta": self._latencia_herramienta(lista_herramienta),
             "traza": self._trazas(turno_periodo, lista_herramienta, costo_flujo),
             "confianza": self._confianza_por_agente(lista_confianza),
@@ -186,7 +192,7 @@ class ObservabilidadService:
         hace_dia = _hace(hours=UMBRAL["fallo_horas"])
         conteo: dict[str, list[int]] = defaultdict(lambda: [0, 0])
         for turno in lista_turno:
-            if turno["creado_en"] >= hace_dia:
+            if turno["creado_en"] >= hace_dia and not _es_tope(turno):
                 conteo[turno["agente"]][0] += 1
                 conteo[turno["agente"]][1] += 0 if turno["exitoso"] else 1
         for agente, (total, fallido) in sorted(conteo.items()):

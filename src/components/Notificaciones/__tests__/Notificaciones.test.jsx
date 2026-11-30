@@ -89,6 +89,17 @@ describe('Notificaciones', () => {
     expect(await screen.findByText('Asistente abierto')).toBeInTheDocument();
   });
 
+  it('un fallo ya resuelto (el flujo siguió) no ofrece retomar', async () => {
+    vi.mocked(pendientesApi.listar).mockResolvedValue({ por_decidir: [], total: 0, avisos: [{
+      id: 'a-11', tipo: 'fallo', titulo: 'Historia ya aprobada ficticia', workflow_id: 'f-11', leido: true,
+      detalle: 'Agente Analista no pudo terminar: tardó más de lo permitido.', creado_en: '2030-01-06T10:00:00Z',
+    }] });
+    abrir();
+    const fila = (await screen.findByText('Historia ya aprobada ficticia')).closest('li');
+    expect(within(fila).getByText(/no pudo terminar/)).toBeInTheDocument();
+    expect(within(fila).queryByRole('button', { name: 'Retomar' })).not.toBeInTheDocument();
+  });
+
   it('«Lista para continuar» dice qué sigue y abre la historia', async () => {
     const usuario = userEvent.setup();
     vi.mocked(pendientesApi.listar).mockResolvedValue({ por_decidir: [], total: 1, avisos: [{

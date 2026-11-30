@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, select, update
+from sqlalchemy import Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from agentes.metricas.registro_consumo import (
@@ -97,6 +97,8 @@ _C = consumo_modelo.c
 _T = turno_agente.c
 _H = llamada_herramienta.c
 _E = evaluacion_confianza.c
+# Código con que se registra un paso detenido por el tope de gasto (ver PresupuestoService).
+CODIGO_TOPE_GASTO = "PRESUPUESTO_AGOTADO"
 _TOKENS_TOTAL = _C.tokens_entrada + _C.tokens_salida + _C.tokens_razonamiento + _C.tokens_cache_lectura + _C.tokens_cache_escritura
 
 
@@ -242,7 +244,10 @@ class RepositorioConsumo:
             }
 
     def fiabilidad_por_agente(self, *, desde: str | None = None) -> list[dict[str, Any]]:
-        """Por agente: turnos, fallidos, con reintento, tasa de fallo y duración (promedio y máxima)."""
+        """Por agente: turnos, fallidos, con reintento, tasa de fallo y duración (promedio y máxima).
+
+        Los pasos detenidos por el tope de gasto no cuentan: el agente no llegó a trabajar, no falló.
+        """
         consulta = select(
             _T.agente,
             func.count(_T.id).label("turnos"),
@@ -251,7 +256,7 @@ class RepositorioConsumo:
             func.coalesce(func.sum(_T.intentos - 1), 0).label("reintentos"),
             func.avg(_T.duracion_ms).label("duracion_promedio_ms"),
             func.max(_T.duracion_ms).label("duracion_maxima_ms"),
-        ).group_by(_T.agente)
+        ).where(or_(_T.codigo_error.is_(None), _T.codigo_error != CODIGO_TOPE_GASTO)).group_by(_T.agente)
         if desde:
             consulta = consulta.where(_T.creado_en >= desde)
         with self.motor.connect() as conexion:

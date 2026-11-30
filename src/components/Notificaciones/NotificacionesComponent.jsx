@@ -22,6 +22,10 @@ export const CATEGORIA = Object.freeze({
 
 // Los avisos que se abren desde la notificación, con el texto de su botón.
 const BOTON_ABRIR = Object.freeze({ devuelta: 'Retomar', fallo: 'Retomar', lista: 'Continuar' });
+// Un fallo o un «lista para continuar» se marca leído solo cuando el flujo vuelve a avanzar: ya no hay qué retomar.
+const SOLO_SIN_LEER = new Set(['fallo', 'lista']);
+const tieneBotonAbrir = (item) => Boolean(BOTON_ABRIR[item.categoria] && item.workflowId)
+  && !(SOLO_SIN_LEER.has(item.categoria) && item.leido);
 
 const FILTRO_TODAS = 'todas';
 const FILTRO_ACCION = 'accion';
@@ -137,7 +141,7 @@ export const NotificacionesComponent = () => {
                         {item.categoria === 'por_aprobar' ? 'Revisar y decidir' : 'Revisar'}
                       </BotonComponent>
                     )}
-                    {BOTON_ABRIR[item.categoria] && item.workflowId && (
+                    {tieneBotonAbrir(item) && (
                       <BotonComponent variant={item.categoria === 'lista' ? 'primary' : 'secondary'} size="sm" onClick={() => abrir(item.workflowId)}>
                         {BOTON_ABRIR[item.categoria]}
                       </BotonComponent>
