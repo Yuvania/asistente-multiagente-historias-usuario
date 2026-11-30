@@ -42,6 +42,8 @@ export function useCrearHistoria() {
   const [workflowResponse, setWorkflowResponse] = useState(workflowFromChange);
   const [workflowError, setWorkflowError] = useState('');
   const [workflowErrorStatus, setWorkflowErrorStatus] = useState(null);
+  // Código del último error (por ejemplo PRESUPUESTO_AGOTADO): cambia qué se le ofrece a la persona.
+  const [workflowErrorCode, setWorkflowErrorCode] = useState(null);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [avanceFlujo, setAvanceFlujo] = useState([]);
   const workflowOperationRef = useRef(false);
@@ -195,6 +197,7 @@ export function useCrearHistoria() {
     setWorkflowBusy(true);
     setWorkflowError('');
     setWorkflowErrorStatus(null);
+    setWorkflowErrorCode(null);
     setAvanceFlujo([]);
     // Agentes en segundo plano: cada evento de avance se muestra en vivo mientras se espera el resultado.
     const alAvance = (evento) => setAvanceFlujo((previo) => [...previo, { ...evento, recibido: Date.now() }]);
@@ -204,6 +207,7 @@ export function useCrearHistoria() {
       if (cause?.name === 'AbortError') return null;
       setWorkflowError(cause instanceof WorkflowApiError ? cause.message : 'No se pudo comunicar con el servicio del workflow.');
       setWorkflowErrorStatus(cause?.status || null);
+      setWorkflowErrorCode(cause instanceof WorkflowApiError ? cause.code : null);
       return null;
     } finally {
       workflowOperationRef.current = false;
@@ -709,6 +713,7 @@ export function useCrearHistoria() {
     setWorkflowError,
     workflowErrorStatus,
     setWorkflowErrorStatus,
+    workflowErrorCode,
     workflowBusy,
     avanceFlujo,
     setWorkflowBusy,

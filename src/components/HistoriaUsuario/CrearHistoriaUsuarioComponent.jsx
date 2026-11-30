@@ -47,7 +47,12 @@ const CrearHistoriaUsuarioContenido = () => {
     workflowErrorStatus,
     workflowResponse,
     resumeWorkflowInterrupt,
+    workflowErrorCode,
+    setWorkflowResponse,
+    setWorkflowError,
   } = asistente;
+  // Kill-switch financiero: reintentar no sirve (el tope sigue alcanzado); se ofrece terminar a mano.
+  const topeGasto = workflowErrorCode === 'PRESUPUESTO_AGOTADO';
   const PasoActivoComponent = pasoPorId(activeStep)?.Componente;
 
   return (
@@ -88,7 +93,7 @@ const CrearHistoriaUsuarioContenido = () => {
               : 'Este flujo vive mientras el servicio esté activo; si se reinicia, hay que iniciar uno nuevo.'}
             <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
               <BotonComponent variant="secondary" onClick={refreshWorkflow} disabled={workflowBusy}>Consultar estado</BotonComponent>
-              {guardado?.reintentable && (
+              {guardado?.reintentable && !topeGasto && (
                 <BotonComponent variant="primary" icon={RotateCcw} onClick={reintentarFlujo} disabled={workflowBusy}>Reintentar el paso que falló</BotonComponent>
               )}
               <BotonComponent variant="secondary" onClick={startFreshWorkflow} disabled={workflowBusy}>Iniciar un flujo nuevo</BotonComponent>
@@ -96,11 +101,28 @@ const CrearHistoriaUsuarioContenido = () => {
           </AlertaComponent>
         )}
         {workflowError && (
-          <AlertaComponent type={workflowErrorStatus === 404 ? 'warning' : 'danger'} title={workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible'}>
+          <AlertaComponent
+            type={workflowErrorStatus === 404 || topeGasto ? 'warning' : 'danger'}
+            title={topeGasto ? 'Se alcanzó el tope de gasto' : (workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible')}
+          >
             {workflowError}
             {!workflowResponse && <p>Puede seguir con el flujo manual del Analista existente. Una HU manual no se combinará con una aprobación del workflow.</p>}
             {workflowResponse && workflowErrorStatus === 404 && <p>El flujo no se encontró. Inicie uno nuevo para continuar.</p>}
-            {workflowResponse && guardado?.reintentable && <p>El avance anterior quedó guardado. Use «Reintentar el paso que falló».</p>}
+            {workflowResponse && guardado?.reintentable && !topeGasto && <p>El avance anterior quedó guardado. Use «Reintentar el paso que falló».</p>}
+            {workflowResponse && topeGasto && (
+              <div style={{ marginTop: '0.6rem' }}>
+                <BotonComponent
+                  variant="secondary"
+                  onClick={() => {
+                    setWorkflowResponse(null);
+                    setWorkflowError('Se detuvo el flujo por el tope de gasto. Continúe la historia en modo manual.');
+                  }}
+                  disabled={workflowBusy}
+                >
+                  Terminar la historia en modo manual
+                </BotonComponent>
+              </div>
+            )}
             {!workflowResponse && (
               <div style={{ marginTop: '0.6rem' }}>
                 <BotonComponent variant="secondary" onClick={startFreshWorkflow} disabled={workflowBusy}>Reintentar con un workflow nuevo</BotonComponent>

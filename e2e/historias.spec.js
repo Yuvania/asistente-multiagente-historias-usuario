@@ -263,6 +263,36 @@ test('baja confianza: el agente explica por qué duda y la persona decide antes 
   });
 });
 
+test('tope de gasto: no ofrece reintentar y permite terminar la historia en modo manual', { tag: ['@historias', '@crear-historia'] }, async ({ page }) => {
+  await page.route('**/api/workflows**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.url().endsWith('/api/workflows')) {
+      return route.fulfill({ status: 201, json: businessSnapshot() });
+    }
+    if (request.method() === 'POST' && request.url().includes('/resume')) {
+      return route.fulfill({ status: 429, json: { error: {
+        code: 'PRESUPUESTO_AGOTADO', retryable: false,
+        message: 'Esta historia alcanzó su tope de gasto (US$0.50). El avance quedó guardado; termínela a mano o pida a quien administra la aplicación que revise el consumo.',
+      } } });
+    }
+    return route.fulfill({ status: 200, json: businessSnapshot() });
+  });
+
+  await fillRequirement(page);
+  await page.getByRole('button', { name: 'Analizar Requerimiento' }).click();
+  await page.getByLabel(question.pregunta).fill('2030-12-31');
+  await page.getByLabel(/El reporte muestra la vigencia/).fill('Sí, el mismo formato.');
+  await page.getByRole('button', { name: 'Confirmar y continuar' }).click();
+
+  const aviso = page.locator('.alert').filter({ hasText: 'Se alcanzó el tope de gasto' });
+  await expect(aviso).toContainText('Esta historia alcanzó su tope de gasto (US$0.50).');
+  await expect(aviso).not.toContainText('HTTP 429');
+  await expect(aviso).not.toContainText('Reintentar');
+  await expect(page.getByRole('button', { name: 'Reintentar el paso que falló' })).toHaveCount(0);
+  await aviso.getByRole('button', { name: 'Terminar la historia en modo manual' }).click();
+  await expect(page.getByText('Se detuvo el flujo por el tope de gasto. Continúe la historia en modo manual.')).toBeVisible();
+});
+
 test('post-grooming muestra al Gestor de Cambios y registra solo tras aceptar la recomendación', { tag: ['@historias', '@cambios'] }, async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(({ id }) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([
