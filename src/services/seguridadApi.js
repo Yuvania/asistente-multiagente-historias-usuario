@@ -4,6 +4,8 @@ import { request } from './analystApi.js';
 export const sesionApi = Object.freeze({
   leer: ({ signal } = {}) => request('/sesion', { signal }),
   iniciar: (usuario, clave) => request('/sesion', { method: 'POST', body: { usuario, clave } }),
+  // Invalida todas las sesiones de la persona; con Microsoft devuelve la dirección para cerrar allá también.
+  salir: () => request('/sesion/salir', { method: 'POST' }),
   listarAprobador: ({ signal } = {}) => request('/sesion/aprobadores', { signal }),
 });
 

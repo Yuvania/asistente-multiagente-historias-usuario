@@ -50,8 +50,6 @@ services:
     environment:
       BASE_URL: ${BASE_URL:-http://aplicacion:10000}
       NAVEGADOR: ${NAVEGADOR:-chromium}
-      QA_USUARIO: ${QA_USUARIO:-}
-      QA_CLAVE: ${QA_CLAVE:-}
     volumes:
       # Evidencias: reporte HTML, JUnit, resumen, capturas, videos y trazas.
       - ./reportes-pruebas:/pruebas/reportes

@@ -37,6 +37,33 @@ describe('sesión por usuario', () => {
     expect(screen.queryByRole('link', { name: /Mantenimiento/ })).not.toBeInTheDocument();
   });
 
+  it('con Microsoft muestra solo el botón de Microsoft y explica por qué no se pudo ingresar', async () => {
+    vi.mocked(sesionApi.leer).mockResolvedValueOnce({ seguridad: true, usuario: null, autenticacion: 'entra' });
+    window.history.pushState({}, '', '/?error_sesion=rechazado');
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión con Microsoft' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument();
+    expect(screen.getByText(/pida a quien administra la aplicación que le dé acceso/)).toBeInTheDocument();
+  });
+
+  it('cerrar sesión avisa al servidor y, con Microsoft, cierra también allá', async () => {
+    vi.mocked(sesionApi.leer).mockResolvedValueOnce({ seguridad: true, usuario: PO, autenticacion: 'entra' });
+    vi.mocked(sesionApi.salir).mockResolvedValueOnce({ salida_url: 'https://login.microsoftonline.com/x/oauth2/v2.0/logout' });
+    const asignar = vi.fn();
+    const ubicacionOriginal = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...ubicacionOriginal, assign: asignar } });
+    const user = userEvent.setup();
+    try {
+      render(<App />);
+      await user.click(await screen.findByRole('button', { name: /Ana Mora. Cerrar sesión/ }));
+      await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+      await waitFor(() => expect(asignar).toHaveBeenCalledWith('https://login.microsoftonline.com/x/oauth2/v2.0/logout'));
+      expect(sesionApi.salir).toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: ubicacionOriginal });
+    }
+  });
+
   it('el menú y las decisiones del PO se filtran por acción', () => {
     const puede = (accion) => (Array.isArray(accion) ? accion : [accion]).some((codigo) => !codigo || PO.acciones.includes(codigo));
     expect(listaOpcionMenu(puede).map((opcion) => opcion.etiqueta)).toEqual(['Inicio', 'Notificaciones', 'Historias de usuario', 'Ayuda']);

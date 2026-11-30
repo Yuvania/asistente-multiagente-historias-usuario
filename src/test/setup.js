@@ -8,6 +8,7 @@ vi.mock('../services/seguridadApi.js', () => ({
   sesionApi: {
     leer: vi.fn(async () => ({ seguridad: false, usuario: null })),
     iniciar: vi.fn(),
+    salir: vi.fn(async () => ({ salida_url: null })),
     listarAprobador: vi.fn(async () => []),
   },
   mantenimientoApi: {

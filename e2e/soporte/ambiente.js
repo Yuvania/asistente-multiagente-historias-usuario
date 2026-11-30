@@ -1,14 +1,14 @@
 // Ayudas comunes de las pruebas de punta a punta.
 //
-// Dos modos:
-// - Simulado (ambiente «Pruebas», el predeterminado): la API se simula con page.route. No gasta cuota del
-//   modelo ni crea datos, y da el mismo resultado en Vite (npm run test:e2e) o en el contenedor (Docker).
-// - Real (ambiente «Producción», solo las pruebas @basicas): con QA_USUARIO y QA_CLAVE se ingresa a la
-//   aplicación publicada con el usuario de QA y no se simula nada. Esas pruebas solo leen.
+// La API se simula con page.route: no gasta cuota del modelo ni crea datos, y da el mismo resultado en Vite
+// (npm run test:e2e) o en el contenedor (Docker). Contra la aplicación publicada (ambiente «Producción») solo
+// corre la prueba rápida sin sesión (@publicas, e2e/publicas.spec.js): no inicia sesión, porque con Microsoft
+// hay verificación en dos pasos, y no necesita usuarios de QA.
 import { expect } from '@playwright/test';
 import { ACCION } from '../../src/config/acciones.js';
 
-export const MODO_REAL = Boolean(process.env.QA_USUARIO && process.env.QA_CLAVE);
+// Hay un backend de verdad detrás (el contenedor o producción); con Vite solo está la interfaz.
+export const HAY_BACKEND = Boolean(process.env.BASE_URL);
 export const TOKEN_PRUEBA = 'token-sintetico-e2e';
 export const CLAVE_PRUEBA = 'clave-sintetica';
 
@@ -59,6 +59,7 @@ export async function simularSesion(page, usuario = USUARIO_ADMINISTRADOR) {
     return json(route, { seguridad: true, usuario: conToken ? usuario : null });
   });
   await page.route('**/api/analista/sesion/aprobadores', (route) => json(route, []));
+  await page.route('**/api/analista/sesion/salir', (route) => json(route, { salida_url: null }));
 }
 
 export async function ingresar(page, nombre, clave) {
@@ -69,17 +70,12 @@ export async function ingresar(page, nombre, clave) {
   await formulario.getByRole('button', { name: 'Ingresar' }).click();
 }
 
-// Ingresa como el usuario indicado (simulado) o, en modo real, con el usuario de QA.
+// Ingresa como el usuario indicado, con la sesión simulada.
 export async function ingresarComo(page, usuario = USUARIO_ADMINISTRADOR) {
-  if (MODO_REAL) {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await ingresar(page, process.env.QA_USUARIO, process.env.QA_CLAVE);
-  } else {
-    await simularApiVacia(page);
-    await simularSesion(page, usuario);
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await ingresar(page, usuario.usuario, CLAVE_PRUEBA);
-  }
+  await simularApiVacia(page);
+  await simularSesion(page, usuario);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await ingresar(page, usuario.usuario, CLAVE_PRUEBA);
   await expect(page.getByRole('form', { name: 'Iniciar sesión' })).toBeHidden();
 }
 

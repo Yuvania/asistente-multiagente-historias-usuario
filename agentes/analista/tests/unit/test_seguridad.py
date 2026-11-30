@@ -107,7 +107,7 @@ def _entrar(cliente, usuario, clave):
 
 def test_api_pide_sesion_y_respeta_acciones(repositorio):
     cliente = _app(repositorio)
-    assert cliente.get("/api/analista/sesion").json() == {"seguridad": True, "usuario": None}
+    assert cliente.get("/api/analista/sesion").json() == {"seguridad": True, "usuario": None, "autenticacion": "local"}
     assert cliente.get("/api/analista/historias").status_code == 401
     assert cliente.post("/api/analista/sesion", json={"usuario": "admin", "clave": "mala"}).status_code == 401
 

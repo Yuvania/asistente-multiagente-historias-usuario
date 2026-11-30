@@ -30,6 +30,7 @@ on:
         default: regresion
         options:
           - regresion
+          - publicas
           - basicas
           - inicio-sesion
           - notificaciones
@@ -96,8 +97,6 @@ jobs:
 
       - name: Validar la solicitud
         id: solicitud
-        env:
-          HAY_QA: ${{ secrets.QA_USUARIO != '' && secrets.QA_CLAVE != '' }}
         run: |
           set -euo pipefail
           [[ "$EJECUCION" =~ ^(manual|[0-9a-fA-F-]{36})$ ]] || { echo "::error::Identificador de ejecución no válido."; exit 1; }
@@ -105,9 +104,9 @@ jobs:
           ETIQUETA=""
           if [ "$ALCANCE" != "regresion" ]; then ETIQUETA="@$ALCANCE"; fi
           if [ "$AMBIENTE" = "produccion" ]; then
-            [ "$ALCANCE" = "basicas" ] || { echo "::error::En producción solo se ejecutan las pruebas básicas."; exit 1; }
+            # Producción: solo la prueba rápida sin sesión (no inicia sesión ni cambia datos; no usa usuarios de QA).
+            [ "$ALCANCE" = "publicas" ] || { echo "::error::En producción solo se ejecuta la prueba rápida sin sesión."; exit 1; }
             [[ "$URL_OBJETIVO" =~ ^https://[A-Za-z0-9.-]+/?$ ]] || { echo "::error::La URL de producción debe ser https."; exit 1; }
-            [ "$HAY_QA" = "true" ] || { echo "::error::Faltan los secrets QA_USUARIO y QA_CLAVE del repositorio."; exit 1; }
           fi
           echo "etiqueta=$ETIQUETA" >> "$GITHUB_OUTPUT"
           mkdir -p reportes-pruebas
@@ -140,9 +139,6 @@ jobs:
         id: ejecutar
         env:
           ETIQUETA: ${{ steps.solicitud.outputs.etiqueta }}
-          # El usuario de QA solo viaja a producción; en «Pruebas» la API es simulada.
-          QA_USUARIO: ${{ inputs.ambiente == 'produccion' && secrets.QA_USUARIO || '' }}
-          QA_CLAVE: ${{ inputs.ambiente == 'produccion' && secrets.QA_CLAVE || '' }}
         run: |
           set -euo pipefail
           ARGUMENTOS=()

@@ -1,9 +1,8 @@
 import { expect, test } from './soporte/prueba.js';
-import { MODO_REAL, ingresarComo } from './soporte/ambiente.js';
+import { HAY_BACKEND, ingresarComo } from './soporte/ambiente.js';
 
-// Básicas (smoke): se ingresa y cada pantalla principal abre. Solo leen, así que también corren contra la
-// aplicación publicada con el usuario de QA (ambiente «Producción»). El usuario de QA solo necesita el rol
-// «Consulta».
+// Básicas (smoke): se ingresa (sesión simulada) y cada pantalla principal abre. Contra producción se usa la
+// prueba rápida sin sesión (e2e/publicas.spec.js).
 const LISTA_PANTALLA = [
   { ruta: '/', titulo: 'Panel de Historias de Usuario' },
   { ruta: '/historias', titulo: 'Historias de Usuario' },
@@ -35,7 +34,7 @@ test.describe('Básicas', { tag: '@basicas' }, () => {
   });
 
   test('la aplicación responde su chequeo de salud', async ({ request }) => {
-    test.skip(!MODO_REAL && !process.env.BASE_URL, 'Con Vite no hay backend: solo aplica contra un contenedor o producción.');
+    test.skip(!HAY_BACKEND, 'Con Vite no hay backend: solo aplica contra un contenedor.');
     const respuesta = await request.get('/healthz');
     expect(respuesta.ok()).toBeTruthy();
   });

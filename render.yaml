@@ -46,6 +46,18 @@ services:
         sync: false
       - key: SESION_SECRETO   # firma las sesiones; distinto de ACCESO_CLAVE (ver DESPLIEGUE.md)
         sync: false
+      # Inicio de sesión con Microsoft Entra ID: AUTENTICACION=entra lo activa y apaga las contraseñas locales.
+      # Sin ella (o con «local») se usan el usuario y la contraseña de la aplicación. Ver DESPLIEGUE.md.
+      - key: AUTENTICACION
+        sync: false
+      - key: ENTRA_TENANT_ID
+        sync: false
+      - key: ENTRA_CLIENT_ID
+        sync: false
+      - key: ENTRA_CLIENT_SECRET   # vence: rotarlo en Entra y aquí antes de la fecha (ver DESPLIEGUE.md)
+        sync: false
+      - key: ENTRA_ADMIN_INICIAL_OID   # Id. de objeto de la persona que entra como primer Administrador
+        sync: false
       - key: LANGFUSE_PUBLIC_KEY
         sync: false
       - key: LANGFUSE_SECRET_KEY

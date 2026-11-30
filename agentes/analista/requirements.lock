@@ -69,6 +69,7 @@ cryptography==50.0.2
     # via
     #   authlib
     #   joserfc
+    #   msal
     #   pyjwt
 cyclopts==5.3.1
     # via fastmcp-slim
@@ -196,6 +197,8 @@ mcp-types==2.3.0
     #   mcp
 mdurl==0.1.2
     # via markdown-it-py
+msal==1.39.0
+    # via -r requirements.txt
 multidict==7.2.1
     # via
     #   aiohttp
@@ -303,7 +306,9 @@ pygments==2.21.0
     #   rich
     #   rich-rst
 pyjwt==2.15.1
-    # via mcp
+    # via
+    #   mcp
+    #   msal
 pymysql==1.2.3
     # via
     #   -r requirements.txt
@@ -347,6 +352,7 @@ regex==2026.11.19
 requests==2.34.2
     # via
     #   langsmith
+    #   msal
     #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
     #   requests-toolbelt

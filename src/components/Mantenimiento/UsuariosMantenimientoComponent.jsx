@@ -11,7 +11,10 @@ const NUEVO = Object.freeze({ id: '', usuario: '', nombre: '', clave: '', activo
 
 // Buscar usuarios y asignarles o quitarles roles.
 export const UsuariosMantenimientoComponent = ({ listaRol, alCambiar }) => {
-  const { puede, usuario: actual } = useSesion();
+  const { puede, usuario: actual, autenticacion } = useSesion();
+  // Con Microsoft las personas se dan de alta solas al primer ingreso y la contraseña la administra Microsoft:
+  // aquí solo se asignan roles y se activa o desactiva.
+  const conMicrosoft = autenticacion === 'entra';
   const editable = puede(ACCION.USUARIO_ADMINISTRAR);
   const [busqueda, setBusqueda] = useState('');
   const [listaUsuario, setListaUsuario] = useState([]);
@@ -98,8 +101,14 @@ export const UsuariosMantenimientoComponent = ({ listaRol, alCambiar }) => {
             onChange={(evento) => setBusqueda(evento.target.value)}
           />
         </div>
-        {editable && <BotonComponent variant="secondary" icon={UserPlus} onClick={() => abrir(null)}>Nuevo usuario</BotonComponent>}
+        {editable && !conMicrosoft && <BotonComponent variant="secondary" icon={UserPlus} onClick={() => abrir(null)}>Nuevo usuario</BotonComponent>}
       </div>
+      {conMicrosoft && (
+        <p className="form-hint">
+          Las personas aparecen aquí la primera vez que inician sesión con Microsoft, sin roles. Asígneles sus roles;
+          la contraseña y la verificación en dos pasos las administra Microsoft.
+        </p>
+      )}
 
       {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
       {error && !edicion && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
@@ -127,7 +136,7 @@ export const UsuariosMantenimientoComponent = ({ listaRol, alCambiar }) => {
               value={edicion.usuario}
               onChange={(evento) => setEdicion({ ...edicion, usuario: evento.target.value })}
             />
-            <CampoTextoComponent
+            {!conMicrosoft && <CampoTextoComponent
               label={edicion.id ? 'Nueva contraseña' : 'Contraseña'}
               id="mant-usuario-clave"
               type="password"
@@ -137,7 +146,7 @@ export const UsuariosMantenimientoComponent = ({ listaRol, alCambiar }) => {
               hint={edicion.id ? 'Déjela en blanco para no cambiarla.' : 'Al menos 8 caracteres.'}
               value={edicion.clave}
               onChange={(evento) => setEdicion({ ...edicion, clave: evento.target.value })}
-            />
+            />}
           </div>
           <fieldset className="mantenimiento__grupo">
             <legend>Roles</legend>

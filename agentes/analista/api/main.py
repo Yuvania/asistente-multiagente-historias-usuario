@@ -44,6 +44,10 @@ from agentes.metricas.registro_consumo import (
 from agentes.metricas.repositorio_consumo import RepositorioConsumo
 from agentes.pruebas.repositorio_pruebas import RepositorioPrueba
 from agentes.seguridad.clave import FirmaSesion
+from agentes.seguridad.entra_service import (
+    AUTENTICACION_ENTRA, EntraService, modo_autenticacion,
+    configuracion_desde_entorno as configuracion_entra_desde_entorno,
+)
 from agentes.documentos.almacenamiento_service import almacenamiento_desde_entorno
 from agentes.documentos.documento_service import DocumentoService
 from agentes.documentos.repositorio_documento import RepositorioDocumento
@@ -79,6 +83,15 @@ async def lifespan(app: FastAPI):
             # Funciona, pero la misma clave haría dos trabajos y cambiarla cerraría todas las sesiones.
             logger.warning("sesion_secreto_faltante", extra={"event": "sesion_secreto_faltante"})
         app.state.firma_sesion = FirmaSesion(secreto or credenciales[1])
+    # Identidad: «local» (usuario y contraseña de la aplicación) o «entra» (Microsoft Entra ID). Con Microsoft,
+    # Entra dice quién es la persona y la aplicación sigue decidiendo sus roles y acciones.
+    app.state.autenticacion = modo_autenticacion()
+    app.state.entra = None
+    if app.state.autenticacion == AUTENTICACION_ENTRA:
+        if app.state.seguridad is None:
+            raise RuntimeError("AUTENTICACION=entra necesita la seguridad activa (ACCESO_USUARIO y ACCESO_CLAVE).")
+        app.state.entra = EntraService(configuracion_entra_desde_entorno())
+        logger.info("autenticacion_entra", extra={"event": "autenticacion_entra"})
     # Pruebas automatizadas: corren en GitHub Actions; aquí solo se piden, se siguen y se guarda el resumen.
     app.state.pruebas = PruebasService(RepositorioPrueba(app.state.repositorio.motor))
     # Documentos de la HU (firmada y adendas): sin las variables ALMACENAMIENTO_* la pantalla explica qué falta.

@@ -335,7 +335,7 @@ export const PRUEBAS_AUTOMATIZADAS = [
     texto: 'Mantenimiento › Pruebas automatizadas → Nueva ejecución: elija la opción del menú (Toda la aplicación, Notificaciones, Historias de usuario, Seguridad o Mantenimiento) y después qué probar dentro de ella (todo o una pantalla), el ambiente y el navegador, y presione Ejecutar pruebas. Solo hay una ejecución a la vez; el tablero muestra el avance y, al terminar, los casos con su error.',
     puntos: [
       'Ambiente Pruebas: la aplicación en un contenedor de GitHub, con la API simulada.',
-      'Ambiente Producción (solo lectura): solo las básicas, contra la aplicación publicada con el usuario de QA. No crean ni cambian datos.',
+      'Ambiente Producción: solo la prueba rápida sin sesión, contra la aplicación publicada: el servicio responde, la pantalla de ingreso abre y la API pide sesión. No inicia sesión ni cambia datos, así que no necesita usuarios de QA.',
       '«Volver a ejecutar los fallidos» repite solo los casos que fallaron.',
       'Evidencias en GitHub: reporte HTML, JUnit y, de cada fallo, captura, video y traza.',
     ],
@@ -355,7 +355,6 @@ export const PRUEBAS_AUTOMATIZADAS = [
     puntos: [
       'GitHub → Settings → Developer settings → Fine-grained tokens: un token solo para ese repositorio, con permiso Actions: Read and write.',
       'Render → Environment: GITHUB_PRUEBAS_TOKEN con ese token. El repositorio y la rama se toman solos de Render.',
-      'Para el ambiente Producción: en Mantenimiento, un usuario de QA con el rol Consulta; y en GitHub → Settings → Secrets → Actions, QA_USUARIO y QA_CLAVE.',
       'Para el Agente de Pruebas: en GitHub → Settings → Secrets → Actions, OPENCODE_API_KEY (una clave nueva, solo para esto).',
       'Cambiar de repositorio (por ejemplo, del de un compañero al propio) = cambiar el token.',
     ],

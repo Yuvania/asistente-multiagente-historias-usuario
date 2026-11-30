@@ -307,7 +307,7 @@ class PruebasService:
         url = ""
         if solicitud.ambiente == AMBIENTE_PRODUCCION:
             if not alcance.permite_produccion:
-                raise ErrorPrueba("En producción solo se ejecutan las pruebas básicas, que no crean ni cambian datos.")
+                raise ErrorPrueba("En producción solo se ejecuta la prueba rápida sin sesión: no inicia sesión ni cambia datos.")
             url = url_aplicacion()
             if not url.startswith("https://"):
                 raise ErrorPrueba("Para probar producción el servicio necesita APP_URL (o RENDER_EXTERNAL_URL) con https.",

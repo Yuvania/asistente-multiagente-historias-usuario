@@ -47,12 +47,15 @@ class FirmaSesion:
     def _firmar(self, datos: str) -> str:
         return _b64(hmac.new(self._secreto, datos.encode("ascii"), hashlib.sha256).digest())
 
-    def emitir(self, usuario_id: str, *, ahora: float | None = None) -> str:
+    def emitir(self, usuario_id: str, *, version: int = 0, ahora: float | None = None) -> str:
+        """``version``: la versión de sesión de la persona; si después sube (cerró sesión o cambió la
+        contraseña), este token deja de valer."""
         vence = int((ahora or time.time()) + _DURACION_SESION_SEGUNDO)
-        datos = _b64(json.dumps({"u": usuario_id, "v": vence}).encode("utf-8"))
+        datos = _b64(json.dumps({"u": usuario_id, "v": vence, "s": int(version)}).encode("utf-8"))
         return f"{datos}.{self._firmar(datos)}"
 
-    def validar(self, token: str, *, ahora: float | None = None) -> str | None:
+    def leer(self, token: str, *, ahora: float | None = None) -> tuple[str, int] | None:
+        """(usuario, versión de sesión) de un token válido y vigente; None si no lo es."""
         datos, _, firma = (token or "").partition(".")
         if not datos or not firma or not hmac.compare_digest(firma, self._firmar(datos)):
             return None
@@ -60,6 +63,10 @@ class FirmaSesion:
             contenido = json.loads(_desde_b64(datos))
         except (ValueError, UnicodeDecodeError):
             return None
-        if int(contenido.get("v", 0)) < (ahora or time.time()):
+        if int(contenido.get("v", 0)) < (ahora or time.time()) or not contenido.get("u"):
             return None
-        return contenido.get("u")
+        return str(contenido["u"]), int(contenido.get("s", 0))
+
+    def validar(self, token: str, *, ahora: float | None = None) -> str | None:
+        leido = self.leer(token, ahora=ahora)
+        return leido[0] if leido else None

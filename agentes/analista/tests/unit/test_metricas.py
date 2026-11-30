@@ -244,7 +244,7 @@ def _cliente(servicio, acciones):
     install_error_handlers(app)
     app.include_router(rutas_metricas.router, prefix="/api/analista")
     app.state.metricas = servicio
-    app.state.seguridad = SimpleNamespace(obtener_usuario=lambda _id: usuario)
+    app.state.seguridad = SimpleNamespace(version_sesion=lambda _id: 0, obtener_usuario=lambda _id: usuario)
     app.state.firma_sesion = FirmaSesion("prueba")
     cliente = TestClient(app)
     cliente.headers["Authorization"] = f"Bearer {app.state.firma_sesion.emitir(usuario['id'])}"

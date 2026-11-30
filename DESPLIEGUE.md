@@ -27,11 +27,26 @@ El Blueprint mantiene un único Web Service Docker. La imagen incluye React comp
 | `FLUJOS_SIMULTANEOS` (opcional) | Cuántos flujos de agentes trabajan a la vez en segundo plano (2 por defecto, máximo 10); los demás esperan en cola y ven su puesto. |
 | `SESION_SECRETO` | Secreto para firmar las sesiones, **distinto de `ACCESO_CLAVE`**. Se genera con `python -c "import secrets; print(secrets.token_urlsafe(48))"` y no se pega en ningún chat. Si falta, se usa `ACCESO_CLAVE` y el registro lo advierte (`sesion_secreto_faltante`); al cambiarlo, todos vuelven a ingresar una vez. |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | Opcionales. Déjalas vacías si no usas Langfuse en el servidor. |
+| `AUTENTICACION` (opcional) | `local` (predeterminado: usuario y contraseña de la aplicación) o `entra` (Microsoft Entra ID). Ver «Inicio de sesión con Microsoft». |
+| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET` | Con `AUTENTICACION=entra`: el Id. de directorio, el Id. de aplicación y el secreto del registro de la aplicación en Entra ID. Si falta alguna, el servicio no inicia. |
+| `ENTRA_ADMIN_INICIAL_OID` | Con `AUTENTICACION=entra`: el Id. de objeto (en Entra) de la persona que, al entrar por primera vez, recibe el rol Administrador. |
 | `GITHUB_PRUEBAS_TOKEN` (opcional) | Token *fine-grained* de GitHub con **Actions: Read and write** solo sobre el repositorio que despliega Render. Conecta Mantenimiento › Pruebas automatizadas con GitHub Actions. Para cambiar de repositorio se cambia solo este token. Ver [docs/pruebas-automatizadas.md](docs/pruebas-automatizadas.md). |
 
 3. Ya vienen definidas en `render.yaml`: `ANALISTA_PUBLICO=1` (obliga a tener usuario y clave; si faltan, el servicio no inicia), `OPENCODE_PROVIDER_ID`, `OPENCODE_MODEL_ID` y `OPENCODE_SERVER_PASSWORD` (la genera Render).
 4. Espera el primer despliegue (varios minutos) y abre el URL `https://<nombre>.onrender.com`. El navegador pedirá el usuario y la clave.
 5. Verifica el agente con `https://<nombre>.onrender.com/api/analista/health` (con las mismas credenciales) y crea una historia de prueba.
+
+## Inicio de sesión con Microsoft (Entra ID)
+
+Entra ID dice **quién** es la persona (contraseña, verificación en dos pasos, bajas); la aplicación sigue decidiendo **qué puede hacer** (Seguridad › Usuarios y Roles y acciones). No exige alojar la aplicación en Azure.
+
+- **Cómo funciona:** el botón «Iniciar sesión con Microsoft» lleva a `/api/analista/sesion/entrar`, que redirige a Microsoft (flujo de código con PKCE, con MSAL Python en el backend). Microsoft vuelve a `/api/analista/sesion/callback`; el backend valida el estado, el nonce, la audiencia, el emisor y que la persona sea del directorio, y deja la sesión en una cookie `HttpOnly`, `Secure` y `SameSite=Lax` (el navegador nunca ve un token de Microsoft ni de la aplicación). Lo que cambia datos exige además el encabezado `X-Historias-Solicitud`, que otro sitio no puede poner.
+- **Primer ingreso:** la persona se crea **sin roles**; quien administra se los asigna en Seguridad › Usuarios. La persona de `ENTRA_ADMIN_INICIAL_OID` entra como Administrador.
+- **Contraseñas locales:** con `AUTENTICACION=entra` no se aceptan (ni para entrar ni para crear o cambiar usuarios).
+- **Cerrar sesión:** invalida todas las sesiones de la persona en la aplicación y cierra también la de Microsoft; Microsoft vuelve por la misma dirección de regreso (no hace falta registrar otra).
+- **Registro de la aplicación en Entra:** plataforma *Web*, URI de redirección `https://<servicio>.onrender.com/api/analista/sesion/callback` (y las de `localhost` para desarrollo), permiso `User.Read` y, en la aplicación empresarial, «¿Asignación requerida?» = Sí con las personas asignadas. El secreto de cliente vence: se rota en Entra y en Render antes de la fecha. En el directorio de una organización, el administrador de Entra registra la aplicación (mejor con certificado que con secreto); aquí solo cambian las variables.
+- **La dirección pública** sale de `RENDER_EXTERNAL_URL` (Render la pone sola) o de `ENTRA_URL_BASE`.
+- **Desarrollo y CI:** siguen en modo local (sin `AUTENTICACION`). Contra producción solo corre la prueba rápida sin sesión.
 
 ## Variables de entorno
 
@@ -67,7 +82,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 
 ## Pruebas automatizadas (GitHub Actions)
 
-**Mantenimiento › Pruebas automatizadas** arranca el workflow `.github/workflows/pruebas-e2e.yml` del mismo repositorio que despliega Render. Las pruebas corren en GitHub (no le quitan memoria al servicio) y las evidencias quedan ahí. Solo hace falta `GITHUB_PRUEBAS_TOKEN`; para el ambiente Producción, además, los secrets `QA_USUARIO` y `QA_CLAVE` en GitHub y un usuario de QA con el rol Consulta; y para que el Agente de Pruebas explique los fallos, el secret `OPENCODE_API_KEY` en GitHub (una clave nueva, solo para esto). Paso a paso: [docs/pruebas-automatizadas.md](docs/pruebas-automatizadas.md).
+**Mantenimiento › Pruebas automatizadas** arranca el workflow `.github/workflows/pruebas-e2e.yml` del mismo repositorio que despliega Render. Las pruebas corren en GitHub (no le quitan memoria al servicio) y las evidencias quedan ahí. Solo hace falta `GITHUB_PRUEBAS_TOKEN` (contra producción solo corre la prueba rápida sin sesión, que no usa usuarios de QA); y para que el Agente de Pruebas explique los fallos, el secret `OPENCODE_API_KEY` en GitHub (una clave nueva, solo para esto). Paso a paso: [docs/pruebas-automatizadas.md](docs/pruebas-automatizadas.md).
 
 ## Con Docker en cualquier computadora
 

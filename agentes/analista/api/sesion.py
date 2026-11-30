@@ -8,6 +8,12 @@ La prueba de estructura revisa que ninguna ruta de ``/api`` quede sin declarar.
 
 Sin ``ACCESO_USUARIO`` y ``ACCESO_CLAVE`` (desarrollo local y pruebas) la seguridad está apagada y la
 solicitud se atiende como un usuario local con todas las acciones.
+
+La sesión viaja en la cookie ``historias_sesion`` (HttpOnly, la pone el inicio de sesión con Microsoft) o en el
+encabezado ``Authorization: Bearer`` (inicio de sesión local). Con la cookie, las solicitudes que cambian algo
+deben traer el encabezado ``X-Historias-Solicitud``: otro sitio no puede ponerlo, así que no puede actuar a nombre
+de la persona (CSRF). El token lleva la versión de sesión de la persona: al cerrar sesión o cambiar la
+contraseña la versión sube y los tokens anteriores dejan de valer.
 """
 from __future__ import annotations
 
@@ -29,19 +35,37 @@ def seguridad_activa(request: Request) -> bool:
     return getattr(request.app.state, "seguridad", None) is not None
 
 
-def _token(request: Request) -> str:
+COOKIE_SESION = "historias_sesion"
+ENCABEZADO_SOLICITUD = "x-historias-solicitud"
+_METODO_SEGURO = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _token_encabezado(request: Request) -> str:
     esquema, _, valor = request.headers.get("authorization", "").partition(" ")
     return valor.strip() if esquema.lower() == "bearer" else ""
+
+
+def _token(request: Request) -> tuple[str, bool]:
+    """(token, si vino en la cookie)."""
+    encabezado = _token_encabezado(request)
+    if encabezado:
+        return encabezado, False
+    return request.cookies.get(COOKIE_SESION, ""), True
 
 
 def usuario_de_solicitud(request: Request) -> dict[str, Any] | None:
     """El usuario de la sesión, o None si no hay sesión válida. Sin seguridad, el usuario local."""
     if not seguridad_activa(request):
         return USUARIO_LOCAL
-    usuario_id = request.app.state.firma_sesion.validar(_token(request))
-    if not usuario_id:
+    token, _ = _token(request)
+    leido = request.app.state.firma_sesion.leer(token)
+    if leido is None:
         return None
-    encontrado = request.app.state.seguridad.obtener_usuario(usuario_id)
+    usuario_id, version = leido
+    repositorio = request.app.state.seguridad
+    if repositorio.version_sesion(usuario_id) != version:
+        return None
+    encontrado = repositorio.obtener_usuario(usuario_id)
     if encontrado is None or not encontrado["activo"]:
         return None
     return encontrado
@@ -52,6 +76,10 @@ def _exigir_sesion(request: Request) -> dict[str, Any]:
     if encontrado is None:
         raise WorkflowApiError(ErrorCode.SESION_REQUERIDA, "Su sesión no es válida o venció. Inicie sesión de nuevo.",
                                status_code=401)
+    _, por_cookie = _token(request)
+    if (seguridad_activa(request) and por_cookie and request.method not in _METODO_SEGURO
+            and not request.headers.get(ENCABEZADO_SOLICITUD)):
+        raise WorkflowApiError(ErrorCode.PERMISO_DENEGADO, "La solicitud no vino de la aplicación.", status_code=403)
     request.state.usuario = encontrado
     return encontrado
 

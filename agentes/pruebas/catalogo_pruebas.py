@@ -47,8 +47,12 @@ LISTA_MENU: tuple[Opcion, ...] = (
 
 LISTA_ALCANCE: tuple[Alcance, ...] = (
     Alcance("regresion", "Todo (regresión)", "Todas las pruebas de la aplicación.", None, "aplicacion"),
+    # Contra producción solo esta: no inicia sesión (con Microsoft hay verificación en dos pasos), no crea ni
+    # cambia datos y no necesita usuarios de QA.
+    Alcance("publicas", "Prueba rápida sin sesión", "El servicio responde, la pantalla de ingreso abre y la API pide sesión.",
+            "@publicas", "aplicacion", permite_produccion=True),
     Alcance("basicas", "Solo las básicas (smoke)", "Inicio de sesión y que cada pantalla principal abra.",
-            "@basicas", "aplicacion", permite_produccion=True),
+            "@basicas", "aplicacion"),
     Alcance("inicio-sesion", "Inicio de sesión y menú", "Entrar, clave incorrecta y menú según el rol.",
             "@inicio-sesion", "aplicacion"),
     Alcance("notificaciones", "Todo Notificaciones", "Lo que espera decisión, avisos, categorías y filtros.",
@@ -77,8 +81,8 @@ AMBIENTE_PRODUCCION = "produccion"
 LISTA_AMBIENTE: tuple[Opcion, ...] = (
     Opcion(AMBIENTE_PRUEBAS, "Pruebas",
            "Levanta la aplicación en un contenedor de GitHub con la API simulada: no gasta cuota del modelo ni crea datos."),
-    Opcion(AMBIENTE_PRODUCCION, "Producción (solo lectura)",
-           "Revisa la aplicación publicada con el usuario de QA, sin crear ni cambiar datos. Solo las básicas."),
+    Opcion(AMBIENTE_PRODUCCION, "Producción (sin sesión)",
+           "Revisa la aplicación publicada sin iniciar sesión ni cambiar datos. Solo la prueba rápida sin sesión."),
 )
 
 LISTA_NAVEGADOR: tuple[Opcion, ...] = (

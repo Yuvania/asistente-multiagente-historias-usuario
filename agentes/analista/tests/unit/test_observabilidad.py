@@ -245,7 +245,7 @@ def test_la_api_de_observabilidad_exige_su_accion(repositorio):
     install_error_handlers(app)
     app.include_router(rutas_metricas.router, prefix="/api/analista")
     app.state.observabilidad = ObservabilidadService(repositorio, PresupuestoService(repositorio))
-    app.state.seguridad = SimpleNamespace(obtener_usuario=lambda _id: usuario)
+    app.state.seguridad = SimpleNamespace(version_sesion=lambda _id: 0, obtener_usuario=lambda _id: usuario)
     app.state.firma_sesion = FirmaSesion("prueba")
     cliente = TestClient(app)
     cliente.headers["Authorization"] = f"Bearer {app.state.firma_sesion.emitir('u')}"

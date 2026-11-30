@@ -38,7 +38,7 @@ const NuevaEjecucion = ({ configuracion, bloqueada, enviando, alEjecutar }) => {
   const [alcance, setAlcance] = useState('regresion');
   const [navegador, setNavegador] = useState('chromium');
 
-  // En producción solo se ofrece lo que permite producción (las básicas, que solo leen).
+  // En producción solo se ofrece lo que permite producción (la prueba rápida sin sesión, que no cambia nada).
   const listaPermitida = useMemo(() => (configuracion?.lista_alcance ?? [])
     .filter((item) => ambiente !== 'produccion' || item.permite_produccion), [configuracion, ambiente]);
   const listaMenu = useMemo(() => (configuracion?.lista_menu ?? [])

@@ -51,7 +51,7 @@ Si el repositorio no tiene `OPENCODE_API_KEY`, las pruebas corren igual y los ca
 ### Ambientes
 
 - **Pruebas** (predeterminado): GitHub levanta la aplicación en Docker y las pruebas simulan la API con `page.route`. No gastan cuota del modelo, no crean datos y dan el mismo resultado siempre.
-- **Producción (solo lectura)**: solo las **básicas**, contra la aplicación publicada (`APP_URL` o `RENDER_EXTERNAL_URL`), ingresando con el usuario de QA. Solo leen: ingresar, abrir cada pantalla principal y salir.
+- **Producción (sin sesión)**: solo la **prueba rápida sin sesión** (`@publicas`), contra la aplicación publicada (`APP_URL` o `RENDER_EXTERNAL_URL`): el servicio responde, la pantalla de ingreso abre y la API pide sesión. No inicia sesión ni cambia datos.
 
 ### Suites, por opción del menú
 
@@ -83,13 +83,11 @@ La hace quien administra el repositorio desde el que Render despliega. **Para pa
    - *Permissions* → *Repository permissions* → **Actions: Read and write**. Nada más.
    - Elija una fecha de vencimiento y guárdelo: GitHub lo muestra una sola vez.
 2. **Render** → el servicio → *Environment* → agregue `GITHUB_PRUEBAS_TOKEN` con el token → *Save and deploy*.
-3. **Para el ambiente Producción** (opcional):
-   - En la aplicación, Mantenimiento → *Nuevo usuario* de QA con el rol **Consulta**.
-   - En GitHub → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: `QA_USUARIO` y `QA_CLAVE`.
+3. **Ambiente Producción:** no hace falta nada. Contra la aplicación publicada solo corre la prueba rápida sin sesión (`@publicas`): el servicio responde, la pantalla de ingreso abre y la API pide sesión. No inicia sesión (con Microsoft hay verificación en dos pasos) ni cambia datos, así que no usa usuarios de QA. Si quedaron los secrets `QA_USUARIO` y `QA_CLAVE` en GitHub, se pueden borrar.
 4. **Para el Agente de Pruebas** (recomendado): en GitHub → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: `OPENCODE_API_KEY`. Use una clave **nueva** solo para esto, que se pueda revocar sin afectar la aplicación. Opcional, en *Variables*: `OPENCODE_MODEL_ID`, `OPENCODE_PROVIDER_ID` y `PROBADOR_MAXIMO_CASO`.
-5. **Permiso en la aplicación**: el Administrador tiene las acciones nuevas «Acceder a Pruebas automatizadas» y «Ejecutar pruebas automatizadas». Asígnelas en Mantenimiento a los roles que deban verlas o ejecutarlas.
+5. **Permiso en la aplicación**: el Administrador tiene las acciones nuevas «Acceder a Pruebas automatizadas» y «Ejecutar pruebas automatizadas». Asígnelas en Seguridad › Roles y acciones a los roles que deban verlas o ejecutarlas.
 
-El token nunca se envía al navegador ni se escribe en los registros. Las claves de QA y del modelo solo viven en los Secrets de GitHub.
+El token nunca se envía al navegador ni se escribe en los registros. La clave del modelo solo vive en los Secrets de GitHub.
 
 Fuera de Render (por ejemplo, con Docker en una computadora), además del token se indican `GITHUB_PRUEBAS_REPOSITORIO` (`dueño/repositorio`) y `GITHUB_PRUEBAS_RAMA`.
 

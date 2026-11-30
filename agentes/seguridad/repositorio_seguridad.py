@@ -11,7 +11,9 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, MetaData, String, Table, delete, insert, select, update
+from sqlalchemy import (
+    Boolean, Column, ForeignKey, Index, Integer, MetaData, String, Table, delete, insert, inspect, select, text, update,
+)
 from sqlalchemy.exc import IntegrityError
 
 from agentes.seguridad.catalogo import ACCION, CODIGO_ACCION, LISTA_ROL_INICIAL, ROL_ADMINISTRADOR
@@ -29,7 +31,14 @@ usuario = Table(
     Column("clave", String(200), nullable=False),
     Column("activo", Boolean, nullable=False, default=True),
     Column("creado_en", String(40), nullable=False),
+    # Inicio de sesión con Microsoft: el Id. de objeto de la persona en Entra ID (vacío en usuarios locales).
+    Column("entra_oid", String(36)),
+    # Sube al cerrar sesión o cambiar la contraseña: invalida los tokens emitidos antes.
+    Column("version_sesion", Integer, nullable=False, default=0, server_default="0"),
+    Index("ux_usuario_entra_oid", "entra_oid", unique=True),
 )
+# Columnas agregadas después de crear la tabla (create_all no altera tablas existentes).
+_COLUMNA_NUEVA = {"usuario": ("entra_oid", "version_sesion")}
 rol = Table(
     "rol", _metadata,
     Column("id", _GUID, primary_key=True),
@@ -73,6 +82,26 @@ class RepositorioSeguridad:
     def __init__(self, motor) -> None:
         self.motor = motor
         _metadata.create_all(motor)
+        self._agregar_columnas_nuevas()
+
+    def _agregar_columnas_nuevas(self) -> None:
+        inspector = inspect(self.motor)
+        for nombre_tabla, lista_columna in _COLUMNA_NUEVA.items():
+            existentes = {columna["name"] for columna in inspector.get_columns(nombre_tabla)}
+            tabla = _metadata.tables[nombre_tabla]
+            for nombre_columna in lista_columna:
+                if nombre_columna in existentes:
+                    continue
+                columna = tabla.c[nombre_columna]
+                tipo = columna.type.compile(dialect=self.motor.dialect)
+                defecto = f" DEFAULT {columna.server_default.arg}" if columna.server_default is not None else ""
+                nulo = " NOT NULL" if not columna.nullable else ""
+                with self.motor.begin() as conexion:
+                    conexion.execute(text(f"ALTER TABLE {nombre_tabla} ADD COLUMN {nombre_columna} {tipo}{defecto}{nulo}"))
+                    if columna.name == "entra_oid":
+                        conexion.execute(text("CREATE UNIQUE INDEX ux_usuario_entra_oid ON usuario (entra_oid)"))
+                logger.info("columna_agregada", extra={"event": "columna_agregada", "tabla": nombre_tabla,
+                                                        "columna": nombre_columna})
 
     # --- Arranque -----------------------------------------------------
     def inicializar(self, administrador_usuario: str, administrador_clave: str) -> None:
@@ -122,7 +151,55 @@ class RepositorioSeguridad:
             "id": fila.id, "usuario": fila.usuario, "nombre": fila.nombre, "activo": bool(fila.activo),
             "roles": [{"id": r.id, "nombre": r.nombre} for r in lista_rol],
             "acciones": sorted(set(lista_accion) & CODIGO_ACCION),
+            "origen": "entra" if fila.entra_oid else "local",
         }
+
+    def version_sesion(self, usuario_id: str) -> int | None:
+        with self.motor.connect() as conexion:
+            valor = conexion.execute(select(usuario.c.version_sesion).where(usuario.c.id == usuario_id)).scalar()
+        return None if valor is None else int(valor)
+
+    def cerrar_sesiones(self, usuario_id: str) -> None:
+        """Invalida todos los tokens emitidos a la persona (cerrar sesión, cambio de contraseña)."""
+        with self.motor.begin() as conexion:
+            conexion.execute(update(usuario).where(usuario.c.id == usuario_id)
+                             .values(version_sesion=usuario.c.version_sesion + 1))
+
+    # --- Microsoft Entra ID -------------------------------------------
+    def ingresar_con_entra(self, *, oid: str, usuario_entra: str, nombre: str,
+                           es_administrador_inicial: bool) -> dict[str, Any]:
+        """La persona que Entra ID ya autenticó. La primera vez se da de alta sin roles (alguien con permiso se
+        los asigna en Seguridad › Usuarios); la del administrador inicial recibe el rol Administrador."""
+        with self.motor.begin() as conexion:
+            fila = conexion.execute(select(usuario).where(usuario.c.entra_oid == oid)).first()
+            if fila is None:
+                usuario_id = str(uuid.uuid4())
+                conexion.execute(insert(usuario).values(
+                    id=usuario_id, usuario=self._usuario_libre(conexion, usuario_entra or oid),
+                    nombre=(nombre or usuario_entra or "Persona sin nombre").strip()[:120], clave="", activo=True,
+                    creado_en=_ahora(), entra_oid=oid, version_sesion=0))
+                logger.info("usuario_entra_creado", extra={"event": "usuario_entra_creado"})
+            else:
+                usuario_id = fila.id
+                if nombre and nombre.strip() and nombre.strip()[:120] != fila.nombre:
+                    conexion.execute(update(usuario).where(usuario.c.id == usuario_id).values(nombre=nombre.strip()[:120]))
+            if es_administrador_inicial:
+                tiene_rol = conexion.execute(select(usuario_rol.c.rol_id).where(usuario_rol.c.usuario_id == usuario_id)).first()
+                administrador_id = conexion.execute(select(rol.c.id).where(rol.c.nombre == ROL_ADMINISTRADOR)).scalar()
+                if tiene_rol is None and administrador_id:
+                    conexion.execute(insert(usuario_rol).values(usuario_id=usuario_id, rol_id=administrador_id))
+                    logger.info("administrador_inicial_entra", extra={"event": "administrador_inicial_entra"})
+        return self.obtener_usuario(usuario_id)
+
+    @staticmethod
+    def _usuario_libre(conexion, base: str) -> str:
+        """El nombre de usuario es único: si ya existe (por ejemplo, un usuario local), se le agrega un número."""
+        base = (base or "persona").strip().lower()[:56]
+        candidato, numero = base, 1
+        while conexion.execute(select(usuario.c.id).where(usuario.c.usuario == candidato)).first() is not None:
+            numero += 1
+            candidato = f"{base}-{numero}"
+        return candidato
 
     # --- Usuarios -----------------------------------------------------
     def listar_usuario(self, busqueda: str = "") -> list[dict[str, Any]]:
@@ -169,6 +246,8 @@ class RepositorioSeguridad:
         if clave:
             _validar_clave(clave)
             valores["clave"] = cifrar_clave(clave)
+            # Con la contraseña nueva, las sesiones abiertas con la anterior dejan de valer.
+            valores["version_sesion"] = usuario.c.version_sesion + 1
         with self.motor.begin() as conexion:
             if valores:
                 conexion.execute(update(usuario).where(usuario.c.id == usuario_id).values(**valores))

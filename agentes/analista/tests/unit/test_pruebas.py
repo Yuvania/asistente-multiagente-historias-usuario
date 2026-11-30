@@ -114,7 +114,7 @@ def _cliente(servicio, usuario):
     install_error_handlers(app)
     app.include_router(rutas_pruebas.router, prefix="/api/analista")
     app.state.pruebas = servicio
-    app.state.seguridad = SimpleNamespace(obtener_usuario=lambda _id: usuario)
+    app.state.seguridad = SimpleNamespace(version_sesion=lambda _id: 0, obtener_usuario=lambda _id: usuario)
     app.state.firma_sesion = FirmaSesion("prueba")
     cliente = TestClient(app)
     cliente.headers["Authorization"] = f"Bearer {app.state.firma_sesion.emitir(usuario['id'])}"
@@ -213,14 +213,15 @@ def test_repetir_los_fallidos_filtra_exactamente_esos_casos(servicio, github):
     assert not re.search(filtro, "Registra el requerimiento")
 
 
-def test_produccion_solo_admite_las_basicas_con_url_https(servicio, monkeypatch):
+def test_produccion_solo_admite_la_prueba_rapida_sin_sesion_con_url_https(servicio, monkeypatch):
     cliente = _cliente(servicio, ADMIN)
     monkeypatch.setenv("APP_URL", "https://historias.example.com")
-    rechazada = cliente.post("/api/analista/pruebas/ejecuciones", json={"alcance": "historias", "ambiente": "produccion"})
-    assert rechazada.status_code == 400
+    for alcance in ("historias", "basicas"):
+        rechazada = cliente.post("/api/analista/pruebas/ejecuciones", json={"alcance": alcance, "ambiente": "produccion"})
+        assert rechazada.status_code == 400 and "sin sesión" in rechazada.json()["error"]["message"]
     monkeypatch.setenv("APP_URL", "http://historias.example.com")
     assert cliente.post("/api/analista/pruebas/ejecuciones",
-                        json={"alcance": "basicas", "ambiente": "produccion"}).status_code == 503
+                        json={"alcance": "publicas", "ambiente": "produccion"}).status_code == 503
 
 
 def test_cancelar_pide_a_github_que_detenga_la_ejecucion(servicio, github):

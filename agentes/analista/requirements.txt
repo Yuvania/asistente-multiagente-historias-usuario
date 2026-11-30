@@ -16,6 +16,8 @@ langgraph==1.2.18
 pinecone==7.0.0
 # Subida de archivos (documentos de la HU).
 python-multipart==0.0.32
+# Inicio de sesión con Microsoft Entra ID (flujo de código en el backend).
+msal==1.39.0
 langchain-pinecone==0.2.13
 # Pinecone 7.0 imports readline on Windows; pyreadline3 provides that module there.
 pyreadline3==3.5.6; sys_platform == "win32"
