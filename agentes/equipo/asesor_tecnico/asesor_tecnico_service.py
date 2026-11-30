@@ -25,6 +25,7 @@ from agentes.analista.core.presupuesto_evidencia import ajustar_fuente, estimar_
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.models import campo_confianza, campo_motivo_confianza
 from agentes.analista.core.ciclo_agente import ResultadoCiclo, ejecutar_ciclo
+from agentes.analista.core.motor_modelo import cliente_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient
 from agentes.analista.core.workflow_models import (
     ImpactoNegocio,
@@ -175,7 +176,7 @@ class AsesorTecnicoService(AgenteOpenCodeService[TechnicalAssessment]):
     ) -> None:
         # source_provider: costura de pruebas que entrega fuentes ya recuperadas (sin ciclo MCP).
         # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or OpenCodeClient, sesion_mcp_factory=sesion_mcp_factory)
+        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
         self._source_provider = source_provider
 
     async def consultar(self, pregunta: str, contexto: str) -> dict[str, Any]:

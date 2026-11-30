@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Request
 
@@ -18,6 +19,7 @@ from agentes.analista.core.models import (
     OpenCodeCheck,
     ToolName,
 )
+from agentes.analista.core.motor_modelo import motor_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeClientError, OpenCodeSettings
 from agentes.analista.core.opencode_compat import is_supported_opencode_version
 from agentes.analista.core.prompt_loader import PromptLoadError, load_prompt
@@ -57,37 +59,10 @@ async def health(request: Request) -> HealthResponse:
         configured_provider_id=configured_provider_id,
         configured_model_id=configured_model_id,
     )
-    server_version: str | None = None
-    verified_agent: str | None = None
-    try:
-        async with OpenCodeClient(settings=settings, prompt=current_prompt) as client:
-            info = await client.server_info()
-            candidate_version = info.get("version")
-            server_version = candidate_version if isinstance(candidate_version, str) else None
-            if not is_supported_opencode_version(candidate_version):
-                raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La versión de OpenCode no es compatible.")
-            agent = await client.verify_agent("analista")
-            verified_agent = "analista"
-            model = await client.select_model(agent)
-            opencode_check = OpenCodeCheck(
-                status=CheckStatus.OK,
-                version=info["version"],
-                agent="analista",
-                configured_provider_id=configured_provider_id,
-                configured_model_id=configured_model_id,
-                selected_provider_id=model["providerID"],
-                selected_model_id=model["id"],
-            )
-    except OpenCodeClientError as exc:
-        opencode_check = OpenCodeCheck(
-            status=CheckStatus.UNAVAILABLE,
-            version=server_version,
-            agent=verified_agent,
-            configured_provider_id=configured_provider_id,
-            configured_model_id=configured_model_id,
-            rejection_code=exc.code,
-            rejection_reason=str(exc),
-        )
+    if motor_modelo() == "azure":
+        opencode_check = _revision_azure_openai(settings, current_prompt)
+    else:
+        opencode_check = await _revision_opencode(settings, current_prompt, opencode_check)
 
     # Se verifica el registro de herramientas dentro del mismo proceso: lanzar un proceso hijo en cada
     # consulta de salud consume ~90 MB y agota la memoria del plan gratuito (512 MB).
@@ -131,3 +106,61 @@ async def health(request: Request) -> HealthResponse:
         restart_required=restart_required,
         checks=checks,
     )
+
+
+def _revision_azure_openai(settings: Any, prompt: Any) -> OpenCodeCheck:
+    """Motor azure: se revisa la configuración sin llamar al modelo (cada consulta de salud costaría tokens)."""
+    from agentes.analista.core.azure_openai_service import AzureOpenAIService, ConfiguracionAzureOpenAI
+    from agentes.metricas.registro_consumo import precio_configurado
+
+    configuracion = ConfiguracionAzureOpenAI.desde_entorno()
+    try:
+        AzureOpenAIService(settings=settings, prompt=prompt, configuracion=configuracion)
+    except OpenCodeClientError as exc:
+        return OpenCodeCheck(status=CheckStatus.UNAVAILABLE, version="azure-openai-v1", agent=None,
+                             configured_provider_id="azure", configured_model_id=configuracion.modelo or None,
+                             rejection_code=exc.code, rejection_reason=str(exc))
+    aviso = None if precio_configurado(configuracion.modelo) else (
+        "Sin MODELO_PRECIO_USD para el modelo: el costo no se suma a los topes de gasto.")
+    return OpenCodeCheck(status=CheckStatus.OK, version="azure-openai-v1", agent="analista",
+                         configured_provider_id="azure", configured_model_id=configuracion.modelo,
+                         selected_provider_id="azure", selected_model_id=configuracion.modelo,
+                         rejection_reason=aviso)
+
+
+async def _revision_opencode(settings: Any, current_prompt: Any, opencode_check: OpenCodeCheck) -> OpenCodeCheck:
+    """Motor opencode: versión del servidor, agente cargado con su prompt y modelo disponible."""
+    configured_provider_id = getattr(settings, "opencode_provider_id", "") or "opencode"
+    configured_model_id = getattr(settings, "opencode_model_id", "") or None
+    server_version: str | None = None
+    verified_agent: str | None = None
+    try:
+        async with OpenCodeClient(settings=settings, prompt=current_prompt) as client:
+            info = await client.server_info()
+            candidate_version = info.get("version")
+            server_version = candidate_version if isinstance(candidate_version, str) else None
+            if not is_supported_opencode_version(candidate_version):
+                raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La versión de OpenCode no es compatible.")
+            agent = await client.verify_agent("analista")
+            verified_agent = "analista"
+            model = await client.select_model(agent)
+            opencode_check = OpenCodeCheck(
+                status=CheckStatus.OK,
+                version=info["version"],
+                agent="analista",
+                configured_provider_id=configured_provider_id,
+                configured_model_id=configured_model_id,
+                selected_provider_id=model["providerID"],
+                selected_model_id=model["id"],
+            )
+    except OpenCodeClientError as exc:
+        opencode_check = OpenCodeCheck(
+            status=CheckStatus.UNAVAILABLE,
+            version=server_version,
+            agent=verified_agent,
+            configured_provider_id=configured_provider_id,
+            configured_model_id=configured_model_id,
+            rejection_code=exc.code,
+            rejection_reason=str(exc),
+        )
+    return opencode_check

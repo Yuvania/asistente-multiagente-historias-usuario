@@ -1,5 +1,6 @@
 #!/bin/bash
-# Arranque dentro del contenedor: OpenCode (solo interno) + backend FastAPI (público).
+# Arranque dentro del contenedor: backend FastAPI (público) y, con MOTOR_MODELO=opencode (por defecto), OpenCode
+# (solo interno). Con MOTOR_MODELO=azure los agentes hablan directo con Azure OpenAI y OpenCode no se inicia.
 # Los secretos llegan por variables de entorno; no se imprimen.
 set -eu
 
@@ -9,7 +10,10 @@ export XDG_DATA_HOME="$DATOS/opencode"
 export ANALISTA_REPO_DB="${ANALISTA_REPO_DB:-$DATOS/repositorio.db}"
 export OPENCODE_SERVER_URL="${OPENCODE_SERVER_URL:-http://127.0.0.1:4096}"
 
-: "${OPENCODE_SERVER_PASSWORD:?Falta OPENCODE_SERVER_PASSWORD}"
+MOTOR="$(printf '%s' "${MOTOR_MODELO:-opencode}" | tr '[:upper:]' '[:lower:]')"
+if [ "$MOTOR" != "azure" ]; then
+  : "${OPENCODE_SERVER_PASSWORD:?Falta OPENCODE_SERVER_PASSWORD}"
+fi
 
 # Azure OpenAI: OpenCode arma la dirección con AZURE_RESOURCE_NAME; se deduce de AZURE_OPENAI_ENDPOINT
 # (https://<recurso>.openai.azure.com/) si no viene definida.
@@ -46,17 +50,23 @@ cd /app
 
 # El repositorio de código del Asesor y la carga del conocimiento en Pinecone los hace el backend
 # al arrancar, en segundo plano (agentes/conocimiento/sincronizacion.py).
-"${OPENCODE_BIN:-opencode}" serve --hostname 127.0.0.1 --port 4096 &
-PID_OPENCODE=$!
+LISTA_PID=""
+if [ "$MOTOR" != "azure" ]; then
+  "${OPENCODE_BIN:-opencode}" serve --hostname 127.0.0.1 --port 4096 &
+  LISTA_PID="$!"
+else
+  echo "Motor del modelo: Azure OpenAI directo (OpenCode no se inicia)."
+fi
 
 python -m uvicorn agentes.analista.api.main:app --host 0.0.0.0 --port "${PORT:-10000}" --workers 1 &
-PID_API=$!
+LISTA_PID="$LISTA_PID $!"
 
-terminar() { kill "$PID_OPENCODE" "$PID_API" 2>/dev/null || true; }
+terminar() { kill $LISTA_PID 2>/dev/null || true; }
 trap terminar TERM INT
 
-# Si cualquiera de los dos procesos se cae, el contenedor termina y el hosting lo reinicia.
-wait -n "$PID_OPENCODE" "$PID_API"
+# Si cualquiera de los procesos se cae, el contenedor termina y el hosting lo reinicia.
+# shellcheck disable=SC2086
+wait -n $LISTA_PID
 CODIGO=$?
 terminar
 exit "$CODIGO"

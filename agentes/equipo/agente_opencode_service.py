@@ -26,6 +26,7 @@ from typing import Any, ClassVar, Generic, TypeVar
 from agentes.analista.core.agent_registry import AgentId, get_agent_spec
 from agentes.analista.core.ciclo_agente import ConsultorAsesor, ResultadoCiclo, ejecutar_ciclo, pedir_reparacion
 from agentes.analista.core.ejecutor_mcp import SesionMCP
+from agentes.analista.core.motor_modelo import cliente_modelo, es_motor_azure
 from agentes.analista.core.opencode_client import NIVEL_LIVIANO, NIVEL_PRINCIPAL, OpenCodeClient, OpenCodeClientError
 from agentes.analista.core.opencode_compat import is_supported_opencode_version
 from agentes.analista.core.prompt_loader import PromptLoadError
@@ -74,7 +75,7 @@ class AgenteOpenCodeService(Generic[_Salida]):
 
     def __init__(self, client_factory: Any | None = None, *, sesion_mcp_factory: Any | None = None) -> None:
         # Se resuelven al crear el servicio para que las pruebas puedan inyectar dobles sin credenciales.
-        self._client_factory = client_factory or OpenCodeClient
+        self._client_factory = client_factory or cliente_modelo(OpenCodeClient)
         self._sesion_mcp_factory = sesion_mcp_factory or SesionMCP
 
     @property
@@ -127,7 +128,7 @@ class AgenteOpenCodeService(Generic[_Salida]):
                 deadline = asyncio.get_running_loop().time() + client.settings.turn_timeout_seconds
                 client.set_deadline(deadline)
                 server = await client.server_info()
-                if not is_supported_opencode_version(server.get("version")):
+                if not es_motor_azure(client) and not is_supported_opencode_version(server.get("version")):
                     raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La versión de OpenCode no es compatible.")
                 agent = await client.verify_agent(self.agente)
                 if efectivo == NIVEL_LIVIANO and not getattr(client, "hay_modelo_liviano", False):

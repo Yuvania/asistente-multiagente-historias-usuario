@@ -18,9 +18,18 @@ services:
     envVars:
       - key: ANALISTA_PUBLICO
         value: "1"
-      # Modelo de los agentes: opencode-go (OpenCode Go) o azure (Azure OpenAI; el modelo es el nombre del
-      # despliegue, igual al nombre del modelo). Se definen en el panel (sin valor aquí, para que sincronizar el
-      # Blueprint no los cambie). Ver DESPLIEGUE.md › «Modelo en Azure OpenAI».
+      # Motor del modelo: opencode (por defecto; OpenCode como intermediario) o azure (directo a Azure OpenAI, sin
+      # OpenCode). Se definen en el panel (sin valor aquí, para que sincronizar el Blueprint no los cambie).
+      # Ver DESPLIEGUE.md › «Modelo en Azure OpenAI».
+      - key: MOTOR_MODELO
+        sync: false
+      - key: AZURE_OPENAI_MODELO
+        sync: false
+      - key: AZURE_OPENAI_MODELO_LIVIANO
+        sync: false
+      # clave (AZURE_OPENAI_API_KEY), entra (la aplicación de Entra ID, sin clave de API) o identidad (managed identity).
+      - key: AZURE_OPENAI_AUTENTICACION
+        sync: false
       - key: OPENCODE_PROVIDER_ID
         sync: false
       - key: OPENCODE_MODEL_ID

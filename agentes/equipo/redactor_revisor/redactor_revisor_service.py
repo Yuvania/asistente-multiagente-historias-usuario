@@ -20,6 +20,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
 
 from agentes.analista.core.agent_registry import AgentId
+from agentes.analista.core.motor_modelo import cliente_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient
 from agentes.analista.core.workflow_models import StoryDraftContent, StoryReviewOutput
 from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, SalidaAgenteInvalidaError, Turno
@@ -50,7 +51,7 @@ class RedactorRevisorService(AgenteOpenCodeService[Any]):
 
     def __init__(self, client_factory: Any | None = None, *, sesion_mcp_factory: Any | None = None) -> None:
         # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or OpenCodeClient, sesion_mcp_factory=sesion_mcp_factory)
+        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
 
     async def draft(
         self,

@@ -42,6 +42,7 @@ from agentes.analista.core.models import (
     ToolStatus,
     TurnStatus,
 )
+from agentes.analista.core.motor_modelo import cliente_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeClientError, OpenCodeSettings
 from agentes.analista.core.output_parser import AgentOutput, VinculoVacio, format_instructions, parse_agent_output
 from agentes.conocimiento.similitud import similitud_maxima
@@ -447,7 +448,7 @@ async def run_turn(
             return await asyncio.wait_for(asesor.consultar(pregunta, contexto), timeout=disponible)
 
         async def invoke_opencode(message_text: str) -> AgentOutput:
-            async with OpenCodeClient() as client:
+            async with cliente_modelo(OpenCodeClient)() as client:
                 client.set_deadline(deadline)
                 await client.server_info()
                 agent = await client.verify_agent("analista")

@@ -20,6 +20,7 @@ from agentes.analista.core.models import (
     ResetResponse,
     SendMessageRequest,
 )
+from agentes.analista.core.motor_modelo import cliente_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeClientError
 from agentes.equipo.analista.analista_service import OrchestrationError, run_turn
 from agentes.analista.core.prompt_loader import PromptLoadError, load_prompt
@@ -54,7 +55,7 @@ async def _stop_session(session_id: str | None) -> None:
     if not session_id:
         return
     try:
-        async with OpenCodeClient() as client:
+        async with cliente_modelo(OpenCodeClient)() as client:
             try:
                 await client.interrupt(session_id)
             except OpenCodeClientError:

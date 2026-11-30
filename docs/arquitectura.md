@@ -48,7 +48,7 @@ agentes/equipo/
 
 De la definición salen solos: el identificador `AgentId`, las herramientas MCP permitidas, los namespaces y tipos de fuente que puede leer, las rondas de consulta, si puede consultar al Asesor, su servidor MCP y la verificación de `opencode.jsonc`.
 
-La clase base `AgenteOpenCodeService` hace el ciclo común: abre OpenCode, verifica versión y agente, planifica y consulta por MCP, envía el mensaje final, interpreta la salida y pide una corrección si no cumple el contrato. Cada servicio solo aporta su tarea, su contexto, cómo armar el mensaje y cómo interpretar la salida.
+La clase base `AgenteOpenCodeService` hace el ciclo común: abre el cliente del modelo (`MOTOR_MODELO`: `AzureOpenAIService` directo a Azure OpenAI, u `OpenCodeClient` con OpenCode de intermediario; misma interfaz, ver `core/motor_modelo.py`), verifica versión y agente, planifica y consulta por MCP, envía el mensaje final, interpreta la salida y pide una corrección si no cumple el contrato. Cada servicio solo aporta su tarea, su contexto, cómo armar el mensaje y cómo interpretar la salida.
 
 **Agente de Pruebas (`probador`).** No está en el flujo de HU: diagnostica las pruebas de Playwright que fallan, dentro de GitHub Actions (`agentes/pruebas/diagnosticar.py`). Hereda de la misma clase base, pero en vez de la base de conocimiento usa un navegador por Playwright MCP (`consulta_propia`): su servidor MCP propio no tiene herramientas y la lista de herramientas del navegador permitidas, con la dirección de la aplicación de prueba, la controla `agentes/pruebas/navegador_playwright_service.py`. Ver `docs/pruebas-automatizadas.md`.
 

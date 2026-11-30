@@ -21,6 +21,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.ciclo_agente import ConsultorAsesor
+from agentes.analista.core.motor_modelo import cliente_modelo
 from agentes.analista.core.opencode_client import OpenCodeClient
 from agentes.analista.core.workflow_models import ChangeRecommendation
 from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, Turno
@@ -77,7 +78,7 @@ class GestorCambiosService(AgenteOpenCodeService[ChangeRecommendation]):
         consultor_asesor: ConsultorAsesor | None = None,
     ) -> None:
         # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or OpenCodeClient, sesion_mcp_factory=sesion_mcp_factory)
+        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
         self._consultor_asesor = consultor_asesor
 
     async def evaluate(
