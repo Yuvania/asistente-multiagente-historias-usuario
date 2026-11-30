@@ -12,6 +12,7 @@ from agentes.analista.core.conversation_store import StoreError
 from agentes.analista.core.models import ErrorCode, ErrorDetail, ErrorResponse, ValidationIssue
 from agentes.equipo.analista.analista_service import OrchestrationError
 from agentes.analista.memory.repositorio import RepositorioError
+from agentes.documentos.documento_service import DocumentoError
 from agentes.seguridad.repositorio_seguridad import SeguridadError
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,16 @@ def _status(code: ErrorCode) -> int:
         return 504
     if code == ErrorCode.PRESUPUESTO_AGOTADO:
         return 429
+    if code in {ErrorCode.HU_FIRMADA, ErrorCode.DOCUMENTO_DUPLICADO}:
+        return 409
+    if code == ErrorCode.DOCUMENTO_INVALIDO:
+        return 400
+    if code == ErrorCode.DOCUMENTO_DEMASIADO_GRANDE:
+        return 413
+    if code == ErrorCode.DOCUMENTO_NO_ENCONTRADO:
+        return 404
+    if code in {ErrorCode.ALMACENAMIENTO_NO_CONFIGURADO, ErrorCode.ALMACENAMIENTO_NO_DISPONIBLE}:
+        return 503
     if code in {ErrorCode.OPENCODE_RATE_LIMITED, ErrorCode.MODEL_UNAVAILABLE}:
         return 503
     if code in {
@@ -88,6 +99,13 @@ def install_error_handlers(app: FastAPI) -> None:
     async def repositorio_error(_: Request, exc: RepositorioError) -> JSONResponse:
         code = ErrorCode.REPOSITORY_NOT_FOUND if exc.not_found else ErrorCode.INVALID_REQUEST
         detail = ErrorDetail(code=code, message=exc.message[:500], retryable=False)
+        return JSONResponse(status_code=_status(code), content=ErrorResponse(error=detail).model_dump(mode="json"))
+
+    @app.exception_handler(DocumentoError)
+    async def documento_error(_: Request, exc: DocumentoError) -> JSONResponse:
+        code = ErrorCode(exc.codigo)
+        detail = ErrorDetail(code=code, message=exc.mensaje[:500],
+                             retryable=code == ErrorCode.ALMACENAMIENTO_NO_DISPONIBLE)
         return JSONResponse(status_code=_status(code), content=ErrorResponse(error=detail).model_dump(mode="json"))
 
     @app.exception_handler(SeguridadError)

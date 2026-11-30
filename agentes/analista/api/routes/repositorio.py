@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from agentes.analista.api.sesion import requiere_accion
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU, detect_personal_data
+from agentes.analista.api.routes.documentos import servicio_documento
+from agentes.analista.api.routes.historias import _exigir_no_firmada_para_eliminar
 
 router = APIRouter()
 
@@ -84,6 +86,13 @@ def _repo(request: Request) -> RepositorioHU:
     return request.app.state.repositorio
 
 
+def _exigir_no_firmada(request: Request, hu_id: str) -> None:
+    """Una HU firmada no admite revisiones ni cambios (solo una HU nueva o una adenda)."""
+    servicio = servicio_documento(request)
+    if servicio is not None:
+        servicio.exigir_no_firmada(hu_id)
+
+
 def _reject_personal_data(*texts: str) -> None:
     findings = detect_personal_data(*texts)
     if findings:
@@ -101,6 +110,7 @@ def guardar_historia(payload: HuIn, request: Request) -> dict:
         *[a.respuesta for a in payload.aclaraciones],
     ]
     _reject_personal_data(*texts)
+    _exigir_no_firmada(request, payload.id)
     data = payload.model_dump(exclude={"confirmo_anonimizada"})
     return _repo(request).guardar_hu(data)
 
@@ -113,6 +123,7 @@ def listar_historias(request: Request) -> list[dict]:
 @router.delete("/repositorio/historias/{hu_id}", status_code=status.HTTP_204_NO_CONTENT,
                dependencies=[requiere_accion(ACCION.HISTORIA_ELIMINAR)])
 def eliminar_historia(hu_id: Annotated[str, Path(pattern=_GUID)], request: Request) -> Response:
+    _exigir_no_firmada_para_eliminar(request, hu_id)
     _repo(request).eliminar_hu(hu_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -121,6 +132,7 @@ def eliminar_historia(hu_id: Annotated[str, Path(pattern=_GUID)], request: Reque
              dependencies=[requiere_accion(ACCION.CAMBIO_SOLICITAR)])
 def registrar_cambio(payload: CambioIn, request: Request) -> dict:
     _reject_personal_data(payload.solicitud, payload.pregunta_sugerida or "", *payload.terminos)
+    _exigir_no_firmada(request, payload.hu_id)
     return _repo(request).registrar_cambio(**payload.model_dump())
 
 

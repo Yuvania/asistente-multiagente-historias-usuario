@@ -11,6 +11,8 @@ export const ACCION = Object.freeze({
   HISTORIA_RECHAZAR: 'historia.rechazar',
   HISTORIA_ELIMINAR: 'historia.eliminar',
   HISTORIA_DESCARTAR_EN_PROCESO: 'historia.descartar_en_proceso',
+  HISTORIA_DOCUMENTO_ADJUNTAR: 'historia.documento_adjuntar',
+  HISTORIA_DOCUMENTO_ELIMINAR: 'historia.documento_eliminar',
   CAMBIO_SOLICITAR: 'cambio.solicitar',
   CAMBIO_DECIDIR: 'cambio.decidir',
   LECCION_VER: 'leccion.ver',

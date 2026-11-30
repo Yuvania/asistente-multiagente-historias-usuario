@@ -1,0 +1,93 @@
+@use './variables' as *;
+@use './mixins' as *;
+
+// Detalle de una HU › Documentos: la HU generada, la firmada y las adendas.
+.documentos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  .alert { margin-bottom: 0; }
+
+  &__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+  &__formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background-color: $color-surface;
+
+    h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+  }
+
+  &__formulario-encabezado { @include flex-between; margin-bottom: 0.5rem; }
+
+  &__cerrar {
+    border: none;
+    background: transparent;
+    color: $color-text-muted;
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: $radius-sm;
+
+    &:hover { background-color: $color-surface-hover; }
+  }
+
+  &__formulario-acciones { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+  &__error { color: $color-danger-text; }
+
+  &__tabla-contenedor { overflow-x: auto; }
+
+  &__tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+
+    thead th {
+      text-align: left;
+      font-weight: 500;
+      font-size: 0.75rem;
+      color: $color-text-muted;
+      padding: 0.5rem;
+      border-bottom: 1px solid $color-border;
+    }
+
+    td { padding: 0.65rem 0.5rem; border-bottom: 1px solid $color-border; vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+
+    @include mobile {
+      thead { display: none; }
+      tr { display: block; padding: 0.6rem 0; border-bottom: 1px solid $color-border; }
+      tr:last-child { border-bottom: 0; }
+      td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; border-bottom: 0; text-align: right; }
+      td[data-etiqueta]::before { content: attr(data-etiqueta); color: $color-text-muted; font-size: 0.75rem; text-align: left; }
+      // El documento va completo y a la izquierda (nombre, formato y, en la adenda, el motivo y la lección).
+      td[data-etiqueta='Documento'] { display: block; text-align: left; }
+      td[data-etiqueta='Documento']::before { display: block; margin-bottom: 0.15rem; }
+      td.documentos__botones { justify-content: flex-end; padding-top: 0.4rem; }
+    }
+  }
+
+  &__nombre { display: block; font-weight: 500; word-break: break-word; }
+  &__dato { display: block; font-size: 0.8rem; color: $color-text-muted; }
+
+  &__adenda {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.4rem;
+    font-size: 0.82rem;
+    color: $color-text-secondary;
+  }
+
+  &__botones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+}

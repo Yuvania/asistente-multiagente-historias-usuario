@@ -40,6 +40,8 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("historia.rechazar", "Rechazar historia", MODULO_HISTORIA),
     Accion("historia.eliminar", "Eliminar historia", MODULO_HISTORIA),
     Accion("historia.descartar_en_proceso", "Descartar historia en proceso", MODULO_HISTORIA),
+    Accion("historia.documento_adjuntar", "Adjuntar la HU firmada y sus adendas", MODULO_HISTORIA),
+    Accion("historia.documento_eliminar", "Eliminar documentos de una HU", MODULO_HISTORIA),
     Accion("cambio.solicitar", "Solicitar cambio a una historia aprobada", MODULO_CAMBIO),
     Accion("cambio.decidir", "Decidir sobre un cambio", MODULO_CAMBIO),
     Accion("leccion.ver", "Acceder a Lecciones aprendidas", MODULO_LECCION),
@@ -71,8 +73,9 @@ LISTA_ROL_INICIAL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ACCION.HISTORIA_VER, ACCION.HISTORIA_CREAR, ACCION.HISTORIA_RESPONDER_NEGOCIO, ACCION.HISTORIA_EDITAR,
         ACCION.HISTORIA_DESCARTAR_EN_PROCESO, ACCION.CAMBIO_SOLICITAR, ACCION.LECCION_VER,
     )),
-    ("Product Owner", "Aprueba, devuelve o rechaza historias y decide los cambios.", (
+    ("Product Owner", "Aprueba, devuelve o rechaza historias, decide los cambios y adjunta la HU firmada.", (
         ACCION.HISTORIA_VER, ACCION.HISTORIA_APROBAR, ACCION.HISTORIA_DEVOLVER, ACCION.HISTORIA_RECHAZAR,
+        ACCION.HISTORIA_DOCUMENTO_ADJUNTAR,
         ACCION.CAMBIO_DECIDIR, ACCION.LECCION_VER, ACCION.LECCION_DECIDIR,
     )),
     ("Consulta", "Solo consulta las historias.", (ACCION.HISTORIA_VER, ACCION.LECCION_VER)),

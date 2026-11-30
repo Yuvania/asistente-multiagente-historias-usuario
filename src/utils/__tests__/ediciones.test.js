@@ -28,14 +28,18 @@ describe('ediciones de una HU aprobada', () => {
 
 describe('acciones disponibles de una HU', () => {
   it('antes de aprobarse no hay Solicitar cambio y Editar siempre está', () => {
-    expect(accionesDisponibles({ status: 'revisada' })).toEqual(['ver', 'editar', 'descargar', 'eliminar']);
+    expect(accionesDisponibles({ status: 'revisada' })).toEqual(['ver', 'editar', 'eliminar']);
   });
 
   it('una HU aprobada suma Solicitar cambio', () => {
-    expect(accionesDisponibles({ status: 'aprobada' })).toEqual(['ver', 'editar', 'solicitar-cambio', 'descargar', 'eliminar']);
+    expect(accionesDisponibles({ status: 'aprobada' })).toEqual(['ver', 'editar', 'solicitar-cambio', 'eliminar']);
+  });
+
+  it('una HU firmada solo se consulta: no se edita, no admite cambios ni se elimina', () => {
+    expect(accionesDisponibles({ status: 'aprobada', documentos: { firmada: true, adendas: 1 } })).toEqual(['ver']);
   });
 
   it('se pueden omitir acciones (el detalle no repite Ver ni Eliminar)', () => {
-    expect(accionesDisponibles({ status: 'aprobada' }, { omitir: ['ver', 'eliminar'] })).toEqual(['editar', 'solicitar-cambio', 'descargar']);
+    expect(accionesDisponibles({ status: 'aprobada' }, { omitir: ['ver', 'eliminar'] })).toEqual(['editar', 'solicitar-cambio']);
   });
 });

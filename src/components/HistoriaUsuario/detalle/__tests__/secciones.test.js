@@ -4,8 +4,13 @@ import { construirSecciones, seccionActiva } from '../secciones';
 const ids = (story) => construirSecciones(story).map((seccion) => seccion.id);
 
 describe('secciones del detalle de la HU', () => {
-  it('una HU sin datos opcionales solo muestra Historia y Criterios', () => {
-    expect(ids({ status: 'borrador' })).toEqual(['historia', 'criterios']);
+  it('una HU sin datos opcionales muestra Historia, Criterios y Documentos (para descargar la HU generada)', () => {
+    expect(ids({ status: 'borrador' })).toEqual(['historia', 'criterios', 'documentos']);
+  });
+
+  it('Documentos cuenta la HU firmada y las adendas', () => {
+    const [documentos] = construirSecciones({ documentos: { firmada: true, adendas: 2 } }).filter((s) => s.id === 'documentos');
+    expect(documentos.contador).toBe(3);
   });
 
   it('muestra cada sección opcional solo cuando la HU tiene ese dato', () => {
@@ -14,7 +19,7 @@ describe('secciones del detalle de la HU', () => {
       revisiones: [{ revision: 1 }], analysis: { resumen: 'x' }, system: 'Portal',
     };
     expect(ids(story)).toEqual([
-      'historia', 'criterios', 'preguntas', 'observaciones', 'revisiones', 'analisis', 'plantilla',
+      'historia', 'criterios', 'preguntas', 'observaciones', 'revisiones', 'analisis', 'plantilla', 'documentos',
     ]);
   });
 

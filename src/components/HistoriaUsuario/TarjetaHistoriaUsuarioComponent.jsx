@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calendar, Tag, UserRound } from 'lucide-react';
-import { InsigniaEstadoComponent } from '../Comun/InsigniaEstadoComponent';
+import { InsigniaComponent, InsigniaEstadoComponent } from '../Comun/InsigniaEstadoComponent';
+import { estadoVisible, tieneAdenda } from '../../utils/documentosHu';
 import { AccionesHistoriaComponent } from './AccionesHistoriaComponent';
 import { autorDe } from '../../utils/usuarioActual';
 import { etiquetaHistoria } from '../../utils/plantillaHu';
@@ -17,6 +18,13 @@ export const TarjetaHistoriaUsuarioComponent = ({ story, onView, onEdit, onReque
         onEliminar={onDelete}
       />
     </div>
+  );
+
+  const estado = (
+    <span className="story-card__estado">
+      <InsigniaEstadoComponent status={estadoVisible(story)} />
+      {tieneAdenda(story) && <InsigniaComponent variant="adenda">Con adenda</InsigniaComponent>}
+    </span>
   );
 
   const metadatos = (
@@ -41,7 +49,7 @@ export const TarjetaHistoriaUsuarioComponent = ({ story, onView, onEdit, onReque
           {story.description && <p className="story-card__description">{story.description}</p>}
           {modificacion}
         </div>
-        <InsigniaEstadoComponent status={story.status} />
+        {estado}
         {metadatos}
         {acciones}
       </div>
@@ -53,7 +61,7 @@ export const TarjetaHistoriaUsuarioComponent = ({ story, onView, onEdit, onReque
       <div>
         <div className="story-card__header">
           <span className="story-card__id">{etiquetaHistoria(story)}</span>
-          <InsigniaEstadoComponent status={story.status} />
+          {estado}
         </div>
         <h3 className="story-card__title">{story.title}</h3>
         {story.description && <p className="story-card__description">{story.description}</p>}

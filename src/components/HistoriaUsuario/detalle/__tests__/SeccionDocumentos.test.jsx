@@ -1,0 +1,114 @@
+import React from 'react';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SeccionDocumentosComponent } from '../SeccionDocumentosComponent';
+import { documentosApi } from '../../../../services/documentosApi';
+import { estadoVisible, formatoTamano, validarAdenda, validarArchivo } from '../../../../utils/documentosHu';
+
+const HISTORIA = { id: 'h-1', number: 'HU-POL-RES-001', title: 'Fecha de vencimiento ficticia', status: 'aprobada', revision: 2 };
+const LISTA_BASE = {
+  documentos: [], resumen: { firmada: false, firmada_en: null, adendas: 0 }, almacenamiento_configurado: true,
+  tamano_maximo_mb: 10, formatos: [], categorias_leccion: ['Reglas de negocio', 'Datos requeridos'],
+};
+const FIRMADA = {
+  id: 'd-1', tipo: 'firmada', revision: 2, nombre: 'HU firmada.pdf', formato: 'PDF', extension: '.pdf', tamano: 2048,
+  motivo: null, leccion: null, subido_por: 'Product Owner de prueba', subido_en: '2030-01-02T10:00:00Z',
+};
+const archivo = (nombre, contenido = 'x') => new File([contenido], nombre);
+
+describe('Documentos de la HU', () => {
+  beforeEach(() => {
+    vi.mocked(documentosApi.listar).mockResolvedValue(LISTA_BASE);
+    vi.mocked(documentosApi.subir).mockClear();
+  });
+
+  it('una HU aprobada sin firmar avisa que falta la firmada y la adjunta', async () => {
+    const usuario = userEvent.setup();
+    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    expect(await screen.findByText('Aprobada, falta la HU firmada')).toBeInTheDocument();
+    // La HU generada (Word o PDF de la revisión vigente) siempre se puede descargar.
+    const tabla = screen.getByRole('table', { name: 'Documentos de la HU' });
+    expect(within(tabla).getByText('HU generada')).toBeInTheDocument();
+    expect(within(tabla).getByText('Rev. 2')).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Adjuntar HU firmada' }));
+    const formulario = screen.getByRole('form', { name: 'Adjuntar la HU firmada' });
+    await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(within(formulario).getByText('Elija un archivo.')).toBeInTheDocument();
+    expect(documentosApi.subir).not.toHaveBeenCalled();
+
+    await usuario.upload(within(formulario).getByLabelText(/Archivo/), archivo('HU firmada.pdf'));
+    await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(documentosApi.subir).toHaveBeenCalledWith('h-1', expect.objectContaining({ tipo: 'firmada' }));
+    expect(await screen.findByText(/la HU quedó firmada/)).toBeInTheDocument();
+  });
+
+  it('una HU firmada ofrece la adenda (con lección obligatoria) y crear una HU nueva', async () => {
+    const usuario = userEvent.setup();
+    const onCrearHuNueva = vi.fn();
+    vi.mocked(documentosApi.listar).mockResolvedValue({
+      ...LISTA_BASE, documentos: [FIRMADA], resumen: { firmada: true, firmada_en: '2030-01-02T10:00:00Z', adendas: 0 },
+    });
+    render(<SeccionDocumentosComponent story={{ ...HISTORIA, documentos: { firmada: true } }} onCrearHuNueva={onCrearHuNueva} />);
+    expect(await screen.findByText(/Ya no admite revisiones/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adjuntar HU firmada' })).not.toBeInTheDocument();
+    expect(screen.getByText('HU firmada.pdf')).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear HU nueva' }));
+    expect(onCrearHuNueva).toHaveBeenCalled();
+
+    await usuario.click(screen.getByRole('button', { name: 'Adjuntar adenda' }));
+    const formulario = screen.getByRole('form', { name: 'Adjuntar una adenda' });
+    await usuario.upload(within(formulario).getByLabelText(/Archivo/), archivo('Adenda.docx'));
+    await usuario.type(within(formulario).getByLabelText(/Qué cambia/), 'Se corrige el nombre de la pantalla.');
+    await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(within(formulario).getByText(/lección aprendida es obligatoria/)).toBeInTheDocument();
+    expect(documentosApi.subir).not.toHaveBeenCalled();
+
+    await usuario.selectOptions(within(formulario).getByLabelText(/Categoría/), 'Datos requeridos');
+    await usuario.type(within(formulario).getByLabelText(/Lección aprendida/), 'Confirmar el nombre exacto de cada pantalla.');
+    await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(documentosApi.subir).toHaveBeenCalledWith('h-1', expect.objectContaining({
+      tipo: 'adenda', categoria: 'Datos requeridos', leccion: 'Confirmar el nombre exacto de cada pantalla.',
+    }));
+  });
+
+  it('descarga un documento adjunto con su nombre', async () => {
+    const usuario = userEvent.setup();
+    vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, documentos: [FIRMADA], resumen: { firmada: true, adendas: 0 } });
+    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    await usuario.click(await screen.findByRole('button', { name: 'Descargar HU firmada.pdf' }));
+    expect(documentosApi.descargar).toHaveBeenCalledWith('h-1', FIRMADA);
+  });
+
+  it('sin almacenamiento configurado lo explica y no ofrece adjuntar', async () => {
+    vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, almacenamiento_configurado: false });
+    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    expect(await screen.findByText('No se pueden adjuntar documentos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adjuntar HU firmada' })).not.toBeInTheDocument();
+  });
+});
+
+describe('reglas de los documentos en pantalla', () => {
+  it('solo PDF, Word y Excel, sin macros y hasta el máximo', () => {
+    expect(validarArchivo(archivo('HU.pdf'))).toBe('');
+    expect(validarArchivo(archivo('Datos.XLSX'))).toBe('');
+    expect(validarArchivo(archivo('HU.docm'))).toMatch(/macros/);
+    expect(validarArchivo(archivo('HU.doc'))).toMatch(/antiguo/);
+    expect(validarArchivo(archivo('foto.png'))).toMatch(/Solo se aceptan/);
+    expect(validarArchivo(archivo('HU.pdf', 'x'.repeat(2 * 1024 * 1024)), 1)).toMatch(/más de 1 MB/);
+  });
+
+  it('la adenda exige qué cambia, la lección y su categoría', () => {
+    expect(Object.keys(validarAdenda({}))).toEqual(['motivo', 'leccion', 'categoria']);
+    expect(validarAdenda({ motivo: 'Cambio de nombre.', leccion: 'Confirmar nombres antes.', categoria: 'Validaciones' })).toEqual({});
+  });
+
+  it('el estado visible es «firmada» cuando la HU tiene su documento firmado', () => {
+    expect(estadoVisible({ status: 'aprobada' })).toBe('aprobada');
+    expect(estadoVisible({ status: 'aprobada', documentos: { firmada: true } })).toBe('firmada');
+    expect(formatoTamano(2048)).toBe('2 KB');
+    expect(formatoTamano(1.5 * 1024 * 1024)).toBe('1,5 MB');
+  });
+});

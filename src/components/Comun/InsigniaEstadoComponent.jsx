@@ -8,7 +8,9 @@ const STATUS_MAP = {
   generada: { label: 'Generada', classSuffix: 'generada' },
   revisada: { label: 'Revisada', classSuffix: 'revisada' },
   respondida: { label: 'Respondida', classSuffix: 'respondida' },
-  aprobada: { label: 'Aprobada por el PO', classSuffix: 'aprobada' }
+  aprobada: { label: 'Aprobada por el PO', classSuffix: 'aprobada' },
+  // Aprobada y con su documento firmado adjunto (ver src/utils/documentosHu.js).
+  firmada: { label: 'Firmada', classSuffix: 'firmada' },
 };
 
 export const InsigniaEstadoComponent = ({ status }) => {

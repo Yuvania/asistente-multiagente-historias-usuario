@@ -35,7 +35,8 @@ CATEGORIAS = (
     "Excepciones",
     "Comportamiento esperado",
 )
-CLASIFICACIONES = ("aclaracion", "correccion", "cambio_alcance")
+# «adenda»: cambio de forma sobre una HU firmada; se registra con su lección aprendida (agentes/documentos).
+CLASIFICACIONES = ("aclaracion", "correccion", "cambio_alcance", "adenda")
 ESTADOS_LECCION = ("propuesta", "aprobada", "rechazada")
 
 # Texto largo: MEDIUMTEXT en MySQL/TiDB (16 MB), TEXT en SQLite.
@@ -554,6 +555,11 @@ class RepositorioHU:
         with self.motor.connect() as conexion:
             filas = conexion.execute(consulta).all()
         return [json.loads(fila.datos) for fila in filas]
+
+    def obtener_historia(self, historia_id: str) -> dict[str, Any] | None:
+        with self.motor.connect() as conexion:
+            fila = conexion.execute(select(historia.c.datos).where(historia.c.id == historia_id)).first()
+        return json.loads(fila.datos) if fila else None
 
     def guardar_historia(self, historia_id: str, datos: dict[str, Any]) -> dict[str, Any]:
         """Crea o reemplaza la historia (última escritura gana)."""

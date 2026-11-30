@@ -19,6 +19,7 @@ from agentes.analista.api.routes.seguridad import router as seguridad_router
 from agentes.analista.api.routes.pendientes import router as pendientes_router
 from agentes.analista.api.routes.pruebas import router as pruebas_router
 from agentes.analista.api.routes.metricas import router as metricas_router
+from agentes.analista.api.routes.documentos import router as documentos_router
 from agentes.notificaciones.teams_service import TeamsService
 from agentes.analista.api.routes.workflows import router as workflows_router
 from agentes.analista.core.conversation_store import ConversationStore
@@ -43,6 +44,9 @@ from agentes.metricas.registro_consumo import (
 from agentes.metricas.repositorio_consumo import RepositorioConsumo
 from agentes.pruebas.repositorio_pruebas import RepositorioPrueba
 from agentes.seguridad.clave import FirmaSesion
+from agentes.documentos.almacenamiento_service import almacenamiento_desde_entorno
+from agentes.documentos.documento_service import DocumentoService
+from agentes.documentos.repositorio_documento import RepositorioDocumento
 from agentes.seguridad.repositorio_seguridad import RepositorioSeguridad
 
 
@@ -77,6 +81,9 @@ async def lifespan(app: FastAPI):
         app.state.firma_sesion = FirmaSesion(secreto or credenciales[1])
     # Pruebas automatizadas: corren en GitHub Actions; aquí solo se piden, se siguen y se guarda el resumen.
     app.state.pruebas = PruebasService(RepositorioPrueba(app.state.repositorio.motor))
+    # Documentos de la HU (firmada y adendas): sin las variables ALMACENAMIENTO_* la pantalla explica qué falta.
+    app.state.documentos = DocumentoService(app.state.repositorio, RepositorioDocumento(app.state.repositorio.motor),
+                                            almacenamiento_desde_entorno())
     # Métricas: cada respuesta del modelo se guarda con sus tokens y su costo, asociada a su historia y agente.
     repositorio_consumo = RepositorioConsumo(app.state.repositorio.motor)
     app.state.metricas = MetricasService(
@@ -143,6 +150,7 @@ app.include_router(seguridad_router, prefix="/api/analista", tags=["seguridad"])
 app.include_router(pendientes_router, prefix="/api/analista", tags=["pendientes"])
 app.include_router(pruebas_router, prefix="/api/analista", tags=["pruebas"])
 app.include_router(metricas_router, prefix="/api/analista", tags=["metricas"])
+app.include_router(documentos_router, prefix="/api/analista", tags=["documentos"])
 app.include_router(workflows_router, prefix="/api/workflows", tags=["workflows"])
 
 # Publicación en un hosting: la interfaz la sirve el mismo servicio. La API pide sesión por usuario

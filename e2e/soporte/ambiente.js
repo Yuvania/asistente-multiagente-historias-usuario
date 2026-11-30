@@ -34,7 +34,15 @@ export async function simularApiVacia(page, { listaHistoria = [] } = {}) {
   await page.route('**/api/analista/repositorio/cambios**', (route) => json(route, []));
   await page.route('**/api/analista/repositorio/lecciones**', (route) => json(route, []));
   await page.route('**/api/analista/pendientes', (route) => json(route, { por_decidir: [], avisos: [], total: 0 }));
+  await page.route('**/api/analista/historias/*/documentos', (route) => json(route, DOCUMENTOS_VACIO));
 }
+
+// Documentos de una HU sin nada adjunto y con el almacenamiento configurado.
+export const DOCUMENTOS_VACIO = Object.freeze({
+  documentos: [], resumen: { firmada: false, firmada_en: null, adendas: 0 }, almacenamiento_configurado: true,
+  tamano_maximo_mb: 10, formatos: [],
+  categorias_leccion: ['Reglas de negocio', 'Datos requeridos', 'Validaciones', 'Excepciones', 'Comportamiento esperado'],
+});
 
 // Seguridad activa con un usuario. Antes de ingresar no hay sesión; con el token, la sesión es la del usuario.
 export async function simularSesion(page, usuario = USUARIO_ADMINISTRADOR) {

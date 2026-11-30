@@ -37,6 +37,7 @@ on:
           - crear-historia
           - cambios
           - exportar
+          - documentos
           - seguridad
           - usuarios
           - roles

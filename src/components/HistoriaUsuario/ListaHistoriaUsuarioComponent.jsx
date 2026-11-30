@@ -12,6 +12,7 @@ import { EstadoVacioComponent } from '../Comun/EstadoVacioComponent';
 import { HuEnProcesoComponent } from './HuEnProcesoComponent';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
+import { estadoVisible, tieneAdenda } from '../../utils/documentosHu';
 
 const CLAVE_VISTA = 'historias_usuario_vista';
 
@@ -69,8 +70,8 @@ export const ListaHistoriaUsuarioComponent = () => {
       story.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       etiquetaHistoria(story).toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesStatus =
-      statusFilter === 'all' || story.status === statusFilter;
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'con_adenda' ? tieneAdenda(story) : estadoVisible(story) === statusFilter);
 
     return matchesSearch && matchesStatus;
   });
@@ -122,6 +123,9 @@ export const ListaHistoriaUsuarioComponent = () => {
               <option value="pendiente_de_informacion">Pendiente de información</option>
               <option value="generada">Generada</option>
               <option value="revisada">Revisada</option>
+              <option value="aprobada">Aprobada (sin firmar)</option>
+              <option value="firmada">Firmada</option>
+              <option value="con_adenda">Con adenda</option>
             </select>
           </div>
 

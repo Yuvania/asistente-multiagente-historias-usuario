@@ -222,9 +222,15 @@
     color: $status-generada;
   }
 
-  &--revisada, &--respondida, &--aprobada {
+  &--revisada, &--respondida, &--aprobada, &--firmada {
     background-color: $status-revisada-bg;
     color: $status-revisada;
+  }
+
+  // Con adenda: indicador informativo junto al estado.
+  &--adenda {
+    background-color: $status-generada-bg;
+    color: $status-generada;
   }
 }
 
@@ -1353,3 +1359,5 @@
   }
 }
 
+// Estado de la HU e indicador «Con adenda» juntos (tarjeta y fila); si no caben, bajan de línea.
+.story-card__estado { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; align-items: center; }

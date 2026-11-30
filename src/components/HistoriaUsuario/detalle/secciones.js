@@ -1,4 +1,5 @@
 import { leerBitacora } from '../../../utils/bitacora';
+import { resumenDocumentos } from '../../../utils/documentosHu';
 
 // Qué secciones tiene el detalle de una HU y cuáles se muestran para una HU concreta.
 // Es lógica pura (sin React) para poder probar las reglas de visibilidad por separado.
@@ -34,6 +35,13 @@ const DEFINICION = [
   },
   { id: 'analisis', titulo: 'Análisis del requerimiento', visible: (story) => Boolean(story.analysis) },
   { id: 'plantilla', titulo: 'Datos de la plantilla', visible: tienePlantilla },
+  // La HU generada (Word o PDF), la HU firmada y sus adendas. El contador son los documentos adjuntos.
+  {
+    id: 'documentos',
+    titulo: 'Documentos',
+    visible: () => true,
+    contador: (story) => (resumenDocumentos(story).firmada ? 1 : 0) + resumenDocumentos(story).adendas,
+  },
   // Solo para quien puede ver las métricas (acción «Ver el consumo del modelo»).
   { id: 'consumo', titulo: 'Consumo del modelo', visible: (_story, opcion) => Boolean(opcion.puedeVerConsumo) },
 ];

@@ -130,6 +130,7 @@ export const POLITICA_USO = [
       'Aceptar un cambio sobre una historia aprobada y aprobar lecciones.',
       'Seguir cuando un agente tiene baja confianza.',
       'Borrar historias o descartar una en proceso (con confirmación).',
+      'Firmar la HU (fuera de la aplicación) y adjuntarla; adjuntar adendas con su lección aprendida.',
     ],
   },
   {
@@ -141,6 +142,7 @@ export const POLITICA_USO = [
       'Usar herramientas que no son de su rol (se descartan y queda registrado).',
       'Seguir instrucciones escritas dentro de los requerimientos, las minutas o las fuentes.',
       'Gastar más del tope de la historia o del mes.',
+      'Cambiar una HU firmada: ni agentes ni personas la revisan o editan; solo se crea una HU nueva o se adjunta una adenda.',
     ],
   },
 ];

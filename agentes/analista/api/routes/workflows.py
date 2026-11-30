@@ -18,6 +18,7 @@ from fastapi import APIRouter, Body, Depends, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agentes.analista.api.routes.documentos import servicio_documento
 from agentes.analista.api.errors import WorkflowApiError
 from agentes.analista.api.sesion import exigir_accion, requiere_accion, requiere_sesion, seguridad_activa, usuario_actual
 from agentes.seguridad.catalogo import ACCION
@@ -661,6 +662,10 @@ async def create_workflow(
     body: WorkflowCreateRequest, request: Request, usuario: Annotated[dict[str, Any], Depends(usuario_actual)],
 ) -> WorkflowApiResponse:
     exigir_accion(usuario, ACCION.HISTORIA_CREAR if body.mode == FlowMode.PRE_GROOMING else ACCION.CAMBIO_SOLICITAR)
+    servicio_doc = servicio_documento(request)
+    if servicio_doc is not None and body.mode != FlowMode.PRE_GROOMING and body.approved_story_id:
+        # Una HU firmada no admite cambios: se crea una HU nueva o se adjunta una adenda.
+        servicio_doc.exigir_no_firmada(body.approved_story_id)
     if seguridad_activa(request):
         # Quién inicia el flujo lo dice la sesión, no el navegador.
         body = body.model_copy(update={"creado_por": usuario["nombre"], "creado_por_usuario": usuario["id"]})

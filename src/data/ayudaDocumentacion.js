@@ -43,7 +43,7 @@ export const ACCIONES_HISTORIA = [
   },
   {
     titulo: 'Ver detalle',
-    texto: 'Es solo de consulta: arriba ofrece únicamente Volver. Muestra la historia en pestañas (Historia, Criterios de aceptación, Preguntas pendientes, Observaciones, Historial, Análisis y Datos de la plantilla); cada pestaña aparece solo si la HU tiene ese dato. En Observaciones, las dependencias y los pendientes técnicos se pueden marcar como atendidos. Si hay preguntas pendientes o el análisis quedó desactualizado, avisa y ofrece responderlas o volver a analizar.',
+    texto: 'Muestra la historia en pestañas (Historia, Criterios de aceptación, Preguntas pendientes, Observaciones, Historial, Análisis, Datos de la plantilla y Documentos); cada pestaña aparece solo si la HU tiene ese dato, salvo Documentos, que siempre está. En Observaciones, las dependencias y los pendientes técnicos se pueden marcar como atendidos. Si hay preguntas pendientes o el análisis quedó desactualizado, avisa y ofrece responderlas o volver a analizar.',
   },
   {
     titulo: 'Editar',
@@ -66,7 +66,18 @@ export const ACCIONES_HISTORIA = [
   },
   {
     titulo: 'Descargar',
-    texto: 'Genera la HU en Word o PDF con la plantilla de documento (código de formato, encabezado, pie con número de página). Las observaciones salen en una página final como tabla (Fecha, Tipo, Origen, Comentario, Estado).',
+    texto: 'En el detalle › Documentos. La HU generada se arma en Word o PDF con la plantilla de documento (código de formato, encabezado, pie con número de página) y la revisión vigente; las observaciones salen en una página final como tabla (Fecha, Tipo, Origen, Comentario, Estado). Ahí también se descargan la HU firmada y las adendas.',
+  },
+  {
+    titulo: 'HU firmada y adendas',
+    texto: 'La firma se hace fuera de la aplicación; en el detalle › Documentos se adjunta la HU firmada para guardarla (acción «Adjuntar la HU firmada y sus adendas»).',
+    puntos: [
+      'Una HU aprobada sin firmar lo avisa. Al adjuntar la firmada, la HU pasa a «Firmada».',
+      'Una HU firmada queda cerrada: no se edita, no admite solicitudes de cambio ni se elimina. Si cambia la funcionalidad, se crea una HU nueva (sin vínculo con la original); si el cambio es solo de forma, se adjunta una adenda.',
+      'La adenda exige escribir qué cambia y la lección aprendida (por qué fue necesaria). La lección queda aprobada y los agentes la usan en las próximas historias.',
+      'Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB. Cada archivo guarda quién lo subió y cuándo; si se elimina, quién y cuándo.',
+      'El listado muestra «Firmada» y «Con adenda», y se puede filtrar por ellos.',
+    ],
   },
   {
     titulo: 'Eliminar',
@@ -226,7 +237,9 @@ export const OPCION_MENU = [
       'Ver el listado y las que están en proceso, para retomarlas o descartarlas.',
       'Crear una historia nueva con el asistente de los agentes.',
       'Ver el detalle, editar y solicitar un cambio sobre una HU aprobada.',
-      'Descargar en Word o PDF y eliminar.',
+      'En el detalle › Documentos: descargar la HU en Word o PDF, adjuntar la HU firmada y sus adendas.',
+      'Una HU firmada ya no se edita ni admite cambios: si cambia la funcionalidad se crea una HU nueva; si el cambio es solo de forma se adjunta una adenda con su lección aprendida (obligatoria).',
+      'El listado muestra «Firmada» y «Con adenda», y se puede filtrar por ellos.',
     ],
   },
   {
@@ -287,7 +300,7 @@ export const PENDIENTES = [
   },
   {
     titulo: 'Descargas y eliminación',
-    texto: 'Por definir si Word y PDF se descargan solo con la HU aprobada (los borradores saldrían marcados) y si Eliminar se permite sobre HU aprobadas o queda para un rol específico.',
+    texto: 'Por definir si Word y PDF se descargan solo con la HU aprobada (los borradores saldrían marcados) y si Eliminar se permite sobre HU aprobadas o queda para un rol específico. Una HU firmada ya no se elimina.',
   },
   {
     titulo: 'Lecciones aprendidas',

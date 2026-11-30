@@ -7,6 +7,7 @@ import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { SolicitudCambioComponent } from '../SolicitudCambio/SolicitudCambioComponent';
 import { EVENTO_SINCRONIZADO, getStoryById } from '../../utils/storage';
 import { etiquetaHistoria } from '../../utils/plantillaHu';
+import { estaFirmada } from '../../utils/documentosHu';
 
 // Página propia de la solicitud de cambio: el detalle de la HU queda solo para consultar.
 export const SolicitarCambioHistoriaComponent = () => {
@@ -27,13 +28,14 @@ export const SolicitarCambioHistoriaComponent = () => {
     </BotonComponent>
   );
 
-  if (!story || story.status !== 'aprobada') {
+  if (!story || story.status !== 'aprobada' || estaFirmada(story)) {
+    let motivo = `No se encontró ninguna historia de usuario con el identificador ${id}.`;
+    if (story && estaFirmada(story)) motivo = 'La HU ya está firmada: no admite revisiones ni cambios. Si cambia la funcionalidad, cree una HU nueva; si el cambio es solo de forma, adjunte una adenda en Detalle › Documentos.';
+    else if (story) motivo = 'Solo una historia aprobada admite solicitudes de cambio. Antes de aprobarse, use Editar.';
     return (
       <div>
         <AlertaComponent type="warning" title="No se puede solicitar un cambio">
-          {story
-            ? 'Solo una historia aprobada admite solicitudes de cambio. Antes de aprobarse, use Editar.'
-            : `No se encontró ninguna historia de usuario con el identificador ${id}.`}
+          {motivo}
         </AlertaComponent>
         {volver}
       </div>

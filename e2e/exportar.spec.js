@@ -10,21 +10,21 @@ const HISTORIA = {
   bitacora: [],
 };
 
-// Exportar una historia aprobada a Word y a PDF desde el ícono de descarga del listado.
+// Exportar una historia aprobada a Word y a PDF desde Detalle › Documentos (la HU generada de la revisión vigente).
 test.describe('Exportar Word y PDF', { tag: ['@historias', '@exportar'] }, () => {
   for (const formato of [{ nombre: 'Word', extension: '.docx' }, { nombre: 'PDF', extension: '.pdf' }]) {
     test(`descarga la historia aprobada en ${formato.nombre}`, async ({ page }) => {
       await abrirSinSeguridad(page, '/', { listaHistoria: [HISTORIA] });
       await page.evaluate((historia) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([historia])), HISTORIA);
 
-      await test.step('Abre el listado de historias', async () => {
-        await page.goto('/historias', { waitUntil: 'domcontentloaded' });
-        await expect(page.getByText(HISTORIA.title).first()).toBeVisible();
+      await test.step('Abre el detalle de la historia en Documentos', async () => {
+        await page.goto(`/historias/${HISTORIA.id}`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('tab', { name: /Documentos/ }).click();
+        await expect(page.getByRole('table', { name: 'Documentos de la HU' }).getByText('HU generada')).toBeVisible();
       });
-      await test.step(`Elige Descargar → ${formato.nombre}`, async () => {
-        await page.getByRole('button', { name: 'Descargar' }).first().click();
+      await test.step(`Descarga la HU generada en ${formato.nombre}`, async () => {
         const descarga = page.waitForEvent('download');
-        await page.getByRole('menuitem', { name: formato.nombre }).click();
+        await page.getByRole('table', { name: 'Documentos de la HU' }).getByRole('button', { name: formato.nombre, exact: true }).click();
         const archivo = await descarga;
         expect(archivo.suggestedFilename()).toMatch(new RegExp(`\\${formato.extension}$`));
         expect(await archivo.failure()).toBeNull();

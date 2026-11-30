@@ -51,6 +51,8 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `DATABASE_SSL` | No | Con `0` desactiva TLS hacia la base (solo para una base local); por defecto está activo. |
 | `ANALISTA_REPO_DB` | No | Ruta del SQLite local cuando no hay `DATABASE_URL` (desarrollo). |
 | `LANGFUSE_*` | No | Trazas en Langfuse: cada historia es una sesión con su costo. La pantalla Mantenimiento › Observabilidad funciona sin Langfuse. |
+| `ALMACENAMIENTO_ENDPOINT`, `ALMACENAMIENTO_BUCKET`, `ALMACENAMIENTO_KEY_ID`, `ALMACENAMIENTO_KEY` | No | Dónde se guardan la HU firmada y las adendas: un almacenamiento compatible con S3. Hoy es **Backblaze B2** (gratis y sin tarjeta: 10 GB; sin tarjeta, los topes quedan en $0 y no puede haber cobro): bucket privado con cifrado y una llave de aplicación de lectura y escritura solo sobre ese bucket. Para pasar a Cloudflare R2 o Amazon S3 se cambian solo estos valores. Sin ellas, la pestaña Documentos lo explica y no deja adjuntar. |
+| `DOCUMENTO_TAMANO_MAXIMO_MB` | No | Tamaño máximo de cada documento adjunto (10 por defecto). Solo PDF, Word (.docx) y Excel (.xlsx), sin macros. |
 | `VITE_ANIO`, `VITE_VERSION` | No | Año y versión del pie de página: «HISTORIAS DE USUARIO ® Derechos Reservados *año* - V.*versión*». Son de **compilación**: al cambiarlos Render vuelve a construir la imagen. Por defecto: año actual y `1.0.0`. |
 | `VITE_PREFIJO_HU` | No | Prefijo del número de la HU. Es de **compilación**: si lo cambias, hay que volver a desplegar. |
 | `PINECONE_API_KEY` | No | Clave de Pinecone para el RAG. Sin ella (o si Pinecone falla) las herramientas usan la copia local y lo indican con `status=degraded`. Los demás `PINECONE_*` vienen en `render.yaml`. |

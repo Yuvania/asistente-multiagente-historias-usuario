@@ -55,6 +55,16 @@ services:
       # La clave solo se configura en el panel de Render; sync:false la excluye del repositorio.
       - key: PINECONE_API_KEY
         sync: false
+      # Documentos de la HU (firmada y adendas) en un almacenamiento compatible con S3 (Backblaze B2).
+      # Se configuran en el panel de Render; sin ellas la pestaña Documentos explica que falta configurarlo.
+      - key: ALMACENAMIENTO_ENDPOINT
+        sync: false
+      - key: ALMACENAMIENTO_BUCKET
+        sync: false
+      - key: ALMACENAMIENTO_KEY_ID
+        sync: false
+      - key: ALMACENAMIENTO_KEY
+        sync: false
       # Índice denso convencional: AWS us-east-1, 1024 dimensiones, cosine, multilingual-e5-large.
       # Namespaces autorizados: glosario, estandares, checklist, hu_aprobadas, lecciones y codigo.
       - key: PINECONE_INDEX_NAME

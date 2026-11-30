@@ -52,6 +52,19 @@ vi.mock('../services/metricasApi.js', () => ({
   },
 }));
 
+// Documentos de la HU: sin documentos y con el almacenamiento configurado, salvo que una prueba diga otra cosa.
+vi.mock('../services/documentosApi.js', () => ({
+  documentosApi: {
+    listar: vi.fn(async () => ({
+      documentos: [], resumen: { firmada: false, firmada_en: null, adendas: 0 }, almacenamiento_configurado: true,
+      tamano_maximo_mb: 10, formatos: [], categorias_leccion: ['Reglas de negocio', 'Datos requeridos', 'Validaciones', 'Excepciones', 'Comportamiento esperado'],
+    })),
+    subir: vi.fn(async () => ({})),
+    eliminar: vi.fn(async () => null),
+    descargar: vi.fn(async () => undefined),
+  },
+}));
+
 afterEach(() => {
   cleanup();
 });

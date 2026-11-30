@@ -23,6 +23,7 @@ import { rotuloCategoria } from '../../data/rotulosPregunta';
 import { aplicarRespuestas, respuestasCambiaron, respuestasDePreguntas, textoPendiente } from '../../utils/preguntas';
 import { Save, ArrowLeft } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
+import { estaFirmada } from '../../utils/documentosHu';
 
 export const EditarHistoriaUsuarioComponent = () => {
   const { id } = useParams();
@@ -106,6 +107,17 @@ export const EditarHistoriaUsuarioComponent = () => {
         </AlertaComponent>
         <BotonComponent variant="secondary" icon={ArrowLeft} onClick={() => navigate('/historias')}>
           Volver a historias
+        </BotonComponent>
+      </div>
+    );
+  }
+
+  if (estaFirmada(story)) {
+    return (
+      <div>
+        <AlertaComponent type="warning" title="No se puede editar">La HU ya está firmada: no admite revisiones ni cambios. Si cambia la funcionalidad, cree una HU nueva; si el cambio es solo de forma, adjunte una adenda en Detalle › Documentos.</AlertaComponent>
+        <BotonComponent variant="secondary" icon={ArrowLeft} onClick={() => navigate(`/historias/${id}`)}>
+          Ver la historia
         </BotonComponent>
       </div>
     );

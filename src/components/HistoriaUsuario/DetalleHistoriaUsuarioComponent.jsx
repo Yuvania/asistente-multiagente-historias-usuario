@@ -16,6 +16,7 @@ import { SeccionObservacionesComponent } from './detalle/SeccionObservacionesCom
 import { SeccionRevisionesComponent } from './detalle/SeccionRevisionesComponent';
 import { SeccionAnalisisComponent } from './detalle/SeccionAnalisisComponent';
 import { SeccionPlantillaComponent } from './detalle/SeccionPlantillaComponent';
+import { SeccionDocumentosComponent } from './detalle/SeccionDocumentosComponent';
 import { SECCION_INICIAL, construirSecciones, seccionActiva } from './detalle/secciones';
 import { ConsumoHistoriaComponent } from '../Metricas/ConsumoHistoriaComponent';
 import { useSesion } from '../Sesion/SesionContext';
@@ -74,6 +75,8 @@ export const DetalleHistoriaUsuarioComponent = () => {
     revisiones: <SeccionRevisionesComponent story={story} />,
     analisis: story.analysis && <SeccionAnalisisComponent story={story} />,
     plantilla: <SeccionPlantillaComponent story={story} />,
+    // Una HU nueva no queda vinculada a la original: se abre el asistente vacío.
+    documentos: <SeccionDocumentosComponent story={story} onCrearHuNueva={() => navigate('/historias/nueva')} />,
     consumo: puedeVerConsumo && <ConsumoHistoriaComponent historiaId={story.id} />,
   };
 

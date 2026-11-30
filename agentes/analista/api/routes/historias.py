@@ -9,6 +9,8 @@ from fastapi import APIRouter, Body, Path, Request, Response, status
 from agentes.analista.api.sesion import requiere_accion
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU
+from agentes.analista.api.routes.documentos import servicio_documento
+from agentes.documentos.documento_service import CAMPO_RESUMEN
 
 router = APIRouter()
 
@@ -20,9 +22,26 @@ def _repo(request: Request) -> RepositorioHU:
     return request.app.state.repositorio
 
 
+MENSAJE_ELIMINAR_FIRMADA = ("Una HU firmada no se elimina: es el registro de lo que se acordó. Si de verdad debe "
+                            "quitarse, elimine primero su documento firmado.")
+
+
+def _exigir_no_firmada_para_eliminar(request: Request, historia_id: str) -> None:
+    servicio = servicio_documento(request)
+    if servicio is not None:
+        servicio.exigir_no_firmada(historia_id, MENSAJE_ELIMINAR_FIRMADA)
+
+
 @router.get("/historias", dependencies=[requiere_accion(ACCION.HISTORIA_VER)])
 def listar(request: Request) -> list[dict[str, Any]]:
-    return _repo(request).listar_historias()
+    lista = _repo(request).listar_historias()
+    servicio = servicio_documento(request)
+    if servicio is None:
+        return lista
+    # Cada historia lleva si está firmada y cuántas adendas tiene (lo calcula el servidor; no se guarda).
+    resumen = servicio.resumen_todas()
+    vacio = {"firmada": False, "firmada_en": None, "adendas": 0}
+    return [{**item, CAMPO_RESUMEN: resumen.get(str(item.get("id")), vacio)} for item in lista]
 
 
 # La historia de trabajo se guarda en cada paso: al crearla, responder, editarla o decidir sobre ella.
@@ -39,11 +58,17 @@ def guardar(
         raise RepositorioError("El identificador de la historia no coincide con la ruta.")
     if len(json.dumps(datos, ensure_ascii=False).encode("utf-8")) > _MAX_BYTES:
         raise RepositorioError("La historia es demasiado grande para guardarse.")
+    datos = {clave: valor for clave, valor in datos.items() if clave != CAMPO_RESUMEN}
+    servicio = servicio_documento(request)
+    if servicio is not None:
+        # Una HU firmada no admite revisiones ni ediciones: solo cambia su bitácora.
+        servicio.exigir_contenido_sin_cambio(historia_id, datos)
     return _repo(request).guardar_historia(historia_id, datos)
 
 
 @router.delete("/historias/{historia_id}", status_code=status.HTTP_204_NO_CONTENT,
                dependencies=[requiere_accion(ACCION.HISTORIA_ELIMINAR)])
 def eliminar(historia_id: Annotated[str, Path(pattern=_ID)], request: Request) -> Response:
+    _exigir_no_firmada_para_eliminar(request, historia_id)
     _repo(request).eliminar_historia(historia_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
