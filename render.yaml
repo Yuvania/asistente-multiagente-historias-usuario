@@ -65,6 +65,9 @@ services:
         sync: false
       - key: LANGFUSE_BASE_URL
         value: https://us.cloud.langfuse.com
+      # Trazas en Azure Application Insights (cadena de conexión del recurso). Convive con Langfuse o lo reemplaza.
+      - key: APPLICATIONINSIGHTS_CONNECTION_STRING
+        sync: false
       # La clave solo se configura en el panel de Render; sync:false la excluye del repositorio.
       - key: PINECONE_API_KEY
         sync: false

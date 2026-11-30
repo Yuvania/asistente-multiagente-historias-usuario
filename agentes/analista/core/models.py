@@ -376,6 +376,7 @@ class HealthChecks(ContractModel):
     opencode: OpenCodeCheck
     mcp: McpCheck
     langfuse: LangfuseCheck
+    app_insights: LangfuseCheck = LangfuseCheck(status=CheckStatus.DISABLED)
     almacenamiento: AlmacenamientoCheck = AlmacenamientoCheck(status=CheckStatus.DISABLED)
 
 

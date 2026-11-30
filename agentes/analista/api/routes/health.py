@@ -104,15 +104,18 @@ async def health(request: Request) -> HealthResponse:
     except Exception:
         logger.warning("No se pudo verificar el registro de herramientas MCP", exc_info=True)
 
-    langfuse_check = LangfuseCheck(status=CheckStatus(state.observability.health_status))
+    observabilidad = state.observability
+    langfuse_check = LangfuseCheck(status=CheckStatus(getattr(observabilidad, "langfuse_status", observabilidad.health_status)))
+    app_insights_check = LangfuseCheck(status=CheckStatus(getattr(observabilidad, "app_insights_status", "disabled")))
+    observabilidad_estado = CheckStatus(observabilidad.health_status)
     documentos = getattr(state, "documentos", None)
     almacenamiento_check = AlmacenamientoCheck(
         status=CheckStatus.OK if documentos is not None and documentos.configurado else CheckStatus.DISABLED)
     checks = HealthChecks(opencode=opencode_check, mcp=mcp_check, langfuse=langfuse_check,
-                          almacenamiento=almacenamiento_check)
+                          app_insights=app_insights_check, almacenamiento=almacenamiento_check)
     if prompt_status == CheckStatus.UNAVAILABLE or opencode_check.status == CheckStatus.UNAVAILABLE or mcp_check.status == CheckStatus.UNAVAILABLE:
         status = HealthStatus.UNAVAILABLE
-    elif restart_required or langfuse_check.status != CheckStatus.OK:
+    elif restart_required or observabilidad_estado != CheckStatus.OK:
         status = HealthStatus.DEGRADED
     else:
         status = HealthStatus.READY

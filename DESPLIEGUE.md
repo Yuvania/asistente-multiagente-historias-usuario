@@ -66,6 +66,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `DATABASE_SSL` | No | Con `0` desactiva TLS hacia la base (solo para una base local); por defecto está activo. |
 | `ANALISTA_REPO_DB` | No | Ruta del SQLite local cuando no hay `DATABASE_URL` (desarrollo). |
 | `LANGFUSE_*` | No | Trazas en Langfuse: cada historia es una sesión con su costo. La pantalla Mantenimiento › Observabilidad funciona sin Langfuse. |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | No | Trazas en Azure Application Insights (cadena de conexión del recurso). Puede convivir con Langfuse o reemplazarlo. Ver [Observabilidad en Application Insights](#observabilidad-en-application-insights). |
 | `ALMACENAMIENTO_ENDPOINT`, `ALMACENAMIENTO_BUCKET`, `ALMACENAMIENTO_KEY_ID`, `ALMACENAMIENTO_KEY` | No | Dónde se guardan la HU firmada y las adendas: un almacenamiento compatible con S3. Hoy es **Backblaze B2** (gratis y sin tarjeta: 10 GB; sin tarjeta, los topes quedan en $0 y no puede haber cobro): bucket privado con cifrado y una llave de aplicación de lectura y escritura solo sobre ese bucket. Para pasar a Cloudflare R2 o Amazon S3 se cambian solo estos valores. Sin ellas, la pestaña Documentos lo explica y no deja adjuntar. |
 | `ALMACENAMIENTO_PROVEEDOR` | No | `b2` (por defecto) o `azure`. Ver [Documentos en Azure Blob Storage](#documentos-en-azure-blob-storage). |
 | `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_KEY` | Con `azure` | Nombre de la cuenta de almacenamiento y una de sus claves de acceso (key1). |
@@ -169,6 +170,18 @@ La HU firmada y las adendas pueden guardarse en Azure Blob Storage en lugar de B
 6. **Volver atrás:** `ALMACENAMIENTO_PROVEEDOR=b2` (los documentos subidos mientras se usó Azure quedan solo en Azure).
 
 El código está en `agentes/documentos/almacenamiento_azure_service.py` (API REST con firma «Shared Key», sin SDK adicional; la firma se verificó contra el SDK oficial).
+
+## Observabilidad en Application Insights
+
+Las trazas de los agentes pueden ir a Azure Application Insights, además de Langfuse o en su lugar. Solo viajan metadatos (ids, agente, etapa, estado, códigos de error, duración, tokens y costo), nunca el texto de la HU ni las respuestas del modelo.
+
+1. **Directiva:** si la suscripción limita los tipos de recursos, permite `Microsoft.Insights/components` y `Microsoft.OperationalInsights/workspaces`.
+2. **Recurso:** en portal.azure.com crea un «Application Insights» (modo basado en área de trabajo; se crea también un área de trabajo de Log Analytics). En el área de trabajo, *Uso y costos estimados › Límite diario*: pon un límite bajo (por ejemplo 0,1 GB/día). Costo: los primeros 5 GB al mes son gratis.
+3. **Render:** copia la **Cadena de conexión** del recurso (Información general) en `APPLICATIONINSIGHTS_CONNECTION_STRING`. Para dejar solo Application Insights, borra `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY`.
+4. **Dónde mirar:** *Búsqueda de transacciones* (filtra por `session_Id` = id de la HU), *Mapa de aplicación*, *Rendimiento* (duración por agente y por herramienta MCP) y *Registros* (consultas KQL; por ejemplo, el costo por historia con `dependencies | where type == "LLM" | summarize sum(todouble(customMeasurements.costo_usd)) by session_Id`).
+5. `/api/analista/health` muestra `checks.app_insights` (`ok`, `degraded` o `disabled`); el servicio está sano si al menos un destino de trazas funciona.
+
+El envío es en segundo plano, por lotes cada 5 segundos y por la API de ingesta REST (sin SDK adicional): si Application Insights falla, los agentes siguen.
 
 ## Ingesta, salud y memoria
 

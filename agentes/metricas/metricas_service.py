@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from langfuse import propagate_attributes
@@ -57,6 +58,7 @@ class MetricasService:
         nuevo = await asyncio.to_thread(self.repositorio.guardar, uso, contexto)
         if nuevo:
             self._enviar_a_langfuse(uso, contexto)
+            self._enviar_a_app_insights(uso, contexto)
 
     async def registrar_turno(self, turno: TurnoAgente, contexto: ContextoConsumo) -> None:
         await asyncio.to_thread(self.repositorio.guardar_turno, turno, contexto)
@@ -104,6 +106,33 @@ class MetricasService:
                 generacion.end()
         except Exception as exc:
             logger.warning("langfuse_consumo_fallido", extra={"event": "langfuse_consumo_fallido", "error": type(exc).__name__})
+
+    def _enviar_a_app_insights(self, uso: UsoModelo, contexto: ContextoConsumo) -> None:
+        """La misma respuesta del modelo como dependencia «LLM» en Application Insights, con tokens y costo como
+        medidas (sin contenido). Queda en la misma operación que los turnos del flujo y en la sesión de la HU."""
+        servicio = getattr(self.observability, "insights", None)
+        if servicio is None:
+            return
+        from agentes.analista.core.app_insights_service import id_operacion, nuevo_id
+
+        try:
+            duracion = max(0, int(uso.duracion_ms or 0))
+            semilla = contexto.workflow_id or contexto.historia_id or f"consumo:{uso.mensaje_id or nuevo_id()}"
+            servicio.dependencia(
+                identificador=nuevo_id(), nombre=f"modelo-{uso.agente}", tipo="LLM",
+                destino=uso.modelo or uso.proveedor or "modelo", inicio=datetime.now(UTC) - timedelta(milliseconds=duracion),
+                duracion_ms=duracion, exito=bool(uso.exitosa), codigo="ok" if uso.exitosa else "error",
+                operacion=id_operacion(semilla), sesion=(contexto.historia_id or contexto.workflow_id or None),
+                nombre_operacion=f"historia-{contexto.modo}",
+                propiedad={"agente": uso.agente, "modo": contexto.modo, "workflow_id": contexto.workflow_id,
+                           "historia_id": contexto.historia_id, "modelo": uso.modelo, "costo_origen": uso.costo_origen},
+                medida={"tokens_entrada": uso.tokens_entrada, "tokens_salida": uso.tokens_salida,
+                        "tokens_razonamiento": uso.tokens_razonamiento, "tokens_cache_lectura": uso.tokens_cache_lectura,
+                        "tokens_cache_escritura": uso.tokens_cache_escritura, "costo_usd": uso.costo_usd},
+            )
+        except Exception as exc:
+            logger.warning("app_insights_consumo_fallido", extra={"event": "app_insights_consumo_fallido",
+                                                                  "error_code": type(exc).__name__})
 
     # --- Consultas ----------------------------------------------------------------------------------
     @staticmethod

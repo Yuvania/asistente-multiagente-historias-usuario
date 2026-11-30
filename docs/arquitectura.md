@@ -112,7 +112,7 @@ Las listas paso a paso están en las skills `agregar-agente` y `agregar-ruta`.
   aprobados (historia que cuesta más de 2 veces el promedio de 30 días, paso de más de 3 minutos, agente con más de
   10 % de fallos en 24 h con mínimo 5 turnos, error de cuota en la última hora, costo estimado o sin precio, tope de
   gasto), latencia p50/p95/máxima por agente y por herramienta MCP (tabla `llamada_herramienta`) y el estado de cada
-  traza. En Langfuse, todas las llamadas de un flujo van a una traza y las de una HU a una sesión. Registros
+  traza. En Langfuse, todas las llamadas de un flujo van a una traza y las de una HU a una sesión; con `APPLICATIONINSIGHTS_CONNECTION_STRING`, lo mismo en Azure Application Insights (`agentes/analista/core/app_insights_service.py`: turnos como *requests*, pasos y llamadas al modelo como *dependencies*, misma operación por flujo y sesión por HU). Registros
   estructurados sin contenido del modelo ni datos personales. Ver `docs/metricas.md`.
 - **Tope de gasto (kill-switch financiero):** `PresupuestoService` revisa, antes de cada llamada al modelo
   (`OpenCodeClient.submit_prompt`), lo gastado por el flujo (`PRESUPUESTO_HISTORIA_USD`, 0,50) y por el mes
