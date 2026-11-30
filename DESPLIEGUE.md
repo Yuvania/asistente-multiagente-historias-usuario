@@ -57,7 +57,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `ASESOR_REPOSITORIO_URL` | No | Repositorio de código que revisa el Asesor Técnico (https, público, **sin credenciales en la URL**). Vacío: usa `ejemplos/polizas_demo`. |
 | `ASESOR_REPOSITORIO_RAMA` | No | Rama de ese repositorio (por defecto `main`). |
 | `ANALISTA_MCP_TRANSPORTE` | No | `memoria` (recomendado en Render: mismo protocolo MCP, mismo proceso, sin arrancar un proceso por consulta) o `stdio` (cada servidor MCP en su propio proceso; predeterminado en local). |
-| `ANALISTA_TURN_TIMEOUT_SECONDS` | No | Tiempo máximo por agente, en segundos (90 por defecto; 180 en `render.yaml`; máximo 300). |
+| `ANALISTA_TURN_TIMEOUT_SECONDS` | No | Tiempo máximo por agente, en segundos (90 por defecto; 300 en `render.yaml`, el máximo, porque con `glm-5.3` el Analista llegó a agotar 180). |
 | `PINECONE_SINCRONIZACION_AUTOMATICA` | No | `1` (por defecto): carga automática del conocimiento en Pinecone. `0`: solo carga manual. |
 | `GITHUB_PRUEBAS_TOKEN` | No | Token de GitHub para Mantenimiento › Pruebas automatizadas (Actions: Read and write). Sin él, el tablero explica qué falta y no ejecuta. |
 | `GITHUB_PRUEBAS_REPOSITORIO`, `GITHUB_PRUEBAS_RAMA` | No | Solo fuera de Render (`dueño/repositorio` y rama). En Render salen solos de `RENDER_GIT_REPO_SLUG` y `RENDER_GIT_BRANCH`. |

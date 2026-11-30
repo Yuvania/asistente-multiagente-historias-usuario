@@ -385,7 +385,7 @@ export const TIPOGRAFIA_DISENO = [
 ];
 
 export const DISPOSITIVO_DISENO = [
-  { titulo: 'Web', texto: 'Barra lateral de 232 px con el menú, la persona y el cambio de tema; contenido de hasta 1200 px. Seguridad y Mantenimiento se despliegan con sus opciones, y la pantalla muestra su ruta: Mantenimiento › Pruebas automatizadas. El menú nunca pasa de dos niveles.' },
+  { titulo: 'Web', texto: 'Barra lateral de 272 px con el menú, la persona y el cambio de tema; contenido de hasta 1200 px. Seguridad y Mantenimiento se despliegan con sus opciones, y la pantalla muestra su ruta: Mantenimiento › Pruebas automatizadas. El menú nunca pasa de dos niveles.' },
   { titulo: 'Tablet', texto: 'La barra queda en íconos de 72 px, con nombre accesible y texto emergente. Mantenimiento abre un panel al lado con sus opciones.' },
   { titulo: 'Móvil', texto: 'Barra superior con la marca y la sesión; abajo, Inicio, Avisos, Historias y «Más», que abre una hoja con Mantenimiento y Ayuda. Una columna y botones de 44 px.' },
   { titulo: 'Modo claro y oscuro', texto: 'Lo elige la persona; cada color tiene su par oscuro con contraste AA.' },

@@ -73,9 +73,10 @@ services:
       # lecciones las agrega. Con 0 se desactiva y la carga vuelve a ser manual (CLI de ingesta).
       - key: PINECONE_SINCRONIZACION_AUTOMATICA
         value: "1"
-      # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo.
+      # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; con glm-5.3 el
+      # Analista tarda unos 2:30 por paso y llegó a agotar 180 s, por eso 300 (el máximo permitido).
       - key: ANALISTA_TURN_TIMEOUT_SECONDS
-        value: "180"
+        value: "300"
       # Repositorio de código que revisa el Asesor Técnico (público, https, sin credenciales en la URL).
       # Vacío: se usa el ejemplo incluido en ejemplos/polizas_demo.
       - key: ASESOR_REPOSITORIO_URL

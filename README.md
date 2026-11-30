@@ -123,7 +123,7 @@ La interfaz usa la marca **«Ciruela corporativa»**: sobria, de empresa y con i
 
 **Web, tablet y móvil** (en `src/styles/_layout.scss`, sin trabajo extra en cada pantalla):
 
-- **Web:** barra lateral ciruela de 232 px con el menú, la persona y el cambio de tema.
+- **Web:** barra lateral ciruela de 272 px con el menú, la persona y el cambio de tema.
 - **Tablet:** la barra queda en íconos de 72 px, con nombre accesible y texto emergente.
 - **Móvil:** barra superior con la marca y la sesión, y el menú en una barra inferior fija con etiquetas cortas. Una columna y botones de 44 px.
 

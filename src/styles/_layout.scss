@@ -183,6 +183,32 @@
     &:focus-visible { outline-color: $color-on-secondary; }
   }
 
+  // Web: barra de 272 px con opciones de 44 px, letra de 15,5 px e íconos de 20 px (boceto aprobado).
+  @include escritorio {
+    width: 272px;
+    gap: 1.5rem;
+    padding: 1.5rem 1rem;
+
+    &__logo { width: 34px; height: 34px; border-radius: 8px; }
+    &__logo svg { width: 18px; height: 18px; }
+    &__nombre { font-size: 1.05rem; small { font-size: 0.75rem; } }
+    &__nav { gap: 4px; }
+
+    &__enlace {
+      min-height: 44px;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.97rem;
+
+      svg { width: 20px; height: 20px; }
+      &.active::before { left: -1rem; }
+    }
+
+    &__pie { padding-top: 1rem; }
+    &__avatar { width: 34px; height: 34px; font-size: 0.8rem; }
+    &__persona { font-size: 0.9rem; }
+  }
+
   // Tablet: solo íconos (el nombre queda en title y en el texto accesible).
   @include tablet {
     width: 72px;
@@ -589,4 +615,9 @@
 
   a { color: $color-primary-text; }
   [aria-current='page'] { color: $color-text-primary; }
+}
+
+// Va al final porque el submenú se define más abajo que la barra: en web, con el mismo aire que las opciones.
+.barra-lateral__subenlace {
+  @include escritorio { padding: 0.5rem 0.75rem 0.5rem 2.75rem; font-size: 0.91rem; }
 }
