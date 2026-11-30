@@ -6,7 +6,7 @@ cuánto gasta cada agente, cada día y el Agente de Pruebas cuando diagnostica u
 Pantalla: **Mantenimiento › Consumo del modelo** (`/mantenimiento/consumo`). En el detalle de cada
 HU, la pestaña **Consumo del modelo** muestra lo de esa historia. Las dos piden la acción
 `metrica.ver` («Ver el consumo del modelo (tokens y costo)»); el Administrador la tiene, y se le puede dar a
-otro rol en Mantenimiento › Roles y acciones.
+otro rol en Seguridad › Roles y acciones.
 
 ## De dónde sale cada número
 

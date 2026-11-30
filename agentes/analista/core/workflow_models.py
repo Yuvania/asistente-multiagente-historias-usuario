@@ -139,13 +139,14 @@ class StoryDraftContent(BaseModel):
 class NotaHu(BaseModel):
     """Algo que debe quedar registrado en la HU para quien la implementa o la refina.
 
-    No es control de calidad de la redacción: es una acción fuera del sistema (``dependencia``) o algo que
-    el análisis técnico debe confirmar antes de estimar (``pendiente_tecnico``).
+    No es control de calidad de la redacción: es una acción fuera del sistema (``dependencia``), algo que
+    el análisis técnico debe confirmar antes de estimar (``pendiente_tecnico``) o un dato de planificación
+    que mencionó Negocio y que no forma parte de la historia (``planificacion``: fecha de entrega, prioridad).
     """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    tipo: Literal["dependencia", "pendiente_tecnico"]
+    tipo: Literal["dependencia", "pendiente_tecnico", "planificacion"]
     texto: str = Field(min_length=1, max_length=500)
 
 

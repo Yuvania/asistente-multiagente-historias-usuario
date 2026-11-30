@@ -162,7 +162,13 @@ class ObservabilidadService:
         elif porcentaje is not None and porcentaje >= 100 * PROPORCION_ADVERTENCIA:
             lista.append({"id": "presupuesto_mes", "nivel": NIVEL_ADVERTENCIA, "titulo": f"El mes lleva el {porcentaje:.0f} % del tope de gasto",
                           "detalle": "Al llegar al 100 % los agentes se detienen y las historias pasan a modo manual."})
-        detenida = {turno["workflow_id"] for turno in turno_periodo if turno["codigo_error"] == CODIGO_PRESUPUESTO and turno["workflow_id"]}
+        # Solo las que siguen detenidas: si después del tope la historia continuó (se subió el tope o se
+        # terminó), su último turno ya no es el del tope y la alerta no aplica.
+        ultimo: dict[str, dict[str, Any]] = {}
+        for turno in sorted(turno_periodo, key=lambda item: item["creado_en"]):
+            if turno["workflow_id"]:
+                ultimo[turno["workflow_id"]] = turno
+        detenida = {flujo for flujo, turno in ultimo.items() if turno["codigo_error"] == CODIGO_PRESUPUESTO}
         if detenida:
             lista.append({"id": "presupuesto_historia", "nivel": NIVEL_CRITICA,
                           "titulo": f"{len(detenida)} historia(s) detenida(s) por el tope de gasto",

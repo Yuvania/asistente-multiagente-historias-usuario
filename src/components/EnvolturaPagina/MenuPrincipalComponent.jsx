@@ -36,23 +36,22 @@ const Enlace = ({ opcion, contador, alElegir, className = '' }) => {
   );
 };
 
-const ListaSeccion = ({ grupo, alElegir, claseEnlace }) => grupo.listaSeccion.map((seccion) => (
-  <div key={seccion.id} className="barra-lateral__seccion" role="group" aria-label={seccion.titulo}>
-    <p className="barra-lateral__seccion-titulo" aria-hidden="true">{seccion.titulo}</p>
-    {seccion.listaOpcion.map((opcion) => (
+const ListaOpcionGrupo = ({ grupo, alElegir, claseEnlace }) => (
+  <div className="barra-lateral__seccion" role="group" aria-label={grupo.etiqueta}>
+    {grupo.listaOpcion.map((opcion) => (
       <NavLink key={opcion.destino} to={opcion.destino} title={opcion.titulo} onClick={alElegir}
         className={({ isActive }) => `${claseEnlace} ${isActive ? 'active' : ''}`}>
         {opcion.etiqueta}
       </NavLink>
     ))}
   </div>
-));
+);
 
 const Grupo = ({ grupo }) => {
   const { pathname } = useLocation();
   const idPanel = useId();
   const contenedor = useRef(null);
-  const activo = grupo.listaSeccion.some((seccion) => seccion.listaOpcion.some((opcion) => dentroDe(pathname, opcion.destino)));
+  const activo = grupo.listaOpcion.some((opcion) => dentroDe(pathname, opcion.destino));
   const [abierto, setAbierto] = useState(activo && !esTablet());
   const Icono = grupo.icono;
 
@@ -87,7 +86,7 @@ const Grupo = ({ grupo }) => {
       </button>
       <div id={idPanel} className="barra-lateral__submenu" hidden={!abierto}>
         <p className="barra-lateral__submenu-titulo" aria-hidden="true">{grupo.etiqueta}</p>
-        <ListaSeccion grupo={grupo} claseEnlace="barra-lateral__subenlace" />
+        <ListaOpcionGrupo grupo={grupo} claseEnlace="barra-lateral__subenlace" />
       </div>
     </div>
   );
@@ -116,7 +115,7 @@ const HojaMas = ({ listaOpcion, contador, alCerrar }) => {
         {listaOpcion.map((opcion) => (opcion.tipo === 'grupo' ? (
           <section key={opcion.id} className="hoja-mas__grupo" aria-label={opcion.etiqueta}>
             <p className="hoja-mas__titulo">{opcion.etiqueta}</p>
-            <ListaSeccion grupo={opcion} alElegir={alCerrar} claseEnlace="hoja-mas__enlace" />
+            <ListaOpcionGrupo grupo={opcion} alElegir={alCerrar} claseEnlace="hoja-mas__enlace" />
           </section>
         ) : (
           <NavLink key={opcion.destino} to={opcion.destino} onClick={alCerrar}
@@ -138,7 +137,7 @@ export const MenuPrincipalComponent = ({ puede, contador }) => {
   const listaOpcion = listaOpcionMenu(puede);
   const listaMas = listaOpcion.filter((opcion) => opcion.tipo === 'grupo' || !opcion.barraMovil);
   const masActivo = listaMas.some((opcion) => (opcion.tipo === 'grupo'
-    ? opcion.listaSeccion.some((seccion) => seccion.listaOpcion.some((item) => dentroDe(pathname, item.destino)))
+    ? opcion.listaOpcion.some((item) => dentroDe(pathname, item.destino))
     : dentroDe(pathname, opcion.destino)));
 
   return (

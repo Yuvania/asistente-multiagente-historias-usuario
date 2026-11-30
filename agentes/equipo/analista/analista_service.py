@@ -157,13 +157,15 @@ def _resolver_vacio(
     question_key: Any,
     turn_id: Any,
     vinculos: list[VinculoVacio],
+    decision_tomada: Collection[str] = (),
 ) -> tuple[Analysis, list[Question], list[str]]:
     """Decide qué pasa con cada vacío: confirmado, pregunta nueva o supuesto a validar con el PO.
 
     1. Confirmado: el Analista lo enlazó a una pregunta respondida (por ID) o es el mismo texto de una
        pregunta automática respondida. Pasa a «conocida».
     2. Si quedan preguntas pendientes, el vacío sigue abierto: Negocio aún no responde.
-    3. Si se parece por significado a algo ya respondido, no se vuelve a preguntar: va al PO.
+    3. Si se parece por significado a algo ya respondido (también a una decisión del Asesor Técnico que
+       Negocio ya tomó), no se vuelve a preguntar: va al PO.
     4. Si aún hay rondas automáticas disponibles, se convierte en pregunta para Negocio.
     5. Si no, va al PO. Así el ciclo siempre termina.
     """
@@ -187,7 +189,10 @@ def _resolver_vacio(
     generada: list[Question] = []
     supuesto_po: list[str] = []
     if candidato:
-        referencia = [_tema_pregunta(item) for item in respondida_por_id.values()]
+        referencia = [
+            *(_tema_pregunta(item) for item in respondida_por_id.values()),
+            *(texto for texto in decision_tomada if texto.strip()),
+        ]
         similitud = _similitud_vacio([texto for _, texto in candidato], referencia)
         ronda_previa = len({
             item.created_turn_id for item in questions if item.question_id.startswith(PREFIJO_PREGUNTA_VACIO)
@@ -214,6 +219,42 @@ def _resolver_vacio(
                         len(supuesto_po), "no disponible" if similitud is None else "disponible")
     nuevo = analisis.model_copy(update={"conocida": conocida[:100], **restante})
     return nuevo, generada, supuesto_po[:50]
+
+
+# La planificación no es parte de la HU: no se le pregunta a Negocio, queda como nota. Se reconoce por frases
+# concretas para no confundirla con datos del negocio (por ejemplo, la fecha de entrega de la póliza al cliente).
+_ES_PLANIFICACION = re.compile(
+    r"fecha\s+(?:l[ií]mite\s+)?(?:de|para)\s+(?:la\s+)?(?:entrega|puesta\s+en\s+producci[oó]n|salida\s+a\s+producci[oó]n"
+    r"|implementaci[oó]n|liberaci[oó]n|lanzamiento)"
+    r"(?!\s+(?:de|del|al|a)\s+(?:la\s+|el\s+|los\s+|las\s+)?(?:p[oó]liza|certificado|documento|cliente|asegurado|tomador|persona))"
+    r"|\bsprint\b"
+    r"|estimaci[oó]n\s+(?:de\s+)?(?:esfuerzo|tiempo|horas|puntos)"
+    r"|prioridad\s+(?:de|del)\s+(?:la\s+|el\s+)?(?:hu\b|historia|requerimiento|desarrollo|implementaci[oó]n|cambio)"
+    r"|responsables?\s+(?:de|del)\s+(?:la\s+|el\s+|las\s+)?(?:desarrollo|implementaci[oó]n|pruebas|entrega|despliegue)"
+    r"|plazo\s+(?:de|para)\s+(?:la\s+|el\s+)?(?:entrega|implementaci[oó]n|desarrollo)",
+    re.IGNORECASE,
+)
+MAXIMO_NOTA_PLANIFICACION = 10
+
+
+def es_planificacion(texto: str) -> bool:
+    """True si el texto habla de la planificación del desarrollo (fecha de entrega, sprint, prioridad)."""
+    return bool(_ES_PLANIFICACION.search(texto or ""))
+
+
+def _separar_planificacion(analisis: Analysis) -> tuple[Analysis, list[str]]:
+    """Saca del análisis los vacíos que son de planificación: no bloquean la HU ni se preguntan."""
+    planificacion: list[str] = []
+    cambio: dict[str, list[str]] = {}
+    for campo in ("faltante", "supuesta", "ambigua"):
+        queda: list[str] = []
+        for item in getattr(analisis, campo):
+            if es_planificacion(item):
+                planificacion.append(item.strip()[:500])
+            else:
+                queda.append(item)
+        cambio[campo] = queda
+    return analisis.model_copy(update=cambio), planificacion
 
 
 # Un vacío o una pregunta que el propio Analista atribuye al Asesor Técnico no se le pregunta a Negocio.
@@ -249,6 +290,7 @@ def _to_response(
     duration_ms: int,
     plan: list[dict[str, Any]] | None = None,
     respondidas: Collection[str] | None = None,
+    decision_tomada: Collection[str] = (),
 ) -> AgentTurnResponse:
     def question_key(value: str) -> str:
         return " ".join(value.casefold().split()).rstrip(".,;:!?¿¡")
@@ -264,9 +306,15 @@ def _to_response(
     questions: list[Question] = []
     seen: set[str] = set()
     para_asesor_pregunta: list[str] = []
+    planificacion: list[str] = list(output.planificacion)
     for item in output.preguntas:
         key = question_key(item.pregunta)
         if key in seen:
+            continue
+        if key not in prior_by_text and es_planificacion(item.pregunta):
+            # Una pregunta de planificación (fecha de entrega, prioridad) no se le hace a Negocio: es una nota.
+            planificacion.append(item.pregunta.strip()[:500])
+            seen.add(key)
             continue
         if key not in prior_by_text and _ES_PARA_ASESOR.search(item.pregunta):
             # Pregunta que el propio Analista atribuye al Asesor: la verifica el Asesor, no Negocio.
@@ -313,9 +361,13 @@ def _to_response(
     analisis_propio, para_asesor = _separar_para_asesor(
         output.analisis, [*output.para_asesor, *para_asesor_pregunta], question_key,
     )
+    analisis_propio, planificacion_vacio = _separar_planificacion(analisis_propio)
     analisis, generadas, supuesto_po = _resolver_vacio(
-        analisis_propio, questions, question_key, turn_id, output.vinculos,
+        analisis_propio, questions, question_key, turn_id, output.vinculos, decision_tomada,
     )
+    nota_planificacion = list(dict.fromkeys(
+        texto for texto in (item.strip() for item in [*planificacion, *planificacion_vacio]) if texto
+    ))[:MAXIMO_NOTA_PLANIFICACION]
     questions.extend(generadas[:50 - len(questions)])
     ready = not (analisis.faltante or analisis.supuesta or analisis.ambigua)
     ready = ready and not any(item.estado == QuestionState.PENDING for item in questions)
@@ -331,6 +383,7 @@ def _to_response(
         listo_para_redactor=ready,
         supuesto_validar_po=supuesto_po,
         para_asesor=para_asesor,
+        nota_planificacion=nota_planificacion,
         beneficios=output.beneficios,
         limitaciones=limitations[:10],
         duracion_ms=duration_ms,
@@ -348,10 +401,13 @@ async def run_turn(
     *,
     observability: Observability | None = None,
     respondidas: Collection[str] | None = None,
+    decision_tomada: Collection[str] = (),
 ) -> AgentTurnResponse:
     """Execute one real turn; every OpenCode session is deleted in a finally block.
 
     ``respondidas``: ids de preguntas que Negocio respondió en este turno; quedan marcadas como respondidas.
+    ``decision_tomada``: decisiones del Asesor Técnico que Negocio ya respondió; un vacío parecido no se
+    vuelve a preguntar.
     """
     start = await store.begin_turn(conversation_id, request.request_id, request.message)
     if start.replayed:
@@ -485,6 +541,7 @@ async def run_turn(
             duration_ms=duration_ms,
             plan=plan,
             respondidas=respondidas,
+            decision_tomada=decision_tomada,
         )
         if asyncio.get_running_loop().time() >= deadline:
             raise OrchestrationError(ErrorCode.TURN_TIMEOUT, "Se agotó el tiempo del turno.", retryable=True)

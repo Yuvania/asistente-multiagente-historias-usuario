@@ -1,11 +1,11 @@
 """Qué se puede probar, en qué ambiente y con qué navegador. Es el único registro de las suites.
 
-Las suites se ordenan como el menú de la aplicación: primero se elige la opción del menú (Mantenimiento) y
-después lo que hay dentro (Usuarios, Roles y acciones, Pruebas automatizadas) o «Todo Mantenimiento».
+Las suites se ordenan como el menú de la aplicación: primero se elige la opción del menú (Seguridad,
+Mantenimiento) y después lo que hay dentro (Usuarios, Roles y acciones, Pruebas automatizadas) o «Todo Seguridad».
 
 Cada alcance corresponde a una etiqueta de Playwright que llevan las pruebas de ``e2e/``. Una prueba lleva la
-etiqueta de su opción del menú y la de su pantalla: ``{ tag: ['@mantenimiento', '@roles'] }``. Así
-«Todo Mantenimiento» corre ``@mantenimiento`` y «Roles y acciones» solo ``@roles``.
+etiqueta de su opción del menú y la de su pantalla: ``{ tag: ['@seguridad', '@roles'] }``. Así
+«Todo Seguridad» corre ``@seguridad`` y «Roles y acciones» solo ``@roles``.
 El workflow ``.github/workflows/pruebas-e2e.yml`` ofrece las mismas opciones; una prueba de estructura revisa
 que las tres listas (este catálogo, las etiquetas de ``e2e/`` y el workflow) coincidan.
 
@@ -41,6 +41,7 @@ LISTA_MENU: tuple[Opcion, ...] = (
     Opcion("aplicacion", "Toda la aplicación"),
     Opcion("notificaciones", "Notificaciones"),
     Opcion("historias", "Historias de usuario"),
+    Opcion("seguridad", "Seguridad"),
     Opcion("mantenimiento", "Mantenimiento"),
 )
 
@@ -57,10 +58,11 @@ LISTA_ALCANCE: tuple[Alcance, ...] = (
             "@crear-historia", "historias"),
     Alcance("cambios", "Cambios a historias aprobadas", "Gestor de Cambios y registro manual.", "@cambios", "historias"),
     Alcance("exportar", "Exportar Word y PDF", "Descarga de la historia aprobada.", "@exportar", "historias"),
-    Alcance("mantenimiento", "Todo Mantenimiento", "Usuarios, roles y acciones, pruebas, consumo del modelo y observabilidad.",
+    Alcance("seguridad", "Todo Seguridad", "Usuarios, roles y las acciones que permiten.", "@seguridad", "seguridad"),
+    Alcance("usuarios", "Usuarios", "Usuarios y sus roles.", "@usuarios", "seguridad"),
+    Alcance("roles", "Roles y acciones", "Roles y las acciones que permiten, con nombres legibles.", "@roles", "seguridad"),
+    Alcance("mantenimiento", "Todo Mantenimiento", "Pruebas automatizadas, consumo del modelo y observabilidad.",
             "@mantenimiento", "mantenimiento"),
-    Alcance("usuarios", "Usuarios", "Usuarios y sus roles.", "@usuarios", "mantenimiento"),
-    Alcance("roles", "Roles y acciones", "Roles y las acciones que permiten, con nombres legibles.", "@roles", "mantenimiento"),
     Alcance("pruebas", "Pruebas automatizadas", "El propio tablero de ejecuciones.", "@pruebas", "mantenimiento"),
     Alcance("consumo", "Consumo del modelo", "Tokens y costo por historia, por agente y por día; permiso de métricas.",
             "@consumo", "mantenimiento"),

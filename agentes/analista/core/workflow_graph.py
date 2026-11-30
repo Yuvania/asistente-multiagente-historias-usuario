@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
@@ -27,6 +28,7 @@ from agentes.analista.core.confianza import (
 )
 from agentes.analista.core.aviso_fallo import TIPO_AVISO_FALLO, agente_del_error, detalle_fallo, es_fallo_de_agente
 from agentes.analista.core.observability import Observability
+from agentes.conocimiento.similitud import similitud_maxima
 from agentes.analista.core.prompt_loader import load_prompt
 from agentes.equipo.redactor_revisor.redactor_revisor_service import RedactorRevisorService
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import AsesorTecnicoService
@@ -91,6 +93,46 @@ def _hoy() -> str:
 
 def _sin_que_inicial(texto: str) -> str:
     return re.sub(r"^\s*que\s+", "", texto, flags=re.IGNORECASE).strip() or texto
+
+
+# Decisiones del Asesor que repiten una pregunta del Analista: se descartan si se parecen por significado.
+UMBRAL_SIMILITUD_DECISION = float(os.environ.get("ASESOR_UMBRAL_SIMILITUD_DECISION", "0.9"))
+
+
+def _clave_texto(texto: str) -> str:
+    return " ".join(texto.casefold().split()).strip("¿¡.,;:!? ")
+
+
+def _similitud_decision(lista_punto: list[str], lista_referencia: list[str]) -> list[float] | None:
+    """Costura de pruebas: similitud por significado (una llamada a Pinecone)."""
+    return similitud_maxima(lista_punto, lista_referencia)
+
+
+def _decision_sin_repetir(lista_decision: list[str], lista_referencia: list[str]) -> list[str]:
+    """Quita las decisiones del Asesor que Negocio ya ve como pregunta del Analista o que ya respondió.
+
+    Primero por texto igual; después por significado. Si la similitud no está disponible, solo se quitan
+    las iguales: es preferible una pregunta repetida a perder una decisión.
+    """
+    referencia = [texto for texto in lista_referencia if texto and texto.strip()]
+    clave_referencia = {_clave_texto(texto) for texto in referencia}
+    candidata: list[str] = []
+    clave_candidata: set[str] = set()
+    for texto in lista_decision:
+        clave = _clave_texto(texto)
+        if clave in clave_referencia or clave in clave_candidata:
+            continue
+        clave_candidata.add(clave)
+        candidata.append(texto)
+    if not candidata or not referencia:
+        return candidata
+    similitud = _similitud_decision(candidata, referencia)
+    if similitud is None:
+        return candidata
+    queda = [texto for texto, valor in zip(candidata, similitud) if valor < UMBRAL_SIMILITUD_DECISION]
+    if len(queda) < len(candidata):
+        logger.info("Decisiones del Asesor descartadas por repetir preguntas de Negocio: %d.", len(candidata) - len(queda))
+    return queda
 
 
 def _devolucion_en_curso(state: Mapping[str, Any]) -> str | None:
@@ -259,6 +301,10 @@ def build_workflow_graph(
                 "analisis_validado": analysis,
                 # Lo que el Analista no le pregunta a Negocio porque solo se sabe revisando el sistema.
                 "temas_para_verificar": (state.get("analyst_response") or {}).get("para_asesor", []),
+                # Lo que el Analista ya le va a preguntar a Negocio: el Asesor no lo repite como decisión.
+                "preguntas_ya_enviadas_a_negocio": [
+                    item.get("pregunta", "") for item in state.get("pending_questions", []) if item.get("pregunta")
+                ],
                 "aclaraciones_de_negocio": [
                     {"pregunta": item.get("question", ""), "respuesta": item.get("answer", "")}
                     for item in state.get("business_clarifications", [])
@@ -644,7 +690,12 @@ def build_workflow_graph(
         should_correct = result.requires_correction and not at_limit
         # Cada revisión reemplaza las notas para la HU: la última versión de la historia es la que vale.
         notas: list[dict[str, Any]] = []
-        for nota in result.notas_hu:
+        # Lo de planificación que mencionó Negocio (fecha de entrega, prioridad) queda como nota, no en la historia.
+        lista_planificacion = [
+            NotaHu(tipo="planificacion", texto=texto[:500])
+            for texto in (state.get("analyst_response") or {}).get("nota_planificacion", []) if texto.strip()
+        ]
+        for nota in [*result.notas_hu, *lista_planificacion]:
             if all(nota.texto.casefold() != previa["texto"].casefold() for previa in notas):
                 notas.append(nota.model_dump(mode="json"))
         devoluciones = [dict(item) for item in state.get("devoluciones_po", [])]
@@ -674,10 +725,16 @@ def build_workflow_graph(
         assessment = TechnicalAssessment.model_validate(await call_advisor(state))
         _trace_stage(observability, state, stage=WorkflowStage.TECHNICAL_ADVISOR,
                      agent=AgentId.TECHNICAL_ADVISOR)
+        # Una decisión que repite lo que el Analista ya pregunta (o que Negocio ya respondió) no se muestra.
+        referencia = [
+            *(item.get("pregunta", "") for item in state.get("pending_questions", [])),
+            *(item.get("question", "") for item in state.get("business_clarifications", [])),
+        ]
+        lista_texto = await asyncio.to_thread(_decision_sin_repetir, list(assessment.decision_pendiente), referencia)
         decision = [
             {"question_id": f"decision-{index + 1}", "categoria": "Decisión de impacto", "pregunta": texto,
              "origen": "asesor_tecnico"}
-            for index, texto in enumerate(assessment.decision_pendiente)
+            for index, texto in enumerate(lista_texto)
         ]
         hay_pregunta = bool(state.get("pending_questions")) or bool(decision)
         if hay_pregunta:
@@ -1355,12 +1412,19 @@ class WorkflowRuntime:
             )
         else:
             message = state["requirement_input"] or ""
+        lista_decision = [item for item in state.get("impact_decisions", []) if item.get("pregunta")]
+        if lista_decision:
+            # Negocio respondió las decisiones del Asesor en la misma ronda: el Analista no las vuelve a preguntar.
+            message += "\nDecisiones que Negocio ya tomó sobre el impacto en otras funciones (resueltas):\n" + "\n".join(
+                f"- Decisión: {item['pregunta']}\n  Respuesta: {item.get('respuesta', '')}" for item in lista_decision
+            ) + "\nNo vuelvas a preguntar estos temas: si un punto quedó resuelto por una decisión, muévelo a conocida."
         if state.get("po_feedback"):
             message += "\nInstrucción de devolución del Product Owner:\n" + state["po_feedback"]
         request = SendMessageRequest(request_id=uuid4(), message=message[:4000])
         return await run_turn(
             self._analyst_store, conversation_id, request, observability=self.observability,
             respondidas={str(item["question_id"]) for item in answers},
+            decision_tomada=[item["pregunta"] for item in lista_decision],
         )
 
     async def resume(

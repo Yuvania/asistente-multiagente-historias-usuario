@@ -16,8 +16,8 @@ const LISTA_USUARIO = [
   { id: 'u-an', usuario: 'analista.prueba', nombre: 'Analista de prueba', activo: false, roles: [{ id: 'rol-analista', nombre: 'Analista de negocio' }] },
 ];
 
-// Mantenimiento › Seguridad: usuarios con sus roles y roles con sus acciones (con nombres legibles, nunca códigos).
-test.describe('Mantenimiento › Seguridad', { tag: '@mantenimiento' }, () => {
+// Seguridad: usuarios con sus roles y roles con sus acciones (con nombres legibles, nunca códigos).
+test.describe('Seguridad', { tag: '@seguridad' }, () => {
   test.beforeEach(async ({ page }) => {
     await ingresarComo(page, USUARIO_ADMINISTRADOR);
     await page.route('**/api/analista/mantenimiento/acciones', (route) => route.fulfill({ status: 200, json: LISTA_ACCION }));
@@ -26,7 +26,7 @@ test.describe('Mantenimiento › Seguridad', { tag: '@mantenimiento' }, () => {
   });
 
   test('lista los usuarios con sus roles', { tag: '@usuarios' }, async ({ page }) => {
-    await page.goto('/mantenimiento/usuarios', { waitUntil: 'domcontentloaded' });
+    await page.goto('/seguridad/usuarios', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: 'Usuarios' })).toBeVisible();
     const tabla = page.getByRole('table');
     await expect(tabla.getByText('Product Owner de prueba')).toBeVisible();
@@ -35,7 +35,7 @@ test.describe('Mantenimiento › Seguridad', { tag: '@mantenimiento' }, () => {
   });
 
   test('las acciones de un rol se muestran por nombre y no por código', { tag: '@roles' }, async ({ page }) => {
-    await page.goto('/mantenimiento/roles', { waitUntil: 'domcontentloaded' });
+    await page.goto('/seguridad/roles', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: 'Roles y acciones' })).toBeVisible();
     await page.getByRole('button', { name: /Product Owner/ }).click();
     const editor = page.getByRole('form', { name: 'Acciones de Product Owner' });

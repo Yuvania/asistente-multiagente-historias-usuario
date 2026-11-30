@@ -230,11 +230,17 @@ export const OPCION_MENU = [
     ],
   },
   {
-    titulo: 'Mantenimiento',
-    texto: 'Lo que administra el sistema. El menú tiene como máximo dos niveles: Mantenimiento › la opción.',
+    titulo: 'Seguridad',
+    texto: 'Quién entra y qué puede hacer. El menú tiene como máximo dos niveles: Seguridad › la opción.',
     puntos: [
       'Usuarios: a cada persona se le asignan sus roles.',
       'Roles y acciones: a cada rol se le marcan sus acciones, por ejemplo Aprobar historia.',
+    ],
+  },
+  {
+    titulo: 'Mantenimiento',
+    texto: 'Cómo está funcionando el sistema: Mantenimiento › la opción.',
+    puntos: [
       'Pruebas automatizadas: ejecutar las pruebas y ver los resultados con el diagnóstico del Agente de Pruebas.',
       'Consumo del modelo: cuántos tokens y cuánto dinero gasta cada historia, cada agente y cada día.',
       'Observabilidad: alertas, cuánto tarda cada paso y cómo terminó cada historia, y el tope de gasto del mes.',
@@ -313,7 +319,7 @@ export const PRUEBAS_AUTOMATIZADAS = [
   },
   {
     titulo: 'Cómo se ejecutan',
-    texto: 'Mantenimiento › Pruebas automatizadas → Nueva ejecución: elija la opción del menú (Toda la aplicación, Notificaciones, Historias de usuario o Mantenimiento) y después qué probar dentro de ella (todo o una pantalla), el ambiente y el navegador, y presione Ejecutar pruebas. Solo hay una ejecución a la vez; el tablero muestra el avance y, al terminar, los casos con su error.',
+    texto: 'Mantenimiento › Pruebas automatizadas → Nueva ejecución: elija la opción del menú (Toda la aplicación, Notificaciones, Historias de usuario, Seguridad o Mantenimiento) y después qué probar dentro de ella (todo o una pantalla), el ambiente y el navegador, y presione Ejecutar pruebas. Solo hay una ejecución a la vez; el tablero muestra el avance y, al terminar, los casos con su error.',
     puntos: [
       'Ambiente Pruebas: la aplicación en un contenedor de GitHub, con la API simulada.',
       'Ambiente Producción (solo lectura): solo las básicas, contra la aplicación publicada con el usuario de QA. No crean ni cambian datos.',
@@ -347,7 +353,7 @@ export const PRUEBAS_AUTOMATIZADAS = [
   },
   {
     titulo: 'Agregar una prueba',
-    texto: 'Un archivo e2e/<modulo>.spec.js con la etiqueta de su opción del menú y la de su pantalla (tag: [\'@mantenimiento\', \'@roles\']). Una suite nueva se registra en agentes/pruebas/catalogo_pruebas.py, con su opción del menú, y en las opciones del workflow; una prueba de estructura revisa que las tres listas coincidan.',
+    texto: 'Un archivo e2e/<modulo>.spec.js con la etiqueta de su opción del menú y la de su pantalla (tag: [\'@seguridad\', \'@roles\']). Una suite nueva se registra en agentes/pruebas/catalogo_pruebas.py, con su opción del menú, y en las opciones del workflow; una prueba de estructura revisa que las tres listas coincidan.',
   },
 ];
 
@@ -379,7 +385,7 @@ export const TIPOGRAFIA_DISENO = [
 ];
 
 export const DISPOSITIVO_DISENO = [
-  { titulo: 'Web', texto: 'Barra lateral de 232 px con el menú, la persona y el cambio de tema; contenido de hasta 1200 px. Mantenimiento se despliega con sus opciones, ordenadas bajo títulos (Seguridad, Calidad y Métricas), y la pantalla muestra su ruta: Mantenimiento › Pruebas automatizadas. El menú nunca pasa de dos niveles.' },
+  { titulo: 'Web', texto: 'Barra lateral de 232 px con el menú, la persona y el cambio de tema; contenido de hasta 1200 px. Seguridad y Mantenimiento se despliegan con sus opciones, y la pantalla muestra su ruta: Mantenimiento › Pruebas automatizadas. El menú nunca pasa de dos niveles.' },
   { titulo: 'Tablet', texto: 'La barra queda en íconos de 72 px, con nombre accesible y texto emergente. Mantenimiento abre un panel al lado con sus opciones.' },
   { titulo: 'Móvil', texto: 'Barra superior con la marca y la sesión; abajo, Inicio, Avisos, Historias y «Más», que abre una hoja con Mantenimiento y Ayuda. Una columna y botones de 44 px.' },
   { titulo: 'Modo claro y oscuro', texto: 'Lo elige la persona; cada color tiene su par oscuro con contraste AA.' },

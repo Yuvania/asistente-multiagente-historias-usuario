@@ -64,7 +64,7 @@ async def test_pending_business_question_interrupts_resumes_and_calls_existing_r
     answered_ids = []
     responses = [_analyst_response(ready=False, pending=True), _analyst_response(ready=True)]
 
-    async def isolated_run_turn(store, conversation_id, request, *, observability=None, respondidas=None):
+    async def isolated_run_turn(store, conversation_id, request, *, observability=None, respondidas=None, decision_tomada=()):
         assert store is not None
         assert conversation_id
         assert observability is not None
@@ -111,6 +111,40 @@ async def test_pending_business_question_interrupts_resumes_and_calls_existing_r
     assert finished.status == WorkflowStatus.INTERRUPTED
     assert finished.draft_story.review_status.value == "reviewed"
     assert "approved" not in finished.draft_story.model_dump()
+
+
+@pytest.mark.asyncio
+async def test_el_analista_recibe_las_decisiones_que_negocio_tomo_en_la_misma_ronda(monkeypatch):
+    analyst_messages, decisiones = [], []
+    responses = [_analyst_response(ready=False, pending=True), _analyst_response(ready=True)]
+
+    async def isolated_run_turn(store, conversation_id, request, *, observability=None, respondidas=None, decision_tomada=()):
+        analyst_messages.append(request.message)
+        decisiones.append(list(decision_tomada))
+        return responses.pop(0)
+
+    monkeypatch.setattr(orchestrator, "run_turn", isolated_run_turn)
+
+    async def advisor(_state):
+        return {**await _empty_technical_assessment(_state),
+                "decision_pendiente": ["¿El reporte mensual también muestra la fecha?"]}
+
+    async def draft(_state):
+        return {"como": "persona usuaria", "quiero": "consultar saldo", "para": "conocer el disponible",
+                "criterios": [{"dado": "una cuenta activa", "cuando": "consulto", "entonces": "veo el saldo"}]}
+
+    async def review(_state):
+        return {"requires_correction": False, "observations": []}
+
+    runtime = WorkflowRuntime(draft=draft, review=review, advisor=advisor)
+    paused = await runtime.execute(WorkflowCreateRequest(mode=FlowMode.PRE_GROOMING, requirement="Consultar saldos"))
+    await runtime.resume(paused.workflow_id, {"answers": [
+        {"question_id": "q-deadline", "answer": "14 días"},
+        {"question_id": "decision-1", "answer": "Sí, también."},
+    ]})
+    assert "¿El reporte mensual también muestra la fecha?" in analyst_messages[1]
+    assert "Respuesta: Sí, también." in analyst_messages[1]
+    assert decisiones[1] == ["¿El reporte mensual también muestra la fecha?"]
 
 
 @pytest.mark.asyncio

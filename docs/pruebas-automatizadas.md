@@ -55,7 +55,7 @@ Si el repositorio no tiene `OPENCODE_API_KEY`, las pruebas corren igual y los ca
 
 ### Suites, por opción del menú
 
-En «Nueva ejecución» primero se elige la **opción del menú** y después aparecen solo las pruebas de lo que hay dentro de ella. Cada prueba lleva la etiqueta de su opción del menú y la de su pantalla (`{ tag: ['@mantenimiento', '@roles'] }`): «Todo Mantenimiento» corre `@mantenimiento` y «Roles y acciones», solo `@roles`.
+En «Nueva ejecución» primero se elige la **opción del menú** y después aparecen solo las pruebas de lo que hay dentro de ella. Cada prueba lleva la etiqueta de su opción del menú y la de su pantalla (`{ tag: ['@seguridad', '@roles'] }`): «Todo Seguridad» corre `@seguridad` y «Roles y acciones», solo `@roles`.
 
 | Opción del menú | Qué probar | Etiqueta | Qué cubre |
 |---|---|---|---|

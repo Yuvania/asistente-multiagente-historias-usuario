@@ -56,7 +56,7 @@ La clase base `AgenteOpenCodeService` hace el ciclo común: abre OpenCode, verif
 
 El grafo de LangGraph no se arma con llamadas sueltas: se declara como una lista de `Paso(nombre, nodo, siguiente, descripción)`, donde `siguiente` es un paso fijo, `FIN` o una `Ruta` que decide según el estado. `construir_flujo` (en `agentes/analista/core/flujo.py`) valida la tabla antes de compilar: pasos repetidos, destinos inexistentes o pasos a los que nunca se llega detienen el arranque con un mensaje claro.
 
-**Analista y Asesor en equipo.** Después del primer análisis del Analista, el Asesor Técnico revisa el sistema (con los temas que el Analista le pasa en `para_asesor`) y sus decisiones se suman a las preguntas del Analista en una sola ronda para Negocio (`business_wait`). Lo que solo se sabe revisando el código nunca se le pregunta a Negocio.
+**Analista y Asesor en equipo.** Después del primer análisis del Analista, el Asesor Técnico revisa el sistema (con los temas que el Analista le pasa en `para_asesor`) y sus decisiones se suman a las preguntas del Analista en una sola ronda para Negocio (`business_wait`). Lo que solo se sabe revisando el código nunca se le pregunta a Negocio. Cada tema llega a Negocio **una sola vez**: el Asesor recibe las preguntas del Analista y no las repite (si lo hace con otras palabras, el backend descarta la decisión por similitud, `ASESOR_UMBRAL_SIMILITUD_DECISION`, 0,9), y el Analista recibe las decisiones que Negocio ya tomó para no volver a preguntarlas. La **planificación** (fecha de entrega, sprint, prioridad, responsables) no es parte de la HU: no se pregunta ni bloquea, y queda como nota «Planificación» en la bitácora.
 
 ## Frontend
 
@@ -80,9 +80,10 @@ src/
 
 El menú tiene **como máximo dos niveles de profundidad**: grupo › opción, por ejemplo **Mantenimiento ›
 Observabilidad**. No se agregan grupos dentro de grupos, submenús, opciones que abran otro menú ni migas de tres
-partes. Las secciones de un grupo (Seguridad, Calidad, Métricas) son solo títulos que ordenan su panel: no son un
-nivel, no se abren y no aparecen en las migas. Una pantalla nueva va suelta (nivel 1) o dentro de un grupo existente
-(nivel 2); si un grupo crece demasiado, se divide en dos grupos del mismo nivel, nunca en un tercer nivel.
+partes, y los grupos no llevan títulos de sección: muestran sus opciones directamente. Hoy hay dos grupos:
+**Seguridad** (Usuarios, Roles y acciones) y **Mantenimiento** (Pruebas automatizadas, Consumo del modelo,
+Observabilidad). Una pantalla nueva va suelta (nivel 1) o dentro de un grupo (nivel 2); si un grupo crece, se crea
+otro grupo del mismo nivel con un nombre que se reconozca, nunca un tercer nivel.
 
 Esta regla vale para cualquier persona o herramienta de IA que cambie el proyecto. La protegen
 `PROFUNDIDAD_MAXIMA_MENU` en `src/config/rutas.jsx` y la prueba «el menú no pasa de 2 niveles» de
@@ -122,7 +123,7 @@ Las listas paso a paso están en las skills `agregar-agente` y `agregar-ruta`.
   disponible, cuota de ese modelo), el turno se repite una vez con el principal. El tope de gasto, la clave inválida
   y el tiempo agotado no se escalan.
 - **Métricas de consumo:** `OpenCodeClient` registra los tokens y el costo de cada respuesta; `WorkflowRuntime` abre un contexto (flujo, HU, creación o cambio) que heredan todos los agentes, así que un agente nuevo queda medido sin escribir nada. Tabla `consumo_modelo`, pantalla Mantenimiento › Consumo del modelo y generaciones en Langfuse. Ver `docs/metricas.md`.
-- **Seguridad:** inicio de sesión por usuario; usuarios con roles y roles con acciones (pestaña Mantenimiento), validados en cada ruta de la API; agentes sin permisos en OpenCode, herramientas MCP de solo lectura por rol, entradas tratadas como no confiables y aprobación siempre humana.
+- **Seguridad:** inicio de sesión por usuario; usuarios con roles y roles con acciones (menú Seguridad), validados en cada ruta de la API; agentes sin permisos en OpenCode, herramientas MCP de solo lectura por rol, entradas tratadas como no confiables y aprobación siempre humana.
 - **Configuración por entorno:** claves y URLs por variables de entorno; despliegue en contenedor (ver `DESPLIEGUE.md`).
 - **Diseño:** marca «Ciruela corporativa» documentada en `docs/marca.md`; colores solo como variables de tema, dos familias tipográficas y una estructura que se adapta a web, tablet y móvil. Pruebas de estructura la protegen.
 - **Calidad:** pruebas de backend, frontend y extremo a extremo en la integración continua, más las pruebas de estructura. Mantenimiento › Pruebas automatizadas ejecuta las de Playwright (web, tablet y móvil) en GitHub Actions a pedido, con evidencias en GitHub.

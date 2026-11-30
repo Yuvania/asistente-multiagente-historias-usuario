@@ -45,10 +45,13 @@ class AgentOutput(BaseModel):
     # Temas que solo se resuelven revisando el sistema (dónde más aparece un dato, qué módulos lo usan):
     # no se le preguntan a Negocio, los verifica el Asesor Técnico.
     para_asesor: list[str] = Field(default_factory=list, max_length=20)
+    # Datos de planificación (fecha de entrega, prioridad, responsables): no son parte de la HU ni se le
+    # preguntan a Negocio; quedan como nota de la HU.
+    planificacion: list[str] = Field(default_factory=list, max_length=10)
     confianza: float | None = campo_confianza()
     motivo_confianza: str | None = campo_motivo_confianza()
 
-    @field_validator("para_asesor")
+    @field_validator("para_asesor", "planificacion")
     @classmethod
     def clean_para_asesor(cls, items: list[str]) -> list[str]:
         return [item.strip()[:500] for item in items if isinstance(item, str) and item.strip()]

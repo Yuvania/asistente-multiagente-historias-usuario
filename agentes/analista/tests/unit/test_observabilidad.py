@@ -194,6 +194,16 @@ def test_alertas_con_los_umbrales_aprobados(repositorio, monkeypatch):
     assert niveles == sorted(niveles, key=lambda nivel: nivel != "critica")
 
 
+def test_una_historia_que_siguio_despues_del_tope_ya_no_es_alerta(repositorio):
+    # Se detuvo por el tope, se subió el tope y terminó: la alerta ya no aplica.
+    repositorio.guardar_turno(_turno("analista", exitoso=False, codigo_error="PRESUPUESTO_AGOTADO",
+                                     creado_en=_hace(minutes=10)), _flujo("A"))
+    repositorio.guardar_turno(_turno("redactor_revisor", creado_en=_hace(minutes=5)), _flujo("A"))
+    repositorio.guardar_turno(_turno("analista", exitoso=False, codigo_error="PRESUPUESTO_AGOTADO"), _flujo("B"))
+    alerta = {item["id"]: item for item in ObservabilidadService(repositorio, PresupuestoService(repositorio)).panel("7")["alerta"]}
+    assert [item["workflow_id"] for item in alerta["presupuesto_historia"]["lista"]] == ["B"]
+
+
 def test_sin_datos_no_hay_alertas(repositorio):
     panel = ObservabilidadService(repositorio, PresupuestoService(repositorio)).panel("todo")
     assert (panel["alerta"], panel["traza"], panel["latencia_agente"]) == ([], [], [])
@@ -259,6 +269,32 @@ def test_langfuse_agrupa_por_historia(tmp_path):
     assert datos["cost_details"] == {"total": 0.01}
     assert datos["metadata"]["historia_id"] == "HU-7"
     assert datos["terminada"] is True
+
+
+def test_los_turnos_del_analista_van_a_la_sesion_de_la_historia():
+    from agentes.analista.core.observability import Observability
+    from agentes.metricas.registro_consumo import contexto_consumo
+
+    observado: list[dict] = []
+
+    class _Cliente:
+        @staticmethod
+        def create_trace_id(*, seed):
+            return f"traza-{seed}"
+
+        @staticmethod
+        def start_observation(**datos):
+            observado.append(datos)
+            return SimpleNamespace(end=lambda **_: None, update=lambda **_: None)
+
+    observabilidad = Observability.__new__(Observability)
+    observabilidad.client = _Cliente()
+    observabilidad._mark_export_failed = lambda: None
+    with contexto_consumo(workflow_id="F1", historia_id="HU-7", modo="creacion"):
+        observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
+    observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
+    assert observado[0]["trace_context"] == {"trace_id": "traza-F1"}
+    assert observado[1]["trace_context"] is None  # fuera de un flujo (conversación suelta)
 
 
 # --- Model router ----------------------------------------------------------------------------------------

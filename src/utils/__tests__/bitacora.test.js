@@ -35,15 +35,17 @@ describe('bitácora de seguimiento de la HU', () => {
       notas_hu: [
         { tipo: 'dependencia', texto: 'Servicio al Cliente avisará el cambio.' },
         { tipo: 'pendiente_tecnico', texto: 'Confirmar otros reportes.' },
+        { tipo: 'planificacion', texto: 'Negocio espera el cambio para marzo.' },
       ],
       devoluciones_po: [{ fecha: '2026-11-25', destino: 'redactor', motivo: 'Quitar el criterio general.', atencion: 'Se quitó.' }],
       ultima_revision: ['No detecté defectos.'],
     }, { fecha: '2026-11-26', persona: 'Yuvania', notaAprobacion: 'Revisar con Desarrollo.' });
 
-    expect(lista.map((nota) => nota.tipo)).toEqual(['decision', 'supuesto', 'dependencia', 'pendiente_tecnico', 'devolucion', 'nota']);
+    expect(lista.map((nota) => nota.tipo)).toEqual(['decision', 'supuesto', 'dependencia', 'pendiente_tecnico', 'planificacion', 'devolucion', 'nota']);
+    expect(lista[4]).toEqual({ fecha: '2026-11-26', autor: 'Analista', tipo: 'planificacion', texto: 'Negocio espera el cambio para marzo.' });
     expect(lista[0]).toMatchObject({ autor: 'Negocio', texto: '¿La carga usa el mismo formato?\nDecisión: Sí.' });
     expect(lista[2]).toMatchObject({ autor: 'Redactor-Revisor', estado: 'abierto' });
-    expect(lista[4]).toMatchObject({ fecha: '2026-11-25', texto: 'Motivo: Quitar el criterio general.\nCómo se atendió: Se quitó.' });
+    expect(lista[5]).toMatchObject({ fecha: '2026-11-25', texto: 'Motivo: Quitar el criterio general.\nCómo se atendió: Se quitó.' });
     expect(JSON.stringify(lista)).not.toContain('No detecté defectos');
   });
 

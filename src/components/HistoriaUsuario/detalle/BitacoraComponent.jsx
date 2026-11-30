@@ -7,6 +7,7 @@ const VARIANTE_TIPO = {
   decision: 'revisada',
   dependencia: 'pendiente',
   pendiente_tecnico: 'en_analisis',
+  planificacion: 'borrador',
   supuesto: 'pendiente_de_informacion',
   devolucion: 'respondida',
   nota: 'borrador',

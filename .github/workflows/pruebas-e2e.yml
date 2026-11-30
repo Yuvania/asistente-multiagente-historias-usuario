@@ -37,9 +37,10 @@ on:
           - crear-historia
           - cambios
           - exportar
-          - mantenimiento
+          - seguridad
           - usuarios
           - roles
+          - mantenimiento
           - pruebas
           - consumo
           - observabilidad

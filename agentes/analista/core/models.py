@@ -232,6 +232,8 @@ class AgentTurnResponse(ContractModel):
     supuesto_validar_po: list[str] = Field(default_factory=list, max_length=50)
     # Temas que verifica el Asesor Técnico en el código; no son preguntas para Negocio.
     para_asesor: list[str] = Field(default_factory=list, max_length=20)
+    # Datos de planificación que no son parte de la HU: no se preguntan, quedan como nota de la HU.
+    nota_planificacion: list[str] = Field(default_factory=list, max_length=10)
     # Escalado por baja confianza: lo que declaró el Analista (None si no lo informó).
     confianza: float | None = campo_confianza()
     motivo_confianza: str | None = campo_motivo_confianza()

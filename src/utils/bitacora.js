@@ -9,6 +9,7 @@ export const TIPO_NOTA = Object.freeze({
   decision: 'Decisión',
   dependencia: 'Dependencia',
   pendiente_tecnico: 'Pendiente técnico',
+  planificacion: 'Planificación',
   supuesto: 'Supuesto por validar',
   devolucion: 'Devolución del PO',
   nota: 'Nota',
@@ -64,6 +65,10 @@ export function bitacoraDelFlujo(resultado = {}, { fecha = hoy(), persona = '', 
   (resultado.notas_hu ?? []).forEach((nota) => {
     if (limpio(nota.texto) && TIPO_CON_ESTADO.has(nota.tipo)) {
       lista.push({ fecha, autor: ORIGEN.redactor, tipo: nota.tipo, texto: limpio(nota.texto), estado: 'abierto' });
+    }
+    // La planificación que mencionó Negocio (fecha de entrega, prioridad) queda como dato, sin estado.
+    if (limpio(nota.texto) && nota.tipo === 'planificacion') {
+      lista.push({ fecha, autor: ORIGEN.analista, tipo: 'planificacion', texto: limpio(nota.texto) });
     }
   });
   (resultado.devoluciones_po ?? []).forEach((devolucion) => {

@@ -142,3 +142,53 @@ def test_el_repositorio_agrega_la_columna_de_seguimiento_a_una_tabla_existente(t
         "seguimiento": {"notas": [{"tipo": "dependencia", "texto": "Avisar."}]},
     })
     assert "Avisar." in repositorio.obtener_hu(hu_id)["seguimiento"]
+
+
+@pytest.mark.asyncio
+async def test_la_planificacion_del_analista_queda_como_nota_de_la_hu():
+    async def analyst(_state):
+        return _analyst_response().model_copy(update={"nota_planificacion": ["Negocio lo necesita para marzo."]})
+
+    async def review(_state):
+        return {"requires_correction": False, "observations": ["Sin defectos."],
+                "notas_hu": [{"tipo": "dependencia", "texto": "Servicio al Cliente avisará el cambio."}]}
+
+    runtime = WorkflowRuntime(analyst=analyst, draft=_draft, review=review, advisor=_advisor,
+                              repository=_RepositoryDouble())
+    impacto = await runtime.execute(WorkflowCreateRequest(
+        mode=FlowMode.PRE_GROOMING, requirement="Formato aaaa-mm-dd para la fecha de nacimiento",
+    ))
+    pausado = await runtime.resume(impacto.workflow_id, {"answers": [{"question_id": "decision-1", "answer": "Sí."}]})
+    assert [(nota.tipo, nota.texto) for nota in pausado.notas_hu] == [
+        ("dependencia", "Servicio al Cliente avisará el cambio."),
+        ("planificacion", "Negocio lo necesita para marzo."),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_el_asesor_recibe_lo_que_el_analista_ya_pregunta_y_no_lo_repite():
+    recibido = {}
+
+    async def analyst(_state):
+        respuesta = _analyst_response().model_dump(mode="json")
+        respuesta.update({"listo_para_redactor": False, "preguntas": [{
+            "question_id": "q-1", "categoria": "Reglas de negocio", "estado": "pendiente",
+            "pregunta": "¿La carga masiva debe pedir año-mes-día?", "created_turn_id": str(uuid4()),
+            "updated_turn_id": None,
+        }]})
+        return AgentTurnResponse.model_validate(respuesta)
+
+    async def advisor(state):
+        recibido["pendiente"] = [item["pregunta"] for item in state.get("pending_questions", [])]
+        return await _advisor(state)
+
+    runtime = WorkflowRuntime(analyst=analyst, draft=_draft, review=None, advisor=advisor,
+                              repository=_RepositoryDouble())
+    pausado = await runtime.execute(WorkflowCreateRequest(
+        mode=FlowMode.PRE_GROOMING, requirement="Formato aaaa-mm-dd para la fecha de nacimiento",
+    ))
+    assert recibido["pendiente"] == ["¿La carga masiva debe pedir año-mes-día?"]
+    # La decisión del Asesor es la misma pregunta del Analista: Negocio la recibe una sola vez.
+    estado = runtime._graph.get_state(runtime._thread_config(pausado.workflow_id)).values
+    assert estado["decisiones_pendientes"] == []
+    assert [item.question_id for item in pausado.pending_questions] == ["q-1"]

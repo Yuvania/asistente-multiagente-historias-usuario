@@ -7,10 +7,11 @@ from collections.abc import Mapping
 from time import monotonic
 from typing import Any
 
-from langfuse import Langfuse
+from langfuse import Langfuse, propagate_attributes
 from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch
 
 from agentes.analista.core.opencode_client import OpenCodeSettings
+from agentes.metricas.registro_consumo import contexto_actual
 
 
 logger = logging.getLogger(__name__)
@@ -117,15 +118,27 @@ class Observability:
         if self.client is None:
             return TurnTrace()
         try:
-            span = self.client.start_observation(
-                as_type="chain",
-                name="analyst-turn",
-                metadata={
-                    "conversation_id": str(conversation_id),
-                    "request_id": str(request_id),
-                    "turn_id": str(turn_id),
-                },
+            # Dentro de un flujo, el turno va a la misma traza y sesión que el consumo de la historia
+            # (ver MetricasService._enviar_a_langfuse): en Langfuse › Sessions se ve la historia completa.
+            contexto = contexto_actual()
+            contexto_traza = (
+                {"trace_id": self.client.create_trace_id(seed=contexto.workflow_id)} if contexto.workflow_id else None
             )
+            with propagate_attributes(
+                session_id=(contexto.historia_id or contexto.workflow_id or None),
+                trace_name=f"historia-{contexto.modo}" if contexto.workflow_id else "analyst-turn",
+                tags=[contexto.modo] if contexto.workflow_id else None,
+            ):
+                span = self.client.start_observation(
+                    trace_context=contexto_traza,
+                    as_type="chain",
+                    name="analyst-turn",
+                    metadata={
+                        "conversation_id": str(conversation_id),
+                        "request_id": str(request_id),
+                        "turn_id": str(turn_id),
+                    },
+                )
             return TurnTrace(span, self._mark_export_failed)
         except Exception:
             self._mark_export_failed()

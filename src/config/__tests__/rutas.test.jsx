@@ -12,7 +12,7 @@ describe('registro de pantallas', () => {
 
   it('el menú sale del registro, en orden y sin órdenes repetidos', () => {
     const listaOpcion = listaOpcionMenu();
-    expect(listaOpcion.map((opcion) => opcion.etiqueta)).toEqual(['Inicio', 'Notificaciones', 'Historias de usuario', 'Mantenimiento', 'Ayuda']);
+    expect(listaOpcion.map((opcion) => opcion.etiqueta)).toEqual(['Inicio', 'Notificaciones', 'Historias de usuario', 'Seguridad', 'Mantenimiento', 'Ayuda']);
     expect(new Set(listaOpcion.map((opcion) => opcion.orden)).size).toBe(listaOpcion.length);
     listaOpcion.forEach((opcion) => {
       expect(opcion.titulo).toBeTruthy();
@@ -20,15 +20,15 @@ describe('registro de pantallas', () => {
     });
   });
 
-  it('Mantenimiento agrupa Seguridad, Calidad y Métricas, y solo muestra lo permitido', () => {
-    const grupo = listaOpcionMenu().find((opcion) => opcion.tipo === 'grupo');
-    expect(grupo.listaSeccion.map((seccion) => [seccion.titulo, seccion.listaOpcion.map((opcion) => opcion.etiqueta)])).toEqual([
+  it('Seguridad agrupa usuarios y roles; Mantenimiento, pruebas, consumo y observabilidad; solo lo permitido', () => {
+    const listaGrupo = listaOpcionMenu().filter((opcion) => opcion.tipo === 'grupo');
+    expect(listaGrupo.map((grupo) => [grupo.etiqueta, grupo.listaOpcion.map((opcion) => opcion.etiqueta)])).toEqual([
       ['Seguridad', ['Usuarios', 'Roles y acciones']],
-      ['Calidad', ['Pruebas automatizadas']],
-      ['Métricas', ['Consumo del modelo', 'Observabilidad']],
+      ['Mantenimiento', ['Pruebas automatizadas', 'Consumo del modelo', 'Observabilidad']],
     ]);
     const soloPruebas = listaOpcionMenu((accion) => !accion || accion === ACCION.PRUEBA_VER);
-    expect(soloPruebas.find((opcion) => opcion.tipo === 'grupo').listaSeccion.map((seccion) => seccion.titulo)).toEqual(['Calidad']);
+    expect(soloPruebas.filter((opcion) => opcion.tipo === 'grupo').map((grupo) => [grupo.etiqueta, grupo.listaOpcion.length]))
+      .toEqual([['Mantenimiento', 1]]);
     const sinNada = listaOpcionMenu((accion) => !accion);
     expect(sinNada.some((opcion) => opcion.tipo === 'grupo')).toBe(false);
   });
@@ -43,6 +43,7 @@ describe('registro de pantallas', () => {
     });
     expect(rutaDeMigas('/mantenimiento/pruebas/abc').esPrincipal).toBe(false);
     expect(rutaDeMigas('/mantenimiento/observabilidad').opcion.etiqueta).toBe('Observabilidad');
+    expect(rutaDeMigas('/seguridad/roles')).toMatchObject({ grupo: 'Seguridad', opcion: { etiqueta: 'Roles y acciones' } });
     expect(rutaDeMigas('/historias')).toBeNull();
   });
 
@@ -51,22 +52,17 @@ describe('registro de pantallas', () => {
   it('el menú no pasa de 2 niveles: grupo › opción', () => {
     expect(PROFUNDIDAD_MAXIMA_MENU).toBe(2);
     const idGrupo = new Set(listaGrupoMenu.map((grupo) => grupo.id));
+    // Un grupo no tiene secciones ni subgrupos: solo su nombre, ícono, orden y título.
     listaGrupoMenu.forEach((grupo) => {
-      expect(Object.keys(grupo).sort()).toEqual(['etiqueta', 'icono', 'id', 'listaSeccion', 'orden', 'titulo']);
-      grupo.listaSeccion.forEach((seccion) => expect(Object.keys(seccion).sort()).toEqual(['id', 'titulo']));
+      expect(Object.keys(grupo).sort()).toEqual(['etiqueta', 'icono', 'id', 'orden', 'titulo']);
     });
     listaRuta.filter((entrada) => entrada.menu).forEach((entrada) => {
       const { menu } = entrada;
-      expect(menu.subgrupo ?? menu.listaOpcion ?? menu.hijos).toBeUndefined();
-      if (menu.grupo) {
-        expect(idGrupo.has(menu.grupo)).toBe(true);
-        expect(listaGrupoMenu.find((grupo) => grupo.id === menu.grupo).listaSeccion.some((seccion) => seccion.id === menu.seccion)).toBe(true);
-      } else {
-        expect(menu.seccion).toBeUndefined();
-      }
+      expect(menu.subgrupo ?? menu.listaOpcion ?? menu.hijos ?? menu.seccion).toBeUndefined();
+      if (menu.grupo) expect(idGrupo.has(menu.grupo)).toBe(true);
     });
     listaOpcionMenu().forEach((opcion) => {
-      const nivel = opcion.tipo === 'grupo' ? 1 + Math.max(...opcion.listaSeccion.flatMap((seccion) => seccion.listaOpcion.map((item) => (item.tipo === 'grupo' ? 2 : 1)))) : 1;
+      const nivel = opcion.tipo === 'grupo' ? 1 + Math.max(...opcion.listaOpcion.map((item) => (item.tipo === 'grupo' ? 2 : 1))) : 1;
       expect(nivel).toBeLessThanOrEqual(PROFUNDIDAD_MAXIMA_MENU);
     });
     expect(Object.keys(rutaDeMigas('/mantenimiento/observabilidad')).sort()).toEqual(['esPrincipal', 'grupo', 'opcion']);

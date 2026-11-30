@@ -430,15 +430,6 @@
 
   &__submenu-titulo { display: none; }
 
-  &__seccion-titulo {
-    margin: 0;
-    padding: 0.5rem 0.65rem 0.2rem 2.55rem;
-    font-size: 0.66rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: $color-nav-muted;
-  }
 
   &__subenlace {
     position: relative;
@@ -498,8 +489,6 @@
       font-size: 0.9rem;
       font-weight: 600;
     }
-
-    &__seccion-titulo { padding-left: 0.65rem; color: $color-text-muted; }
 
     &__subenlace {
       padding-left: 0.65rem;
@@ -569,8 +558,6 @@
   }
 
   &__titulo { margin: 0; padding: 0.25rem 1rem 0; font-size: 1rem; font-weight: 600; }
-
-  .barra-lateral__seccion-titulo { padding: 0.75rem 1rem 0.25rem; color: $color-text-muted; }
 
   &__enlace {
     display: flex;

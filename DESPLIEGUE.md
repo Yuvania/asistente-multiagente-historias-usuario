@@ -65,7 +65,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 
 ## Pruebas automatizadas (GitHub Actions)
 
-**Mantenimiento › Calidad › Pruebas automatizadas** arranca el workflow `.github/workflows/pruebas-e2e.yml` del mismo repositorio que despliega Render. Las pruebas corren en GitHub (no le quitan memoria al servicio) y las evidencias quedan ahí. Solo hace falta `GITHUB_PRUEBAS_TOKEN`; para el ambiente Producción, además, los secrets `QA_USUARIO` y `QA_CLAVE` en GitHub y un usuario de QA con el rol Consulta; y para que el Agente de Pruebas explique los fallos, el secret `OPENCODE_API_KEY` en GitHub (una clave nueva, solo para esto). Paso a paso: [docs/pruebas-automatizadas.md](docs/pruebas-automatizadas.md).
+**Mantenimiento › Pruebas automatizadas** arranca el workflow `.github/workflows/pruebas-e2e.yml` del mismo repositorio que despliega Render. Las pruebas corren en GitHub (no le quitan memoria al servicio) y las evidencias quedan ahí. Solo hace falta `GITHUB_PRUEBAS_TOKEN`; para el ambiente Producción, además, los secrets `QA_USUARIO` y `QA_CLAVE` en GitHub y un usuario de QA con el rol Consulta; y para que el Agente de Pruebas explique los fallos, el secret `OPENCODE_API_KEY` en GitHub (una clave nueva, solo para esto). Paso a paso: [docs/pruebas-automatizadas.md](docs/pruebas-automatizadas.md).
 
 ## Con Docker en cualquier computadora
 

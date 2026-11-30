@@ -14,7 +14,7 @@ const CONFIGURACION = {
   lista_alcance: [
     { codigo: 'regresion', nombre: 'Todo (regresión)', descripcion: 'Todas las pruebas.', menu: 'aplicacion', permite_produccion: false },
     { codigo: 'basicas', nombre: 'Solo las básicas (smoke)', descripcion: 'Ingreso y pantallas.', menu: 'aplicacion', permite_produccion: true },
-    { codigo: 'mantenimiento', nombre: 'Todo Mantenimiento', descripcion: 'Seguridad y Calidad.', menu: 'mantenimiento', permite_produccion: false },
+    { codigo: 'mantenimiento', nombre: 'Todo Mantenimiento', descripcion: 'Pruebas, consumo y observabilidad.', menu: 'mantenimiento', permite_produccion: false },
     { codigo: 'roles', nombre: 'Roles y acciones', descripcion: 'Roles y acciones.', menu: 'mantenimiento', permite_produccion: false },
   ],
   lista_ambiente: [

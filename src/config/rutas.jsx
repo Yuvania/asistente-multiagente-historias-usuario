@@ -4,7 +4,7 @@
 // Ver docs/arquitectura.md y la skill «agregar-ruta».
 import React from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { LayoutDashboard, FileText, HelpCircle, Bell, Settings } from 'lucide-react';
+import { LayoutDashboard, FileText, HelpCircle, Bell, Settings, ShieldCheck } from 'lucide-react';
 import { ACCION } from './acciones';
 import { TableroComponent } from '../components/Dashboard/TableroComponent';
 import { ListaHistoriaUsuarioComponent } from '../components/HistoriaUsuario/ListaHistoriaUsuarioComponent';
@@ -23,25 +23,27 @@ import { ConsumoModeloComponent } from '../components/Metricas/ConsumoModeloComp
 import { ObservabilidadComponent } from '../components/Metricas/ObservabilidadComponent';
 
 // REGLA DEL MENÚ: máximo 2 niveles de profundidad (grupo › opción), por ejemplo «Mantenimiento › Observabilidad».
-// No se agregan grupos dentro de grupos, submenús ni opciones que abran otro menú. Las secciones de un grupo
-// son solo títulos para ordenar su panel: no son un nivel, no se abren ni aparecen en las migas.
-// Una pantalla nueva va suelta (nivel 1) o dentro de un grupo existente (nivel 2). Ver docs/arquitectura.md.
+// No se agregan grupos dentro de grupos, submenús, títulos de sección ni opciones que abran otro menú.
+// Una pantalla nueva va suelta (nivel 1) o dentro de un grupo (nivel 2). Si un grupo crece, se crea otro grupo
+// al mismo nivel con un nombre que se reconozca (como «Seguridad»), no una sección. Ver docs/arquitectura.md.
 export const PROFUNDIDAD_MAXIMA_MENU = 2;
 
-// Grupos del menú: una opción que se abre y muestra sus opciones, ordenadas bajo títulos de sección.
+// Grupos del menú: una opción que se abre y muestra sus opciones, en el orden de cada una.
 // En web se despliega en la barra lateral, en tablet se abre un panel y en móvil va dentro de «Más».
 export const listaGrupoMenu = Object.freeze([
   {
+    id: 'seguridad',
+    etiqueta: 'Seguridad',
+    titulo: 'Usuarios, roles y las acciones que permiten',
+    icono: ShieldCheck,
+    orden: 70,
+  },
+  {
     id: 'mantenimiento',
     etiqueta: 'Mantenimiento',
-    titulo: 'Usuarios, roles, pruebas, consumo del modelo y observabilidad',
+    titulo: 'Pruebas automatizadas, consumo del modelo y observabilidad',
     icono: Settings,
     orden: 80,
-    listaSeccion: [
-      { id: 'seguridad', titulo: 'Seguridad' },
-      { id: 'calidad', titulo: 'Calidad' },
-      { id: 'metricas', titulo: 'Métricas' },
-    ],
   },
 ]);
 
@@ -57,7 +59,7 @@ const redirigir = (destino) => function Redireccion() {
 // menu (opcional): etiqueta, corta (en la barra inferior del móvil, máximo 9 letras), título (texto
 // emergente), ícono, orden, si la ruta debe coincidir exacta, contador (el número que se muestra al lado),
 // barraMovil (si va en la barra inferior del móvil; las demás van en «Más») y, si pertenece a un grupo,
-// grupo y seccion (de listaGrupoMenu).
+// grupo (de listaGrupoMenu).
 // Las pantallas internas de un grupo (por ejemplo, los resultados de una ejecución) toman las migas
 // «Mantenimiento › Pruebas automatizadas» de la opción del menú cuya dirección las contiene.
 export const listaRuta = Object.freeze([
@@ -92,37 +94,40 @@ export const listaRuta = Object.freeze([
   { ruta: 'lecciones', componente: ListaLeccionComponent, accion: ACCION.LECCION_VER },
   { ruta: 'skills', componente: ListaHabilidadComponent },
   {
-    ruta: 'mantenimiento/usuarios',
+    ruta: 'seguridad/usuarios',
     componente: MantenimientoUsuariosComponent,
     accion: ACCION.MANTENIMIENTO_VER,
-    menu: { etiqueta: 'Usuarios', corta: 'Usuarios', titulo: 'Usuarios y sus roles', orden: 81, grupo: 'mantenimiento', seccion: 'seguridad' },
+    menu: { etiqueta: 'Usuarios', corta: 'Usuarios', titulo: 'Usuarios y sus roles', orden: 71, grupo: 'seguridad' },
   },
   {
-    ruta: 'mantenimiento/roles',
+    ruta: 'seguridad/roles',
     componente: MantenimientoRolesComponent,
     accion: ACCION.MANTENIMIENTO_VER,
-    menu: { etiqueta: 'Roles y acciones', corta: 'Roles', titulo: 'Roles y las acciones que permiten', orden: 82, grupo: 'mantenimiento', seccion: 'seguridad' },
+    menu: { etiqueta: 'Roles y acciones', corta: 'Roles', titulo: 'Roles y las acciones que permiten', orden: 72, grupo: 'seguridad' },
   },
   {
     ruta: 'mantenimiento/pruebas',
     componente: PruebasComponent,
     accion: ACCION.PRUEBA_VER,
-    menu: { etiqueta: 'Pruebas automatizadas', corta: 'Pruebas', titulo: 'Ejecutar las pruebas de la aplicación y ver sus resultados', orden: 83, grupo: 'mantenimiento', seccion: 'calidad' },
+    menu: { etiqueta: 'Pruebas automatizadas', corta: 'Pruebas', titulo: 'Ejecutar las pruebas de la aplicación y ver sus resultados', orden: 83, grupo: 'mantenimiento' },
   },
   { ruta: 'mantenimiento/pruebas/:id', componente: ResultadoPruebaComponent, accion: ACCION.PRUEBA_VER },
   {
     ruta: 'mantenimiento/consumo',
     componente: ConsumoModeloComponent,
     accion: ACCION.METRICA_VER,
-    menu: { etiqueta: 'Consumo del modelo', corta: 'Consumo', titulo: 'Tokens y costo por historia, por agente y por día', orden: 84, grupo: 'mantenimiento', seccion: 'metricas' },
+    menu: { etiqueta: 'Consumo del modelo', corta: 'Consumo', titulo: 'Tokens y costo por historia, por agente y por día', orden: 84, grupo: 'mantenimiento' },
   },
   {
     ruta: 'mantenimiento/observabilidad',
     componente: ObservabilidadComponent,
     accion: ACCION.OBSERVABILIDAD_VER,
-    menu: { etiqueta: 'Observabilidad', corta: 'Observab.', titulo: 'Alertas, latencia por paso y estado de cada historia', orden: 85, grupo: 'mantenimiento', seccion: 'metricas' },
+    menu: { etiqueta: 'Observabilidad', corta: 'Observab.', titulo: 'Alertas, latencia por paso y estado de cada historia', orden: 85, grupo: 'mantenimiento' },
   },
-  { ruta: 'mantenimiento', componente: redirigir('/mantenimiento/usuarios') },
+  { ruta: 'seguridad', componente: redirigir('/seguridad/usuarios') },
+  { ruta: 'mantenimiento', componente: redirigir('/mantenimiento/pruebas') },
+  { ruta: 'mantenimiento/usuarios', componente: redirigir('/seguridad/usuarios') },
+  { ruta: 'mantenimiento/roles', componente: redirigir('/seguridad/roles') },
   { ruta: 'pruebas', componente: redirigir('/mantenimiento/pruebas') },
   { ruta: 'pruebas/:id', componente: redirigir('/mantenimiento/pruebas/:id') },
   {
@@ -136,28 +141,25 @@ const opcionDe = ({ ruta, menu: { accion: _accion, ...menu } }) => ({ ...menu, d
 
 /**
  * Opciones del menú principal, en su orden. «puede» filtra las que la persona no tiene permitidas.
- * Una opción suelta es { tipo: 'enlace', ... }; un grupo es { tipo: 'grupo', ..., listaSeccion: [{ titulo, listaOpcion }] }
+ * Una opción suelta es { tipo: 'enlace', ... }; un grupo es { tipo: 'grupo', ..., listaOpcion: [...] }
  * y solo aparece si la persona puede abrir alguna de sus opciones.
  */
 export const listaOpcionMenu = (puede = () => true) => {
   const listaPermitida = listaRuta.filter((entrada) => entrada.menu && puede(entrada.menu.accion ?? entrada.accion));
   const listaSuelta = listaPermitida.filter((entrada) => !entrada.menu.grupo).map((entrada) => ({ tipo: 'enlace', ...opcionDe(entrada) }));
-  const listaGrupo = listaGrupoMenu.map(({ listaSeccion, ...grupo }) => ({
+  const listaGrupo = listaGrupoMenu.map((grupo) => ({
     tipo: 'grupo',
     ...grupo,
-    listaSeccion: listaSeccion.map((seccion) => ({
-      ...seccion,
-      listaOpcion: listaPermitida
-        .filter((entrada) => entrada.menu.grupo === grupo.id && entrada.menu.seccion === seccion.id)
-        .map(opcionDe)
-        .sort((a, b) => a.orden - b.orden),
-    })).filter((seccion) => seccion.listaOpcion.length > 0),
-  })).filter((grupo) => grupo.listaSeccion.length > 0);
+    listaOpcion: listaPermitida
+      .filter((entrada) => entrada.menu.grupo === grupo.id)
+      .map(opcionDe)
+      .sort((a, b) => a.orden - b.orden),
+  })).filter((grupo) => grupo.listaOpcion.length > 0);
   return [...listaSuelta, ...listaGrupo].sort((a, b) => a.orden - b.orden);
 };
 
 /** «Mantenimiento › Pruebas automatizadas» para la dirección actual, o null si no está en un grupo.
- * Solo dos niveles: el grupo y la opción (la sección es un título del panel, no un nivel). */
+ * Solo dos niveles: el grupo y la opción. */
 export const rutaDeMigas = (direccion) => {
   const listaOpcionGrupo = listaRuta.filter((entrada) => entrada.menu?.grupo);
   const opcion = listaOpcionGrupo
