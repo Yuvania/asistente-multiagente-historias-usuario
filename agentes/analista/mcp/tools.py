@@ -47,7 +47,7 @@ class KnowledgeCitation(ToolModel):
     namespace: str = Field(min_length=1, max_length=40)
     chunk: int = Field(ge=0)
     score: float
-    backend: Literal["pinecone", "local"]
+    backend: Literal["pinecone", "azure", "local"]
 
 
 class GlossaryEntry(ToolModel):
@@ -94,7 +94,7 @@ class _ResultBase(ToolModel):
     origen: Literal["simulado", "anonimizado"]
     contenido_no_confiable: Literal[True]
     status: Literal["ok", "degraded"] = "ok"
-    backend: Literal["pinecone", "local", "none"] = "local"
+    backend: Literal["pinecone", "azure", "local", "none"] = "local"
     sources: list[KnowledgeCitation] = Field(default_factory=list, max_length=25)
 
 
@@ -205,7 +205,8 @@ def _retrieved(
 
 def _combine(statuses: set[str], backends: set[str]) -> tuple[str, str]:
     status = "degraded" if "degraded" in statuses else "ok"
-    backend = "local" if "local" in backends else ("pinecone" if "pinecone" in backends else "none")
+    backend = "local" if "local" in backends else next(
+        (remoto for remoto in ("azure", "pinecone") if remoto in backends), "none")
     return status, backend
 
 

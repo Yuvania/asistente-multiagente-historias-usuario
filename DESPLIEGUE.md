@@ -75,7 +75,11 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `ASESOR_REPOSITORIO_RAMA` | No | Rama de ese repositorio (por defecto `main`). |
 | `ANALISTA_MCP_TRANSPORTE` | No | `memoria` (recomendado en Render: mismo protocolo MCP, mismo proceso, sin arrancar un proceso por consulta) o `stdio` (cada servidor MCP en su propio proceso; predeterminado en local). |
 | `ANALISTA_TURN_TIMEOUT_SECONDS` | No | Tiempo máximo por agente, en segundos (90 por defecto; 300 en `render.yaml`, el máximo, porque con `glm-5.3` el Analista llegó a agotar 180). |
-| `PINECONE_SINCRONIZACION_AUTOMATICA` | No | `1` (por defecto): carga automática del conocimiento en Pinecone. `0`: solo carga manual. |
+| `PINECONE_SINCRONIZACION_AUTOMATICA` | No | `1` (por defecto): carga automática del conocimiento (en Pinecone o en Azure). `0`: solo carga manual. |
+| `BUSCADOR_CONOCIMIENTO` | No | `pinecone` (por defecto) o `azure`. Ver [Conocimiento en Azure](#conocimiento-en-azure-ai-search--azure-openai). |
+| `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_API_KEY` | Con `azure` | URL del servicio de Azure AI Search (`https://<nombre>.search.windows.net`) y su clave de administración. |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` | Con `azure` | URL del recurso de Azure OpenAI (`https://<nombre>.openai.azure.com`) y su clave. |
+| `AZURE_SEARCH_INDEX`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `AZURE_OPENAI_EMBEDDING_DIMENSION` | No | Índice (`historias-usuario`), nombre del despliegue de embeddings (`text-embedding-3-small`) y dimensión (`1024`). Vienen en `render.yaml`. |
 | `GITHUB_PRUEBAS_TOKEN` | No | Token de GitHub para Mantenimiento › Pruebas automatizadas (Actions: Read and write). Sin él, el tablero explica qué falta y no ejecuta. |
 | `GITHUB_PRUEBAS_REPOSITORIO`, `GITHUB_PRUEBAS_RAMA` | No | Solo fuera de Render (`dueño/repositorio` y rama). En Render salen solos de `RENDER_GIT_REPO_SLUG` y `RENDER_GIT_BRANCH`. |
 | `ANALISTA_UMBRAL_SIMILITUD_VACIO` | No | Similitud (0 a 1, `0.9` por defecto) a partir de la cual un vacío se considera el mismo tema que una pregunta ya respondida: no se le vuelve a preguntar a Negocio y pasa como supuesto a validar por el PO. |
@@ -138,9 +142,21 @@ Para usarlo en serio: en `render.yaml` cambie `plan: free` por `plan: starter`, 
 - **Rotación:** cambia `OPENCODE_API_KEY` desde el panel cuando alguien deje el equipo, y desactiva su usuario en Mantenimiento.
 - **Datos compartidos:** las historias y el Repositorio de HU viven en la base de datos. El navegador solo conserva una copia local (caché) que se actualiza al abrir la aplicación y al volver a ella; sin conexión se puede leer, pero los cambios se envían cuando el servicio responde.
 
+## Conocimiento en Azure (AI Search + Azure OpenAI)
+
+La rama `main-azure` permite guardar el conocimiento en Azure AI Search (en la calculadora de precios aparece como «Foundry IQ») con embeddings de Azure OpenAI, en lugar de Pinecone. Se elige con `BUSCADOR_CONOCIMIENTO`; con `pinecone` (por defecto) todo sigue igual.
+
+1. **Azure AI Search:** en portal.azure.com crea un servicio «AI Search». Nivel **Gratis** para probar (50 MB, 10.000 documentos, 3 índices, sin SLA; Microsoft puede borrarlo tras mucha inactividad) o **Basic** (≈ 74 US$/mes; no se puede pausar: para dejar de pagar hay que borrarlo). Copia la URL y, en *Claves*, la clave de administración.
+2. **Azure OpenAI:** crea un recurso de Azure OpenAI (o de Microsoft Foundry) y despliega el modelo **text-embedding-3-small** con el nombre `text-embedding-3-small`. Copia la URL y la clave. Costo: ≈ 0,02 US$ por millón de tokens; recargar todo el conocimiento cuesta centavos.
+3. **Presupuesto:** en *Administración de costos › Presupuestos* crea una alerta (por ejemplo 5 US$) antes de usarlo.
+4. **Render:** completa `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_API_KEY`, `AZURE_OPENAI_ENDPOINT` y `AZURE_OPENAI_API_KEY`, y cambia `BUSCADOR_CONOCIMIENTO` a `azure`. Al reiniciar, la carga automática crea el índice y carga todas las fuentes (en los logs: `Conocimiento (Azure AI Search): {...}`). Las búsquedas son híbridas: palabras y significado.
+5. **Volver atrás:** `BUSCADOR_CONOCIMIENTO=pinecone`. Pinecone no se toca mientras se usa Azure.
+
+AI Search no tiene namespaces: cada documento lleva un campo `namespace` y toda consulta filtra por él. El código está en `agentes/conocimiento/azure_service.py` (API REST, sin SDK adicional) y la elección del proveedor en `agentes/conocimiento/proveedor.py`.
+
 ## Ingesta, salud y memoria
 
-- **Carga automática de Pinecone** (con `PINECONE_API_KEY`): al arrancar, en segundo plano, el backend descarga el repositorio del Asesor, crea el índice si falta y carga solo las fuentes que cambiaron o que están vacías (guarda una huella por fuente en la tabla `sincronizacion_conocimiento`). Al aprobar, editar o eliminar una HU, o al aprobar una lección, recarga la fuente `repositorio`. Mientras dura la carga inicial, las búsquedas usan la copia local (`status=degraded`, `KNOWLEDGE_SYNC_IN_PROGRESS`). En los logs aparece `Conocimiento (Pinecone): {...}` con el resultado por fuente.
+- **Carga automática del conocimiento** (con `PINECONE_API_KEY`, o con las claves de Azure si `BUSCADOR_CONOCIMIENTO=azure`): al arrancar, en segundo plano, el backend descarga el repositorio del Asesor, crea el índice si falta y carga solo las fuentes que cambiaron o que están vacías (guarda una huella por fuente en la tabla `sincronizacion_conocimiento`). Al aprobar, editar o eliminar una HU, o al aprobar una lección, recarga la fuente `repositorio`. Mientras dura la carga inicial, las búsquedas usan la copia local (`status=degraded`, `KNOWLEDGE_SYNC_IN_PROGRESS`). En los logs aparece `Conocimiento (Pinecone): {...}` (o `Conocimiento (Azure AI Search): {...}`) con el resultado por fuente. La huella incluye el proveedor: al cambiar a Azure, todo se vuelve a cargar en el índice nuevo.
 - Si la carga falla, el servicio sigue con la copia local y se reintenta en el siguiente arranque. Se puede desactivar con `PINECONE_SINCRONIZACION_AUTOMATICA=0` y cargar a mano con `python -m agentes.conocimiento.ingesta --fuente todas --crear-indice`.
 - `/healthz` responde con una comprobación local mínima para el health check de Render. `/api/analista/health` hace diagnósticos adicionales contra OpenCode y el registro MCP del Analista; puede tardar más y requiere autenticación.
 - El entrypoint inicia OpenCode y Uvicorn con `--workers 1`, requisito para conservar las conversaciones en memoria. Mantén una sola instancia.

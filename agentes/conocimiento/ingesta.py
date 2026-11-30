@@ -12,6 +12,7 @@ from langchain_core.documents import Document
 
 from .batches import PreparedBatch, obsolete_ids, prepare_batches
 from .client import PineconeKnowledgeClient
+from .proveedor import crear_cliente_conocimiento
 from .sources import AuthorizedSourceLoader, SourceError, SourceRecord, validate_namespace
 
 
@@ -305,7 +306,7 @@ def run_ingestion(
             "batch_manifest": batch_manifest,
         }
 
-    client = (client_factory or PineconeKnowledgeClient)()
+    client = (client_factory or crear_cliente_conocimiento)()
     try:
         if crear_indice:
             client.create_index_if_missing()

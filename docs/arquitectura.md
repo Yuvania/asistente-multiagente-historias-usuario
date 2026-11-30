@@ -28,7 +28,7 @@ Equipo de agentes            agentes/equipo/<agente>/
         │ MCP (solo lectura)
 Herramientas                 agentes/analista/mcp/
         │
-Conocimiento y datos         agentes/conocimiento/ (RAG, Pinecone)
+Conocimiento y datos         agentes/conocimiento/ (RAG: Pinecone o Azure AI Search, según BUSCADOR_CONOCIMIENTO)
                              agentes/analista/memory/ (base de datos)
 ```
 

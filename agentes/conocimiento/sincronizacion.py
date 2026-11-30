@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from .config import PineconeSettings
+from .proveedor import conocimiento_configurado, crear_cliente_conocimiento, nombre_visible, proveedor_conocimiento
 from .estado_carga import marcar_carga_inicial
 from .repositorio_codigo import PROJECT_ROOT, origen_repositorio, raiz_codigo_relativa, sincronizar_desde_entorno
 
@@ -44,9 +44,9 @@ ContadorNamespace = Callable[[], Mapping[str, int]]
 
 
 def sincronizacion_habilitada() -> bool:
-    """Requiere clave de Pinecone; se puede apagar con PINECONE_SINCRONIZACION_AUTOMATICA=0."""
+    """Requiere las claves del proveedor elegido; se puede apagar con PINECONE_SINCRONIZACION_AUTOMATICA=0."""
     apagada = os.environ.get("PINECONE_SINCRONIZACION_AUTOMATICA", "1").strip().casefold() in {"0", "false", "no"}
-    return not apagada and bool(PineconeSettings.from_environment().api_key)
+    return not apagada and conocimiento_configurado()
 
 
 def _conteo_desde_estadistica(estadistica: Any) -> dict[str, int]:
@@ -63,9 +63,8 @@ def _conteo_desde_estadistica(estadistica: Any) -> dict[str, int]:
 
 
 def _contar_en_pinecone() -> dict[str, int]:
-    from .client import PineconeKnowledgeClient
-
-    cliente = PineconeKnowledgeClient()
+    """Documentos por namespace en el almacén del proveedor elegido (Pinecone o Azure)."""
+    cliente = crear_cliente_conocimiento()
     cliente.create_index_if_missing()
     return _conteo_desde_estadistica(cliente.get_vector_index().describe_index_stats())
 
@@ -155,6 +154,9 @@ class SincronizadorConocimiento:
             except (OSError, ValueError) as exc:
                 logger.warning("huella_no_calculada", extra={"event": "huella_no_calculada", "fuente": fuente, "error": type(exc).__name__})
                 huella = None
+            if huella is not None and proveedor_conocimiento() != "pinecone":
+                # La huella incluye el proveedor: al pasar a otro almacén vacío, todo se vuelve a cargar.
+                huella = f"{proveedor_conocimiento()}:{huella}"
             namespace = NAMESPACE_PROPIO.get(fuente)
             vacio = namespace is not None and conteo.get(namespace, 0) == 0
             if huella is not None and huella == self._huella_guardada(fuente) and not vacio:
@@ -175,7 +177,7 @@ class SincronizadorConocimiento:
                 resultado[fuente] = "fallida"
         self.ultimo_resultado.update(resultado)
         logger.info("carga_conocimiento", extra={"event": "carga_conocimiento", "resultado": resultado})
-        print(f"Conocimiento (Pinecone): {resultado}", flush=True)
+        print(f"Conocimiento ({nombre_visible()}): {resultado}", flush=True)
         return resultado
 
     def _arranque(self) -> None:

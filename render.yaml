@@ -1,4 +1,5 @@
-# Blueprint de Render: crea el servicio y lo despliega solo con cada cambio en main.
+# Blueprint de Render: crea el servicio y lo despliega solo con cada cambio en main-azure.
+# main-azure es la rama de producción mientras se prueba Azure; main queda como respaldo de la versión anterior.
 # Los valores con sync: false se piden una vez en el panel de Render y nunca viven en el repositorio.
 services:
   - type: web
@@ -6,7 +7,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: standard           # 1 CPU y 2 GB (plan de $25; desde agosto de 2026 Render lo llama 1c-2g)
-    branch: main
+    branch: main-azure
     autoDeploy: true
     healthCheckPath: /healthz
     # Los datos viven en TiDB (DATABASE_URL). Para conservar además archivos locales, descomente el disco.
@@ -95,6 +96,24 @@ services:
       # lecciones las agrega. Con 0 se desactiva y la carga vuelve a ser manual (CLI de ingesta).
       - key: PINECONE_SINCRONIZACION_AUTOMATICA
         value: "1"
+      # Dónde vive el conocimiento: pinecone (por defecto) o azure (Azure AI Search + embeddings de Azure OpenAI).
+      # Con azure, la primera carga llena el índice nuevo sola; Pinecone queda intacto para volver atrás.
+      - key: BUSCADOR_CONOCIMIENTO
+        value: pinecone
+      - key: AZURE_SEARCH_ENDPOINT
+        sync: false
+      - key: AZURE_SEARCH_API_KEY
+        sync: false
+      - key: AZURE_SEARCH_INDEX
+        value: historias-usuario
+      - key: AZURE_OPENAI_ENDPOINT
+        sync: false
+      - key: AZURE_OPENAI_API_KEY
+        sync: false
+      - key: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+        value: text-embedding-3-small
+      - key: AZURE_OPENAI_EMBEDDING_DIMENSION
+        value: "1024"
       # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; con glm-5.3 el
       # Analista tarda unos 2:30 por paso y llegó a agotar 180 s, por eso 300 (el máximo permitido).
       - key: ANALISTA_TURN_TIMEOUT_SECONDS

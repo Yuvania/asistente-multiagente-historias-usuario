@@ -1,7 +1,7 @@
-"""Similitud por significado entre textos cortos, con el mismo modelo de embeddings de Pinecone.
+"""Similitud por significado entre textos cortos, con el mismo modelo de embeddings del conocimiento (Pinecone o Azure).
 
 Se usa para detectar que el Analista vuelve a reportar, con otras palabras, un punto que Negocio ya
-respondió. Todos los textos se envían en una sola llamada por turno. Si Pinecone no está configurado,
+respondió. Todos los textos se envían en una sola llamada por turno. Si el proveedor no está configurado,
 falla o tarda demasiado, devuelve ``None`` y quien llama decide sin similitud.
 """
 from __future__ import annotations
@@ -53,10 +53,12 @@ def similitud_maxima(
     if not lista_referencia:
         return [0.0] * len(lista_punto)
     if vectorizador is None:
-        if not os.environ.get("PINECONE_API_KEY"):
-            logger.info("Similitud no disponible: falta PINECONE_API_KEY.")
+        from .proveedor import crear_vectorizador
+
+        vectorizador = crear_vectorizador()
+        if vectorizador is None:
+            logger.info("Similitud no disponible: faltan las claves del proveedor de conocimiento.")
             return None
-        vectorizador = _vectorizar_con_pinecone
     texto = [*lista_punto, *lista_referencia]
     try:
         vector = _ejecutor.submit(vectorizador, texto).result(timeout=tiempo_maximo)

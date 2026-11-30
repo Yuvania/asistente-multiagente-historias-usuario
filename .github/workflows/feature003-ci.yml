@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
+      - main-azure
       - feat/sistema-multiagente-rag
   pull_request:
     branches:
       - main
+      - main-azure
 
 permissions:
   contents: read

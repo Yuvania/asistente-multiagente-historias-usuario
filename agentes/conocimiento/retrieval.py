@@ -18,6 +18,7 @@ from agentes.equipo import listar_definicion
 from agentes.analista.memory.repositorio import detect_personal_data, load_memory_entries
 
 from .client import PineconeKnowledgeClient
+from .proveedor import crear_cliente_conocimiento
 from .documents import APPROVED_KINDS, validate_document_metadata
 from .estado_carga import pinecone_disponible
 from .repositorio_codigo import es_ruta_codigo
@@ -35,7 +36,7 @@ class KnowledgeSource(BaseModel):
     namespace: str
     chunk: int = Field(ge=0)
     score: float
-    backend: Literal["pinecone", "local"]
+    backend: Literal["pinecone", "azure", "local"]
     citation: str
     text: str
     content_untrusted: Literal[True] = True
@@ -45,14 +46,14 @@ class RetrievalResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: Literal["ok", "degraded"]
-    backend: Literal["pinecone", "local", "none"]
+    backend: Literal["pinecone", "azure", "local", "none"]
     namespace: str
     sources: list[KnowledgeSource]
     error_code: str | None = None
 
 
 LocalSourceProvider = Callable[[], Iterable[SourceRecord | Document]]
-PineconeClientFactory = Callable[[], PineconeKnowledgeClient]
+PineconeClientFactory = Callable[[], Any]
 
 # Tipos de fuente que cada agente puede leer por namespace: salen de su definición (agentes/equipo/<id>).
 _ROLE_ALLOWED_KINDS: dict[AgentId, dict[str, frozenset[str]]] = {
@@ -137,7 +138,7 @@ class KnowledgeRetriever:
         client_factory: PineconeClientFactory | None = None,
         local_source_provider: LocalSourceProvider | None = None,
     ) -> None:
-        self._client_factory = client_factory or PineconeKnowledgeClient
+        self._client_factory = client_factory or crear_cliente_conocimiento
         self._local_source_provider = local_source_provider or _local_sources
 
     def search(
@@ -165,7 +166,7 @@ class KnowledgeRetriever:
                 sources=sources, error_code="KNOWLEDGE_SYNC_IN_PROGRESS",
             )
         try:
-            matches = self._search_pinecone(role, query, namespace, limit)
+            matches, backend = self._search_pinecone(role, query, namespace, limit)
         except Exception as exc:
             code = _safe_backend_error_code(exc)
             sources = self._search_local(role, query, namespace, limit)
@@ -173,11 +174,16 @@ class KnowledgeRetriever:
                 status="degraded", backend="local" if sources else "none", namespace=namespace,
                 sources=sources, error_code=code,
             )
-        sources = [self._to_source(match.document, match.score, namespace, "pinecone") for match in matches]
-        return RetrievalResult(status="ok", backend="pinecone", namespace=namespace, sources=sources)
+        sources = [self._to_source(match.document, match.score, namespace, backend) for match in matches]
+        return RetrievalResult(status="ok", backend=backend, namespace=namespace, sources=sources)
 
-    def _search_pinecone(self, role: AgentId, query: str, namespace: str, limit: int) -> list[_Candidate]:
-        store = self._client_factory().create_vector_store(namespace=namespace)
+    def _search_pinecone(
+        self, role: AgentId, query: str, namespace: str, limit: int,
+    ) -> tuple[list[_Candidate], Literal["pinecone", "azure"]]:
+        """Busca en el almacén vectorial del proveedor elegido (Pinecone o Azure)."""
+        client = self._client_factory()
+        backend: Literal["pinecone", "azure"] = "azure" if getattr(client, "backend", "pinecone") == "azure" else "pinecone"
+        store = client.create_vector_store(namespace=namespace)
         filters = _metadata_filter(role, namespace)
         try:
             raw = store.similarity_search_with_score(query, k=limit, filter=filters)
@@ -201,7 +207,7 @@ class KnowledgeRetriever:
             if not math.isfinite(numeric_score):
                 continue
             output.append(_Candidate(document, numeric_score))
-        return output[:limit]
+        return output[:limit], backend
 
     def _search_local(self, role: AgentId, query: str, namespace: str, limit: int) -> list[KnowledgeSource]:
         query_tokens = _tokens(query)
@@ -238,7 +244,9 @@ class KnowledgeRetriever:
                 continue
         return output
 
-    def _to_source(self, document: Document, score: float, namespace: str, backend: Literal["pinecone", "local"]) -> KnowledgeSource:
+    def _to_source(
+        self, document: Document, score: float, namespace: str, backend: Literal["pinecone", "azure", "local"],
+    ) -> KnowledgeSource:
         validate_document_metadata(document.metadata)
         metadata = document.metadata
         if metadata.get("namespace") != namespace or not _valid_source_ref(metadata):
@@ -341,7 +349,7 @@ def establecer_recuperador(retriever: Any | None) -> None:
 
 
 def get_knowledge_retriever() -> KnowledgeRetriever:
-    """Create only a local Python object; Pinecone is contacted only by search()."""
+    """Create only a local Python object; the vector store is contacted only by search()."""
     global _default_retriever
     if _default_retriever is None:
         _default_retriever = KnowledgeRetriever()

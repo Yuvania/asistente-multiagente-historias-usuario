@@ -87,6 +87,8 @@ class PineconeKnowledgeClient:
     de comprobar que la clave existe.
     """
 
+    backend = "pinecone"
+
     def __init__(
         self,
         settings: PineconeSettings | None = None,

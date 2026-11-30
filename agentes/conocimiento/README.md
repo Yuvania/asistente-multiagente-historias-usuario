@@ -2,6 +2,10 @@
 
 La recuperación y la ingesta de la feature 003 son experimentales en la rama `feat/sistema-multiagente-rag`. Este documento describe la configuración del backend; no significa que se haya ejecutado una ingesta remota.
 
+## Proveedor
+
+`BUSCADOR_CONOCIMIENTO` elige dónde vive el conocimiento: `pinecone` (por defecto, descrito abajo) o `azure` (Azure AI Search con embeddings de Azure OpenAI, en `azure_service.py`). El proveedor de Azure ofrece la misma interfaz que el cliente de Pinecone, así que la ingesta, la sincronización y el recuperador no cambian. Configuración en `DESPLIEGUE.md`, sección «Conocimiento en Azure».
+
 ## Índice y namespaces
 
 La configuración vigente define el índice Pinecone denso convencional `historias-usuario`, serverless en AWS `us-east-1`, con dimensión `1024`, métrica `cosine` y embeddings generados por `PineconeEmbeddings(model="multilingual-e5-large")`. `PineconeVectorStore` realiza consultas y upserts. No se usa document index ni embedding integrado.
