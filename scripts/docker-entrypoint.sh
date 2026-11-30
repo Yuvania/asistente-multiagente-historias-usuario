@@ -11,21 +11,35 @@ export OPENCODE_SERVER_URL="${OPENCODE_SERVER_URL:-http://127.0.0.1:4096}"
 
 : "${OPENCODE_SERVER_PASSWORD:?Falta OPENCODE_SERVER_PASSWORD}"
 
-# Credencial del proveedor del modelo (OpenCode Go). Se escribe en el formato de auth.json.
-if [ -n "${OPENCODE_API_KEY:-}" ]; then
-  umask 077
-  mkdir -p "$XDG_DATA_HOME/opencode"
-  python - <<'PY'
+# Azure OpenAI: OpenCode arma la dirección con AZURE_RESOURCE_NAME; se deduce de AZURE_OPENAI_ENDPOINT
+# (https://<recurso>.openai.azure.com/) si no viene definida.
+if [ -z "${AZURE_RESOURCE_NAME:-}" ] && [ -n "${AZURE_OPENAI_ENDPOINT:-}" ]; then
+  AZURE_RESOURCE_NAME="$(python -c 'import os, urllib.parse; print(urllib.parse.urlsplit(os.environ["AZURE_OPENAI_ENDPOINT"].strip()).hostname.split(".")[0])' 2>/dev/null || true)"
+  export AZURE_RESOURCE_NAME
+fi
+
+# Credenciales de los proveedores del modelo, en el formato de auth.json de OpenCode:
+# OpenCode Go (OPENCODE_API_KEY) y Azure OpenAI (AZURE_OPENAI_API_KEY, la misma de los embeddings).
+umask 077
+mkdir -p "$XDG_DATA_HOME/opencode"
+python - <<'PY'
 import json, os
 ruta = os.path.join(os.environ["XDG_DATA_HOME"], "opencode", "auth.json")
-clave = os.environ["OPENCODE_API_KEY"].strip()
-datos = {proveedor: {"type": "api", "key": clave} for proveedor in ("opencode", "opencode-go")}
+datos = {}
+clave_go = (os.environ.get("OPENCODE_API_KEY") or "").strip()
+if clave_go:
+    datos.update({proveedor: {"type": "api", "key": clave_go} for proveedor in ("opencode", "opencode-go")})
+clave_azure = (os.environ.get("AZURE_OPENAI_API_KEY") or "").strip()
+if clave_azure:
+    datos["azure"] = {"type": "api", "key": clave_azure}
 with open(ruta, "w", encoding="utf-8") as archivo:
     json.dump(datos, archivo)
+proveedor = (os.environ.get("OPENCODE_PROVIDER_ID") or "opencode").strip()
+if proveedor == "azure" and not clave_azure:
+    print("Aviso: OPENCODE_PROVIDER_ID=azure pero falta AZURE_OPENAI_API_KEY; el agente no podrá usar el modelo.", flush=True)
+elif proveedor != "azure" and not clave_go:
+    print("Aviso: OPENCODE_API_KEY no está definida; el agente no podrá usar el modelo.", flush=True)
 PY
-else
-  echo "Aviso: OPENCODE_API_KEY no está definida; el agente no podrá usar el modelo." >&2
-fi
 
 # OpenCode debe arrancar desde la raíz del proyecto para cargar opencode.jsonc y el prompt.
 cd /app

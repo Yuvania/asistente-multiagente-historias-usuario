@@ -57,8 +57,9 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `ANALISTA_PUBLICO` | Sí en Render | Con `1` exige usuario y clave de acceso. |
 | `ACCESO_USUARIO`, `ACCESO_CLAVE` | Sí en Render | Administrador inicial y activación de la seguridad por usuario. |
 | `OPENCODE_SERVER_PASSWORD` | Sí | Clave interna entre el backend y OpenCode (la genera Render). |
-| `OPENCODE_API_KEY` | Sí | Credencial del modelo. |
-| `OPENCODE_PROVIDER_ID`, `OPENCODE_MODEL_ID` | Sí | Modelo a usar (`opencode-go` / `glm-5.3-flash`). |
+| `OPENCODE_API_KEY` | Con OpenCode Go | Credencial de OpenCode Go. Con Azure OpenAI no hace falta: se usa `AZURE_OPENAI_API_KEY`. |
+| `OPENCODE_PROVIDER_ID`, `OPENCODE_MODEL_ID` | Sí | Modelo a usar: `opencode-go` / `glm-5.3`, o `azure` / el nombre del despliegue de Azure OpenAI (ver [Modelo en Azure OpenAI](#modelo-en-azure-openai)). |
+| `MODELO_PRECIO_USD` | No | Precio por millón de tokens, en JSON por modelo, para un modelo cuyo precio OpenCode no conoce. Ejemplo: `{"gpt-5-mini": {"input": 0.25, "output": 2.0, "cache": {"read": 0.025}}}`. Sin precio, el costo queda en 0 y los topes no cuentan. |
 | `OPENCODE_MODELO_LIVIANO_ID` | No | Model router: modelo liviano del plan Go para el Asesor Técnico, el Gestor de Cambios y el Agente de Pruebas. Si falla, el turno se repite con `OPENCODE_MODEL_ID`. Vacío: todos usan el principal. |
 | `PRESUPUESTO_HISTORIA_USD` | No | Tope de gasto por creación o cambio de una HU (0,50 por defecto; `0` lo desactiva). Al llegar, el flujo se detiene y pasa a una persona. |
 | `PRESUPUESTO_MENSUAL_USD` | No | Tope de gasto del mes calendario (60 por defecto, el uso mensual de OpenCode Go; `0` lo desactiva). |
@@ -182,6 +183,20 @@ Las trazas de los agentes pueden ir a Azure Application Insights, además de Lan
 5. `/api/analista/health` muestra `checks.app_insights` (`ok`, `degraded` o `disabled`); el servicio está sano si al menos un destino de trazas funciona.
 
 El envío es en segundo plano, por lotes cada 5 segundos y por la API de ingesta REST (sin SDK adicional): si Application Insights falla, los agentes siguen.
+
+## Modelo en Azure OpenAI
+
+Los agentes pueden usar un modelo de Azure OpenAI en lugar de OpenCode Go. OpenCode sigue siendo la interfaz con el modelo (sin herramientas propias); solo cambia el proveedor.
+
+1. **Modelos disponibles:** en Cloud Shell, `az cognitiveservices account list-models -g <grupo> -n <recurso> --query "[?contains(name,'mini') || contains(name,'nano')].{modelo:name, version:version}" -o table`. Compara precios en la calculadora de Azure (Azure OpenAI › Modelos de lenguaje).
+2. **Despliegues:** uno para el modelo principal y, si quieres, otro liviano (model router). **El nombre del despliegue debe ser igual al nombre del modelo** (por ejemplo `gpt-5-mini`), porque OpenCode busca el modelo por ese nombre:
+   `az cognitiveservices account deployment create -g <grupo> -n <recurso> --deployment-name <modelo> --model-name <modelo> --model-version <versión> --model-format OpenAI --sku-name GlobalStandard --sku-capacity 50`.
+3. **Render:** `OPENCODE_PROVIDER_ID=azure`, `OPENCODE_MODEL_ID=<modelo principal>`, `OPENCODE_MODELO_LIVIANO_ID=<modelo liviano o vacío>`. Se reutilizan `AZURE_OPENAI_ENDPOINT` y `AZURE_OPENAI_API_KEY` de los embeddings: el arranque escribe la credencial `azure` de OpenCode y deduce `AZURE_RESOURCE_NAME` del endpoint. `OPENCODE_API_KEY` deja de ser necesaria.
+4. **Costo real:** con Azure, `PRESUPUESTO_HISTORIA_USD` y `PRESUPUESTO_MENSUAL_USD` son **dólares reales**. Si en Mantenimiento › Consumo del modelo el costo sale «sin precio», define `MODELO_PRECIO_USD` con los precios de la calculadora. Pon además un presupuesto con alerta en Azure (Administración de costos).
+5. **Verificar:** `/api/analista/health` debe mostrar el proveedor `azure` y el modelo; luego, una HU de prueba completa.
+6. **Volver atrás:** `OPENCODE_PROVIDER_ID=opencode-go` y los modelos de Go (con `OPENCODE_API_KEY`).
+
+**Comparar con OpenCode Go:** correr la misma HU de prueba con cada modelo y comparar en Mantenimiento › Consumo del modelo y Observabilidad (costo, tokens, tiempo por agente, fallos), en la bitácora de la HU (rondas de preguntas a Negocio, confianza de cada agente) y la calidad de la HU final según el Product Owner.
 
 ## Ingesta, salud y memoria
 

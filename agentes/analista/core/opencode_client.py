@@ -24,7 +24,7 @@ from agentes.analista.core.opencode_compat import (
     is_supported_opencode_version,
 )
 from agentes.metricas.registro_consumo import (
-    PresupuestoAgotadoError, registrar_uso, uso_desde_mensaje, verificar_presupuesto,
+    PresupuestoAgotadoError, precio_configurado, registrar_uso, uso_desde_mensaje, verificar_presupuesto,
 )
 
 
@@ -443,6 +443,8 @@ class OpenCodeClient:
         """Entrega los tokens y el costo de la respuesta al registro de métricas (nunca su contenido)."""
         modelo = record.get("model") if isinstance(record.get("model"), Mapping) else {}
         precio = self._precio_modelo.get((str(modelo.get("providerID", "")), str(modelo.get("id", ""))))
+        if not _tiene_precio(precio):
+            precio = precio_configurado(str(modelo.get("id", ""))) or precio
         uso = uso_desde_mensaje(record, precio=precio, agente=self.agent_id)
         if uso is not None:
             await registrar_uso(uso)
@@ -575,6 +577,15 @@ def _parse_nonnegative_integer(value: Any) -> int | None:
     if isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
         return int(value.strip())
     return None
+
+
+def _tiene_precio(precio: Any) -> bool:
+    """OpenCode anunció un precio con entrada o salida mayor que cero."""
+    if isinstance(precio, list):
+        precio = next((tramo for tramo in precio if isinstance(tramo, Mapping)), None)
+    if not isinstance(precio, Mapping):
+        return False
+    return any(isinstance(precio.get(clave), (int, float)) and precio.get(clave) > 0 for clave in ("input", "output"))
 
 
 def _has_zero_cost(value: Any) -> bool:

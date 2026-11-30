@@ -123,3 +123,17 @@ def test_estado_de_salud_combinado():
     assert Observability().health_status == "disabled"
     assert Observability(insights=_servicio(IngestaFalsa())).health_status == "ok"
     assert Observability(insights=_servicio(IngestaFalsa())).langfuse_status == "disabled"
+
+
+def test_precio_configurado_para_un_despliegue_de_azure(monkeypatch):
+    from agentes.analista.core.opencode_client import _tiene_precio
+    from agentes.metricas.registro_consumo import estimar_costo, precio_configurado
+
+    monkeypatch.setenv("MODELO_PRECIO_USD", '{"gpt-5-mini": {"input": 0.25, "output": 2.0, "cache": {"read": 0.025}}}')
+    precio = precio_configurado("gpt-5-mini")
+    assert precio["input"] == 0.25 and precio_configurado("otro") is None
+    tokens = {"entrada": 1_000_000, "salida": 100_000, "razonamiento": 0, "cache_lectura": 0, "cache_escritura": 0}
+    assert estimar_costo(tokens, precio) == pytest.approx(0.45)
+    assert _tiene_precio(precio) and not _tiene_precio({"input": 0, "output": 0}) and not _tiene_precio(None)
+    monkeypatch.setenv("MODELO_PRECIO_USD", "no es json")
+    assert precio_configurado("gpt-5-mini") is None

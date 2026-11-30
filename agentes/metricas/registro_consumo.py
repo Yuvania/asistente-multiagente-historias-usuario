@@ -14,7 +14,9 @@ Nunca se guarda lo que se le pidió al modelo ni lo que respondió: solo cantida
 """
 from __future__ import annotations
 
+import json
 import logging
+import os
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -338,6 +340,22 @@ def estimar_costo(tokens: Mapping[str, int], precio: Any) -> float | None:
         + tokens["cache_escritura"] * (tarifa["cache_escritura"] or 0)
     )
     return total / 1_000_000
+
+
+def precio_configurado(modelo_id: str) -> Mapping[str, Any] | None:
+    """Precio por millón de tokens definido en ``MODELO_PRECIO_USD`` (JSON por modelo), para modelos cuyo precio
+    OpenCode no conoce, como un despliegue de Azure OpenAI con un nombre propio. Ejemplo:
+    ``{"gpt-5-mini": {"input": 0.25, "output": 2.0, "cache": {"read": 0.025}}}``."""
+    texto = (os.environ.get("MODELO_PRECIO_USD") or "").strip()
+    if not texto or not modelo_id:
+        return None
+    try:
+        tabla = json.loads(texto)
+    except ValueError:
+        logger.warning("modelo_precio_invalido", extra={"event": "modelo_precio_invalido", "error_code": "MODELO_PRECIO_USD"})
+        return None
+    precio = tabla.get(modelo_id) if isinstance(tabla, Mapping) else None
+    return precio if isinstance(precio, Mapping) else None
 
 
 def uso_desde_mensaje(record: Mapping[str, Any], *, precio: Any = None, agente: str | None = None) -> UsoModelo | None:

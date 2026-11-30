@@ -18,19 +18,25 @@ services:
     envVars:
       - key: ANALISTA_PUBLICO
         value: "1"
+      # Modelo de los agentes: opencode-go (OpenCode Go) o azure (Azure OpenAI; el modelo es el nombre del
+      # despliegue, igual al nombre del modelo). Se definen en el panel (sin valor aquí, para que sincronizar el
+      # Blueprint no los cambie). Ver DESPLIEGUE.md › «Modelo en Azure OpenAI».
       - key: OPENCODE_PROVIDER_ID
-        value: opencode-go
+        sync: false
       - key: OPENCODE_MODEL_ID
-        value: glm-5.3-flash
-      # Model router: modelo liviano del plan Go para el Asesor Técnico, el Gestor de Cambios y el Agente de
-      # Pruebas. Vacío = todos usan OPENCODE_MODEL_ID.
+        sync: false
+      # Model router: modelo liviano para el Asesor Técnico, el Gestor de Cambios y el Agente de Pruebas.
+      # Vacío = todos usan OPENCODE_MODEL_ID.
       - key: OPENCODE_MODELO_LIVIANO_ID
-        value: ""
+        sync: false
+      # Precio por millón de tokens (JSON por modelo) si OpenCode no conoce el del despliegue de Azure.
+      - key: MODELO_PRECIO_USD
+        sync: false
       # Kill-switch financiero (dólares; 0 lo desactiva): tope por historia y por mes calendario.
       - key: PRESUPUESTO_HISTORIA_USD
-        value: "0.50"
+        sync: false
       - key: PRESUPUESTO_MENSUAL_USD
-        value: "60"
+        sync: false
       - key: OPENCODE_SERVER_PASSWORD
         generateValue: true
       - key: OPENCODE_API_KEY
