@@ -34,7 +34,9 @@ logger = logging.getLogger(__name__)
 VERSION_API_BUSQUEDA = "2024-07-01"
 VERSION_API_OPENAI = "2024-10-21"
 TIEMPO_ESPERA_SEGUNDOS = 20.0
-TAMANO_LOTE_EMBEDDING = 64
+TAMANO_LOTE_EMBEDDING = 16
+INTENTOS_LIMITE = 5
+ESPERA_MAXIMA_SEGUNDOS = 30.0
 TAMANO_LOTE_DOCUMENTO = 100
 TAMANO_PAGINA_BUSQUEDA = 1000
 CAMPO_FILTRABLE = ("namespace", "source_id", "source_ref", "source_kind", "approval_status")
@@ -106,9 +108,25 @@ class ConfiguracionAzure:
             raise ConocimientoAzureError("AZURE_CONFIGURACION_INVALIDA", "La dimensión de embeddings no es válida.")
 
 
+def _espera(respuesta: httpx.Response, intento: int) -> float:
+    """Lo que pide Azure (retry-after-ms o retry-after); si no lo dice, espera creciente. Máximo 30 s."""
+    try:
+        if respuesta.headers.get("retry-after-ms"):
+            return min(float(respuesta.headers["retry-after-ms"]) / 1000.0, ESPERA_MAXIMA_SEGUNDOS)
+        if respuesta.headers.get("retry-after"):
+            return min(float(respuesta.headers["retry-after"]), ESPERA_MAXIMA_SEGUNDOS)
+    except ValueError:
+        logger.info("azure_espera_no_numerica", extra={"event": "azure_espera_no_numerica"})
+    return min(2.0 ** intento, ESPERA_MAXIMA_SEGUNDOS)
+
+
 def _enviar(cliente: httpx.Client, metodo: str, url: str, servicio: str, **opcion: Any) -> httpx.Response:
-    """Una solicitud con un reintento si Azure limita (429) o no está disponible (503)."""
-    for intento in range(2):
+    """Una solicitud; si Azure limita (429) o no está disponible (503), espera lo que pide y reintenta (hasta 5 veces).
+
+    Azure OpenAI mide el límite de tokens por minuto también en ventanas cortas: al cargar todo el conocimiento de una
+    vez es normal recibir 429, y la carga debe esperar en lugar de fallar.
+    """
+    for intento in range(INTENTOS_LIMITE):
         try:
             respuesta = cliente.request(metodo, url, **opcion)
         except httpx.TimeoutException:
@@ -116,9 +134,9 @@ def _enviar(cliente: httpx.Client, metodo: str, url: str, servicio: str, **opcio
         except httpx.HTTPError as exc:
             logger.warning("azure_conexion_fallida", extra={"event": "azure_conexion_fallida", "servicio": servicio, "error": type(exc).__name__})
             raise ConocimientoAzureError(f"{servicio}_NO_DISPONIBLE", "No fue posible conectar con Azure.") from None
-        if respuesta.status_code in (429, 503) and intento == 0:
-            espera = min(float(respuesta.headers.get("retry-after", "1") or 1), 5.0)
-            time.sleep(max(espera, 0.0))
+        if respuesta.status_code in (429, 503) and intento < INTENTOS_LIMITE - 1:
+            logger.info("azure_limite_espera", extra={"event": "azure_limite_espera", "error_code": f"{servicio}_LIMITE_SOLICITUDES"})
+            time.sleep(max(_espera(respuesta, intento), 0.0))
             continue
         return respuesta
     return respuesta

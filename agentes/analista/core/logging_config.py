@@ -9,6 +9,7 @@ from typing import Any
 
 _ALLOWED_FIELDS = (
     "event",
+    "fuente",
     "conversation_id",
     "request_id",
     "turn_id",

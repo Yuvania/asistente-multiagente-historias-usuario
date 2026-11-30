@@ -155,8 +155,9 @@ class SincronizadorConocimiento:
                 logger.warning("huella_no_calculada", extra={"event": "huella_no_calculada", "fuente": fuente, "error": type(exc).__name__})
                 huella = None
             if huella is not None and proveedor_conocimiento() != "pinecone":
-                # La huella incluye el proveedor: al pasar a otro almacén vacío, todo se vuelve a cargar.
-                huella = f"{proveedor_conocimiento()}:{huella}"
+                # La huella incluye el proveedor: al pasar a otro almacén vacío, todo se vuelve a cargar. Se resume
+                # con SHA-256 para que quepa en la columna (64 caracteres).
+                huella = hashlib.sha256(f"{proveedor_conocimiento()}:{huella}".encode("utf-8")).hexdigest()
             namespace = NAMESPACE_PROPIO.get(fuente)
             vacio = namespace is not None and conteo.get(namespace, 0) == 0
             if huella is not None and huella == self._huella_guardada(fuente) and not vacio:
@@ -173,7 +174,8 @@ class SincronizadorConocimiento:
                 resultado[fuente] = "cargada"
             else:
                 codigo = [str(item.get("code")) for item in salida.get("errors", []) if isinstance(item, Mapping)][:5]
-                logger.warning("carga_conocimiento_parcial", extra={"event": "carga_conocimiento_parcial", "fuente": fuente, "codigo": codigo})
+                logger.warning("carga_conocimiento_parcial", extra={
+                    "event": "carga_conocimiento_parcial", "fuente": fuente, "codigo": codigo, "error_code": ",".join(codigo)})
                 resultado[fuente] = "fallida"
         self.ultimo_resultado.update(resultado)
         logger.info("carga_conocimiento", extra={"event": "carga_conocimiento", "resultado": resultado})

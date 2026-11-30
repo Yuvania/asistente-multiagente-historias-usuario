@@ -1,6 +1,7 @@
 """Conocimiento en Azure (AI Search + Azure OpenAI) con un servidor falso: sin red."""
 from __future__ import annotations
 
+import hashlib
 import json
 
 import httpx
@@ -262,4 +263,24 @@ def test_al_cambiar_a_azure_la_huella_obliga_a_recargar(monkeypatch, tmp_path):
     assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "sin_cambios"}
     monkeypatch.setenv("BUSCADOR_CONOCIMIENTO", "azure")
     assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "cargada"}
-    assert repositorio.huella["repositorio"] == "azure:repo-1"
+    assert repositorio.huella["repositorio"] == hashlib.sha256(b"azure:repo-1").hexdigest()
+    assert len(repositorio.huella["repositorio"]) == 64  # cabe en la columna huella (String(64))
+    assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "sin_cambios"}
+
+
+def test_si_azure_limita_espera_y_reintenta(monkeypatch):
+    espera: list[float] = []
+    monkeypatch.setattr("agentes.conocimiento.azure_service.time.sleep", espera.append)
+    falso = AzureFalso()
+    contador = {"n": 0}
+
+    def con_limite(request):
+        if request.url.path.endswith("/embeddings") and contador["n"] < 2:
+            contador["n"] += 1
+            return httpx.Response(429, headers={"retry-after-ms": "1500"}, json={})
+        return falso(request)
+
+    servicio = ConocimientoAzureService(_configuracion(), cliente=httpx.Client(transport=httpx.MockTransport(con_limite)))
+    servicio.create_vector_store(namespace="glosario").add_documents(
+        [_documento("glosario", "G-1", "uno")], ids=["glosario:G-1"])
+    assert espera == [1.5, 1.5] and len(falso.documento) == 1
