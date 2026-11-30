@@ -193,9 +193,10 @@ def listar_usuario(request: Request, busqueda: Annotated[str, Query(max_length=1
 
 @router.post("/mantenimiento/usuarios", status_code=status.HTTP_201_CREATED,
              dependencies=[requiere_accion(ACCION.USUARIO_ADMINISTRAR)])
-def crear_usuario(body: UsuarioNuevo, request: Request) -> dict[str, Any]:
+def crear_usuario(body: UsuarioNuevo, request: Request,
+                  actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> dict[str, Any]:
     _exigir_local(request)
-    return _seguridad(request).crear_usuario(body.usuario, body.nombre, body.clave, body.roles)
+    return _seguridad(request).crear_usuario(body.usuario, body.nombre, body.clave, body.roles, autor=actual)
 
 
 @router.put("/mantenimiento/usuarios/{usuario_id}", dependencies=[requiere_accion(ACCION.USUARIO_ADMINISTRAR)])
@@ -208,7 +209,7 @@ def actualizar_usuario(
     if body.clave:
         _exigir_local(request)
     return _seguridad(request).actualizar_usuario(
-        usuario_id, nombre=body.nombre, activo=body.activo, clave=body.clave, lista_rol_id=body.roles)
+        usuario_id, nombre=body.nombre, activo=body.activo, clave=body.clave, lista_rol_id=body.roles, autor=actual)
 
 
 @router.get("/mantenimiento/roles", dependencies=[requiere_accion(ACCION.MANTENIMIENTO_VER)])
@@ -218,17 +219,25 @@ def listar_rol(request: Request) -> list[dict[str, Any]]:
 
 @router.post("/mantenimiento/roles", status_code=status.HTTP_201_CREATED,
              dependencies=[requiere_accion(ACCION.ROL_ADMINISTRAR)])
-def crear_rol(body: RolDatos, request: Request) -> dict[str, Any]:
-    return _seguridad(request).crear_rol(body.nombre or "", body.descripcion or "", body.acciones or [])
+def crear_rol(body: RolDatos, request: Request,
+              actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> dict[str, Any]:
+    return _seguridad(request).crear_rol(body.nombre or "", body.descripcion or "", body.acciones or [], autor=actual)
 
 
 @router.put("/mantenimiento/roles/{rol_id}", dependencies=[requiere_accion(ACCION.ROL_ADMINISTRAR)])
-def actualizar_rol(rol_id: str, body: RolDatos, request: Request) -> dict[str, Any]:
+def actualizar_rol(rol_id: str, body: RolDatos, request: Request,
+                   actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> dict[str, Any]:
     return _seguridad(request).actualizar_rol(
-        rol_id, nombre=body.nombre, descripcion=body.descripcion, lista_accion=body.acciones)
+        rol_id, nombre=body.nombre, descripcion=body.descripcion, lista_accion=body.acciones, autor=actual)
 
 
 @router.delete("/mantenimiento/roles/{rol_id}", status_code=status.HTTP_204_NO_CONTENT,
                dependencies=[requiere_accion(ACCION.ROL_ADMINISTRAR)])
-def eliminar_rol(rol_id: str, request: Request) -> None:
-    _seguridad(request).eliminar_rol(rol_id)
+def eliminar_rol(rol_id: str, request: Request, actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> None:
+    _seguridad(request).eliminar_rol(rol_id, autor=actual)
+
+
+@router.get("/seguridad/bitacora", dependencies=[requiere_accion(ACCION.SEGURIDAD_BITACORA_VER)])
+def listar_bitacora(request: Request) -> list[dict[str, Any]]:
+    """Quién cambió qué en usuarios, roles y acciones (lo más reciente primero, hasta 300)."""
+    return _seguridad(request).listar_bitacora()

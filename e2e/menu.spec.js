@@ -49,7 +49,7 @@ test.describe('Menú principal', { tag: '@inicio-sesion' }, () => {
     }
     const contenedor = movil ? page.getByRole('dialog', { name: 'Más opciones' }) : page.getByRole('navigation', { name: 'Menú principal' });
     const seguridad = contenedor.getByRole('group', { name: 'Seguridad' });
-    await expect(seguridad.getByRole('link')).toHaveText(['Usuarios', 'Roles y acciones']);
+    await expect(seguridad.getByRole('link')).toHaveText(['Usuarios', 'Roles y acciones', 'Bitácora de seguridad']);
     await seguridad.getByRole('link', { name: 'Roles y acciones' }).click();
     await expect(page).toHaveURL(/\/seguridad\/roles$/);
     await expect(page.getByRole('navigation', { name: 'Está en' })).toHaveText(/^\s*Seguridad\s*›\s*Roles y acciones\s*$/);

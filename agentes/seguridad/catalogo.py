@@ -26,7 +26,7 @@ class Accion:
 MODULO_HISTORIA = "Historias de usuario"
 MODULO_CAMBIO = "Cambios a historias aprobadas"
 MODULO_LECCION = "Lecciones aprendidas"
-MODULO_MANTENIMIENTO = "Mantenimiento"
+MODULO_SEGURIDAD = "Seguridad"
 MODULO_PRUEBA = "Pruebas automatizadas"
 MODULO_METRICA = "Métricas"
 
@@ -46,9 +46,11 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("cambio.decidir", "Decidir sobre un cambio", MODULO_CAMBIO),
     Accion("leccion.ver", "Acceder a Lecciones aprendidas", MODULO_LECCION),
     Accion("leccion.decidir", "Aprobar o rechazar lecciones", MODULO_LECCION),
-    Accion("mantenimiento.ver", "Acceder a Mantenimiento", MODULO_MANTENIMIENTO),
-    Accion("usuario.administrar", "Crear usuarios y asignarles roles", MODULO_MANTENIMIENTO),
-    Accion("rol.administrar", "Crear roles y asignarles acciones", MODULO_MANTENIMIENTO),
+    # El código «mantenimiento.ver» se conserva (ya está asignado a roles); hoy abre el menú Seguridad.
+    Accion("mantenimiento.ver", "Acceder a Seguridad (usuarios y roles)", MODULO_SEGURIDAD),
+    Accion("usuario.administrar", "Crear usuarios y asignarles roles", MODULO_SEGURIDAD),
+    Accion("rol.administrar", "Crear roles y asignarles acciones", MODULO_SEGURIDAD),
+    Accion("seguridad.bitacora_ver", "Ver la bitácora de seguridad", MODULO_SEGURIDAD),
     Accion("prueba.ver", "Acceder a Pruebas automatizadas", MODULO_PRUEBA),
     Accion("prueba.ejecutar", "Ejecutar pruebas automatizadas", MODULO_PRUEBA),
     Accion("metrica.ver", "Ver el consumo del modelo (tokens y costo)", MODULO_METRICA),
@@ -65,7 +67,7 @@ def accion_de(codigo: str) -> Accion:
     return _POR_CODIGO[codigo]
 
 
-# Roles con los que arranca una base nueva. Después se administran en Mantenimiento.
+# Roles con los que arranca una base nueva. Después se administran en Seguridad › Roles y acciones.
 ROL_ADMINISTRADOR = "Administrador"
 LISTA_ROL_INICIAL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     (ROL_ADMINISTRADOR, "Administra usuarios y roles; tiene todas las acciones.", tuple(sorted(CODIGO_ACCION))),

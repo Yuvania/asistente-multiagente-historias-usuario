@@ -3,7 +3,8 @@
 El navegador manda la historia completa, pero hay campos que no le corresponden:
 
 - **Autor y fechas.** «Creada por» y «creada el» son los de la primera versión guardada; «modificada por» es
-  la persona de la sesión y «modificada el», el día en que el servidor la guarda.
+  la persona de la sesión y «modificada el», el día en que el servidor la guarda. ``createdById`` guarda el
+  usuario que la creó: con él se aplica la separación de funciones (quien crea no aprueba).
 - **Estado «aprobada».** Solo la aprobación del Product Owner deja una HU aprobada, y esa aprobación queda en
   el Repositorio de HU. Si la HU no está ahí, el navegador no puede marcarla como aprobada; si está, sigue
   aprobada aunque el navegador mande otro estado. «Firmada» no se guarda: sale de sus documentos.
@@ -38,6 +39,7 @@ def campos_del_servidor(
     nombre: str,
     aprobada_en: str | None,
     fecha: str | None = None,
+    usuario_id: str | None = None,
 ) -> dict[str, Any]:
     """La historia que se guarda: la del navegador con el autor, las fechas y el estado que fija el servidor.
 
@@ -47,12 +49,17 @@ def campos_del_servidor(
     fecha = fecha or hoy()
     nombre = (nombre or "").strip()[:60] or SIN_IDENTIFICAR
     resultado = dict(datos)
+    resultado.pop("createdById", None)
     if previa:
         resultado["createdBy"] = previa.get("createdBy") or nombre
         resultado["createdAt"] = previa.get("createdAt") or fecha
+        if previa.get("createdById"):
+            resultado["createdById"] = previa["createdById"]
     else:
         resultado["createdBy"] = nombre
         resultado["createdAt"] = fecha
+        if usuario_id:
+            resultado["createdById"] = usuario_id
     resultado["updatedBy"] = nombre
     resultado["updatedAt"] = fecha
 

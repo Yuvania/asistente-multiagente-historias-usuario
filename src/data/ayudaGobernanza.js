@@ -125,7 +125,7 @@ export const POLITICA_USO = [
     titulo: 'Necesitan a una persona',
     texto: 'Lo que cambia algo o se da por confirmado.',
     puntos: [
-      'Aprobar, devolver o rechazar una historia (Product Owner).',
+      'Aprobar, devolver o rechazar una historia (Product Owner). Quien inició la historia no la aprueba: la aprueba otra persona (separación de funciones, validada en el servidor).',
       'Responder las preguntas y decidir el impacto (Negocio).',
       'Aceptar un cambio sobre una historia aprobada y aprobar lecciones.',
       'Seguir cuando un agente tiene baja confianza.',

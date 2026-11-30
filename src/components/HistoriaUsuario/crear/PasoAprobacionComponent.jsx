@@ -104,6 +104,7 @@ export const PasoAprobacionComponent = () => {
               busy={workflowBusy}
               error={workflowError}
               canSubmit={confirmAnonymized}
+              creadorId={workflowResponse.guardado?.creado_por_usuario}
             />
           </>
         ) : workflowResponse?.interrupt?.kind === 'po_approval' && workflowStoryEdited ? (

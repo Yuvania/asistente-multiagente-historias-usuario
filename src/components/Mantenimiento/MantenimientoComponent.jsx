@@ -5,9 +5,10 @@ import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
 import { UsuariosMantenimientoComponent } from './UsuariosMantenimientoComponent';
 import { RolesMantenimientoComponent } from './RolesMantenimientoComponent';
+import { BitacoraSeguridadComponent } from './BitacoraSeguridadComponent';
 
-// Mantenimiento › Seguridad: a los usuarios se les asignan o quitan roles y a los roles se les asignan o quitan
-// acciones. Son dos opciones del menú (Usuarios, y Roles y acciones) que comparten la carga de roles y acciones.
+// Seguridad: a los usuarios se les asignan o quitan roles y a los roles se les asignan o quitan acciones. Son
+// opciones del menú Seguridad (Usuarios, Roles y acciones, y la Bitácora) que comparten la carga de roles y acciones.
 // Las acciones salen del catálogo del backend: una acción nueva aparece aquí sin tocar esta pantalla.
 const useSeguridad = () => {
   const { seguridad } = useSesion();
@@ -68,6 +69,17 @@ export const MantenimientoRolesComponent = () => {
     <PaginaSeguridad titulo="Roles y acciones" descripcion="Elija un rol y marque las acciones que permite. Un cambio aplica de inmediato."
       seguridad={seguridad} error={error}>
       <RolesMantenimientoComponent listaRol={listaRol} listaAccion={listaAccion} alCambiar={cargarRol} />
+    </PaginaSeguridad>
+  );
+};
+
+export const SeguridadBitacoraComponent = () => {
+  const { seguridad } = useSesion();
+  return (
+    <PaginaSeguridad titulo="Bitácora de seguridad"
+      descripcion="Quién creó usuarios, cambió roles o acciones, o desactivó a alguien, y cuándo. No se edita ni se borra."
+      seguridad={seguridad} error="">
+      <BitacoraSeguridadComponent />
     </PaginaSeguridad>
   );
 };

@@ -5,18 +5,25 @@ import { AlertaConfianzaComponent, puedeResponder, registroInterrupcion, textoDe
 import { useSesion } from '../Sesion/SesionContext';
 import { sesionApi } from '../../services/seguridadApi';
 import { useConfirmacion } from './ConfirmacionComponent';
+import { ACCION } from '../../config/acciones';
 
 // Formulario genérico de intervención humana. Qué campos muestra y qué respuesta arma lo decide el
 // registro de interrupciones (src/flujo/interrupciones.jsx) según el tipo que manda el backend.
+// creadorId: quién inició la historia. Con la seguridad activa, esa persona no la aprueba (separación de
+// funciones; el servidor también lo valida): puede devolverla o rechazarla.
 export const WorkflowInterruptionForm = ({
-  interrupt, onResume, busy = false, error = '', canSubmit = true, borrador = {}, onSaveDraft,
+  interrupt, onResume, busy = false, error = '', canSubmit = true, borrador = {}, onSaveDraft, creadorId = null,
 }) => {
   // Las respuestas escritas en otra sesión y guardadas sin enviar empiezan cargadas.
   const [valor, setValor] = useState(() => ({ answers: { ...borrador }, decision: '', reason: '', lessonDecisions: {} }));
   const [draftNotice, setDraftNotice] = useState('');
   const [validationError, setValidationError] = useState('');
   const confirmar = useConfirmacion();
-  const { puede, seguridad } = useSesion();
+  const { puede: puedeSesion, seguridad, usuario } = useSesion();
+  const esSuHistoria = Boolean(seguridad && creadorId && usuario?.id === creadorId && interrupt?.kind === 'po_approval');
+  const puede = esSuHistoria
+    ? (accion) => accion !== ACCION.HISTORIA_APROBAR && puedeSesion(accion)
+    : puedeSesion;
   const tipo = interrupt ? registroInterrupcion[interrupt.kind] : null;
   const permitido = !tipo || puedeResponder(tipo, puede);
   const [listaAprobador, setListaAprobador] = useState([]);
@@ -80,6 +87,11 @@ export const WorkflowInterruptionForm = ({
       {/* Escalado por baja confianza: si el agente no estaba seguro, la persona lo ve en la decisión que le toca. */}
       {interrupt.kind !== 'baja_confianza' && (
         <AlertaConfianzaComponent lista={interrupt.payload?.alerta_confianza ?? []} titulo="Revise con cuidado: un agente tiene baja confianza" />
+      )}
+      {esSuHistoria && (
+        <AlertaComponent type="info" title="La aprueba otra persona">
+          Usted inició esta historia, así que la debe aprobar otra persona con el rol de Product Owner. Puede devolverla o rechazarla.
+        </AlertaComponent>
       )}
       <Campos interrupt={interrupt} valor={valor} cambiar={cambiar} puede={puede} />
 

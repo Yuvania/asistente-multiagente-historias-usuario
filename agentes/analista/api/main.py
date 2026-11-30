@@ -10,7 +10,8 @@ from fastapi import FastAPI
 
 from agentes.analista.api.acceso import credenciales_desde_entorno
 from agentes.analista.api.errors import install_error_handlers
-from agentes.analista.api.estaticos import montar_frontend
+from agentes.analista.api.cabeceras import CabecerasSeguridadMiddleware
+from agentes.analista.api.estaticos import carpeta_frontend, montar_frontend
 from agentes.analista.api.routes.conversations import router as conversations_router
 from agentes.analista.api.routes.health import router as health_router
 from agentes.analista.api.routes.historias import router as historias_router
@@ -155,6 +156,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 install_error_handlers(app)
+# Cabeceras de seguridad en todas las respuestas y la política de contenido (CSP) en la interfaz.
+_carpeta_interfaz = carpeta_frontend()
+app.add_middleware(CabecerasSeguridadMiddleware,
+                   index_html=_carpeta_interfaz / "index.html" if _carpeta_interfaz else None)
 app.include_router(health_router, prefix="/api/analista", tags=["health"])
 app.include_router(conversations_router, prefix="/api/analista", tags=["conversations"])
 app.include_router(repositorio_router, prefix="/api/analista", tags=["repositorio"])

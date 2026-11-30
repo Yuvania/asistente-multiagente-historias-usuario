@@ -28,7 +28,7 @@ Proyecto desarrollado para el curso de Inteligencia Artificial de Cenfotec. El d
 - **Acciones sobre una HU:** consulta, edición, solicitud de cambio, descarga en Word o PDF con plantilla configurable y eliminación.
 - **Roles, acciones y Mantenimiento:** inicio de sesión por usuario; cada rol tiene sus acciones (por ejemplo, solo el Product Owner aprueba) y se administran en la pestaña Mantenimiento.
 - **Notificaciones:** una sola lista con la categoría de cada notificación (Por aprobar, Cambio por decidir, Devuelta, Rechazada, Aprobada) y filtros. El Product Owner ve lo que espera su aprobación; quien creó la historia ve si fue aprobada, devuelta con su motivo o rechazada. El aviso por Teams está preparado pero apagado hasta configurarlo (ver DESPLIEGUE.md).
-- **Menú con propósito:** Inicio, Notificaciones, Historias de usuario (con «Nueva historia» en el listado), Seguridad (Usuarios, Roles y acciones), Mantenimiento (Pruebas automatizadas, Consumo del modelo, Observabilidad) y Ayuda. En móvil: Inicio, Avisos, Historias y «Más».
+- **Menú con propósito:** Inicio, Notificaciones, Historias de usuario (con «Nueva historia» en el listado), Seguridad (Usuarios, Roles y acciones, Bitácora de seguridad), Mantenimiento (Pruebas automatizadas, Consumo del modelo, Observabilidad) y Ayuda. En móvil: Inicio, Avisos, Historias y «Más».
 - **Pruebas automatizadas:** en Mantenimiento › Pruebas automatizadas, para ejecutar las pruebas de Playwright (web, tablet y móvil) en GitHub Actions y ver sus resultados, con evidencias en GitHub.
 - **Ayuda integrada** con el flujo, la arquitectura (qué hace cada opción del menú, cómo viaja una consulta entre los agentes, cómo corren las pruebas, los agentes y las tecnologías) y los temas pendientes de definición.
 
@@ -211,6 +211,8 @@ La aplicación completa (interfaz, backend y OpenCode) se publica como un único
 - Los secretos se configuran únicamente en el panel de Render o en el `.env` local; nunca se versionan ni se envían al navegador.
 - Las fuentes de conocimiento y el código de ejemplo son ficticios o anonimizados. La interfaz solicita anonimizar los datos personales antes de ingresarlos.
 - Los agentes tratan las minutas, el código y los resultados de las herramientas como contenido no confiable y no siguen instrucciones contenidas en ellos.
+- Identidad con Microsoft Entra ID (`AUTENTICACION=entra`): la contraseña y la verificación en dos pasos las pide Microsoft; la aplicación decide los roles y las acciones. Ver [DESPLIEGUE.md](DESPLIEGUE.md#inicio-de-sesión-con-microsoft-entra-id).
+- El servidor decide el autor y el estado aprobado de cada historia, quien inicia una historia no la aprueba, y cada cambio de usuarios, roles y acciones queda en la bitácora de seguridad.
 
 ## Documentación adicional
 

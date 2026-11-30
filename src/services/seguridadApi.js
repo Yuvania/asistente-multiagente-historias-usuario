@@ -20,4 +20,6 @@ export const mantenimientoApi = Object.freeze({
   crearRol: (datos) => request('/mantenimiento/roles', { method: 'POST', body: datos }),
   actualizarRol: (id, datos) => request(`/mantenimiento/roles/${encodeURIComponent(id)}`, { method: 'PUT', body: datos }),
   eliminarRol: (id) => request(`/mantenimiento/roles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  // Quién cambió qué en usuarios, roles y acciones (solo lectura).
+  listarBitacora: ({ signal } = {}) => request('/seguridad/bitacora', { signal }),
 });

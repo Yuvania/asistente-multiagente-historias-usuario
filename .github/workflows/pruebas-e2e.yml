@@ -42,6 +42,7 @@ on:
           - seguridad
           - usuarios
           - roles
+          - bitacora-seguridad
           - mantenimiento
           - pruebas
           - consumo

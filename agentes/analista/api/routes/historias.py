@@ -69,7 +69,8 @@ def guardar(
     nombre = usuario.get("nombre") if seguridad_activa(request) else (usuario.get("nombre") or datos.get("updatedBy"))
     try:
         datos = campos_del_servidor(datos, previa=repositorio.obtener_historia(historia_id), nombre=nombre or "",
-                                    aprobada_en=repositorio.aprobada_en(historia_id))
+                                    aprobada_en=repositorio.aprobada_en(historia_id),
+                                    usuario_id=usuario.get("id") if seguridad_activa(request) else None)
     except EstadoNoPermitidoError as error:
         raise WorkflowApiError(ErrorCode.PERMISO_DENEGADO, str(error), status_code=403) from error
     servicio = servicio_documento(request)

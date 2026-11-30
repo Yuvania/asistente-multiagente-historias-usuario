@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowInterruptionForm } from '../WorkflowInterruptionForm.jsx';
 import { ConfirmacionProvider } from '../ConfirmacionComponent.jsx';
+import { SesionProvider } from '../../Sesion/SesionContext.jsx';
+import { sesionApi } from '../../../services/seguridadApi.js';
+import { ACCION } from '../../../config/acciones.js';
 
 // El formulario confirma con el modal de la aplicación.
 const conModal = (elemento) => <ConfirmacionProvider>{elemento}</ConfirmacionProvider>;
@@ -39,6 +42,26 @@ describe('WorkflowInterruptionForm', () => {
       interrupt_id: 'business-42',
       response: { answers: [{ question_id: 'q1', answer: '12 meses' }] },
     });
+  });
+
+  it('quien inició la historia no ve «Aprobar» y se le explica que la aprueba otra persona', async () => {
+    const usuario = { id: 'u-po', nombre: 'Ana', activo: true, roles: [],
+      acciones: [ACCION.HISTORIA_APROBAR, ACCION.HISTORIA_DEVOLVER, ACCION.HISTORIA_RECHAZAR] };
+    vi.mocked(sesionApi.leer).mockResolvedValueOnce({ seguridad: true, usuario, autenticacion: 'local' });
+    const formulario = (creadorId) => (
+      <SesionProvider>
+        <WorkflowInterruptionForm interrupt={{ interrupt_id: 'po-9', kind: 'po_approval', payload: {} }} onResume={vi.fn()} creadorId={creadorId} />
+      </SesionProvider>
+    );
+    const { rerender } = render(formulario('u-po'));
+    expect(await screen.findByText(/la debe aprobar otra persona/)).toBeInTheDocument();
+    const opciones = () => within(screen.getByLabelText('Decisión')).getAllByRole('option').map((opcion) => opcion.value);
+    expect(opciones()).not.toContain('aprobar');
+    expect(opciones()).toContain('devolver_analista');
+
+    rerender(formulario('u-analista'));
+    expect(screen.queryByText(/la debe aprobar otra persona/)).not.toBeInTheDocument();
+    expect(opciones()).toContain('aprobar');
   });
 
   it('requires explicit PO approval confirmation and supports return with a reason', async () => {

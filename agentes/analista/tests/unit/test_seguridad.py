@@ -122,7 +122,7 @@ def test_api_pide_sesion_y_respeta_acciones(repositorio):
     assert cliente.get("/api/analista/historias", headers=luis).status_code == 200
     negado = cliente.get("/api/analista/mantenimiento/usuarios", headers=luis)
     assert negado.status_code == 403
-    assert "Acceder a Mantenimiento" in negado.json()["error"]["message"]
+    assert "Acceder a Seguridad" in negado.json()["error"]["message"]
 
     acciones = cliente.get("/api/analista/mantenimiento/acciones", headers=admin).json()
     assert {a["codigo"] for a in acciones} == CODIGO_ACCION
@@ -170,3 +170,33 @@ def test_el_catalogo_del_frontend_es_el_mismo_del_backend():
     archivo = Path(__file__).resolve().parents[4] / "src" / "config" / "acciones.js"
     codigos = set(re.findall(r":\s*'([a-z_]+\.[a-z_]+)'", archivo.read_text(encoding="utf-8")))
     assert codigos == CODIGO_ACCION, "src/config/acciones.js debe tener los mismos códigos que agentes/seguridad/catalogo.py"
+
+
+def test_la_bitacora_registra_quien_cambio_que_en_usuarios_y_roles(repositorio):
+    cliente = _app(repositorio)
+    admin = _entrar(cliente, "admin", "clave-inicial-1")
+    consulta, po = _rol(repositorio, "Consulta"), _rol(repositorio, "Product Owner")
+    creado = cliente.post("/api/analista/mantenimiento/usuarios", headers=admin, json={
+        "usuario": "luis", "nombre": "Luis Vega", "clave": "clave-luis-1", "roles": [consulta["id"]]}).json()
+    cliente.put(f"/api/analista/mantenimiento/usuarios/{creado['id']}", headers=admin,
+                json={"roles": [po["id"]], "clave": "clave-nueva-123", "activo": False})
+    cliente.put(f"/api/analista/mantenimiento/roles/{consulta['id']}", headers=admin,
+                json={"acciones": ["historia.ver"]})
+
+    bitacora = cliente.get("/api/analista/seguridad/bitacora", headers=admin).json()
+    por_evento = {}
+    for item in bitacora:  # lo más reciente primero
+        por_evento.setdefault(item["evento"], item)
+    assert por_evento["usuario_roles"]["detalle"] == "Roles: + Product Owner; − Consulta."
+    assert por_evento["usuario_roles"]["autor"] == "Administrador"
+    assert por_evento["usuario_clave"]["objetivo"] == "Luis Vega"
+    assert "clave-nueva" not in str(bitacora)  # nunca la contraseña
+    assert por_evento["usuario_estado"]["detalle"] == "Desactivado."
+    assert por_evento["rol_cambio"]["detalle"] == "Acciones: − Acceder a Lecciones aprendidas."
+    assert por_evento["usuario_alta"]["detalle"].startswith("Usuario «luis»")
+
+    marta_creada = cliente.post("/api/analista/mantenimiento/usuarios", headers=admin, json={
+        "usuario": "marta", "nombre": "Marta", "clave": "clave-marta-1", "roles": [po["id"]]})
+    marta = _entrar(cliente, "marta", "clave-marta-1")
+    assert marta_creada.status_code == 201
+    assert cliente.get("/api/analista/seguridad/bitacora", headers=marta).status_code == 403

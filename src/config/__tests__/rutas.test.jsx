@@ -23,7 +23,7 @@ describe('registro de pantallas', () => {
   it('Seguridad agrupa usuarios y roles; Mantenimiento, pruebas, consumo y observabilidad; solo lo permitido', () => {
     const listaGrupo = listaOpcionMenu().filter((opcion) => opcion.tipo === 'grupo');
     expect(listaGrupo.map((grupo) => [grupo.etiqueta, grupo.listaOpcion.map((opcion) => opcion.etiqueta)])).toEqual([
-      ['Seguridad', ['Usuarios', 'Roles y acciones']],
+      ['Seguridad', ['Usuarios', 'Roles y acciones', 'Bitácora de seguridad']],
       ['Mantenimiento', ['Pruebas automatizadas', 'Consumo del modelo', 'Observabilidad']],
     ]);
     const soloPruebas = listaOpcionMenu((accion) => !accion || accion === ACCION.PRUEBA_VER);

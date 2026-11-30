@@ -44,4 +44,17 @@ test.describe('Seguridad', { tag: '@seguridad' }, () => {
     await expect(editor.getByLabel('Ejecutar pruebas automatizadas')).toBeVisible();
     await expect(editor.getByText('historia.aprobar')).toHaveCount(0);
   });
+
+  test('la bitácora de seguridad dice quién cambió qué', { tag: '@bitacora-seguridad' }, async ({ page }) => {
+    await page.route('**/api/analista/seguridad/bitacora', (route) => route.fulfill({ status: 200, json: [{
+      id: 'b-1', fecha: '2030-01-02T15:30:00.000+00:00', autor_id: 'usuario-admin-e2e', autor: 'Administración de prueba',
+      evento: 'usuario_roles', objetivo: 'Product Owner de prueba', detalle: 'Roles: + Product Owner; − Consulta.',
+    }] }));
+    await page.goto('/seguridad/bitacora', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Bitácora de seguridad' })).toBeVisible();
+    const tabla = page.getByRole('table', { name: 'Bitácora de seguridad' });
+    await expect(tabla.getByText('Roles cambiados')).toBeVisible();
+    await expect(tabla.getByText('Roles: + Product Owner; − Consulta.')).toBeVisible();
+    await expect(tabla.getByText('usuario_roles')).toHaveCount(0);
+  });
 });

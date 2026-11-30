@@ -246,8 +246,11 @@ export const OPCION_MENU = [
     titulo: 'Seguridad',
     texto: 'Quién entra y qué puede hacer. El menú tiene como máximo dos niveles: Seguridad › la opción.',
     puntos: [
-      'Usuarios: a cada persona se le asignan sus roles.',
+      'Usuarios: a cada persona se le asignan sus roles. Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.',
       'Roles y acciones: a cada rol se le marcan sus acciones, por ejemplo Aprobar historia.',
+      'Bitácora de seguridad: quién creó usuarios, cambió roles o acciones, cambió una contraseña o desactivó a alguien, y cuándo. No se edita ni se borra.',
+      'Quien inicia una historia no la aprueba: la aprueba otra persona con el rol de Product Owner.',
+      'Cerrar sesión cierra todas las sesiones abiertas de la persona (y, con Microsoft, también la de Microsoft).',
     ],
   },
   {
@@ -286,10 +289,6 @@ export const TECNOLOGIAS = [
 ];
 
 export const PENDIENTES = [
-  {
-    titulo: 'Bitácora de seguridad',
-    texto: 'Ya hay inicio de sesión por usuario, roles y acciones (pestaña Mantenimiento). Falta registrar quién asignó o quitó cada rol o acción y cuándo, para auditoría.',
-  },
   {
     titulo: 'Avisos fuera de la aplicación',
     texto: 'Ya existen Notificaciones en la aplicación. El mensaje por Teams al Product Owner está preparado y se activa con la variable TEAMS_WEBHOOK_URL cuando el equipo lo decida. Falta elegir un aprobador específico cuando haya varios Product Owner y, si se quiere, sumar el aviso por correo.',
@@ -442,7 +441,7 @@ export const PRODUCCION_ARQUITECTURA = [
   'Agentes en segundo plano: la API responde al instante, los flujos esperan en una cola (2 a la vez) y el avance se ve en vivo (SSE, con respaldo por consulta). Nadie tiene que quedarse mirando la pantalla.',
   'Resiliencia: presupuesto de tokens por agente, reintentos automáticos solo para fallos pasajeros, un tiempo máximo para dejar de insistir, aviso a quien creó la historia y fiabilidad por agente en Consumo del modelo.',
   'Secretos: ninguno en el código; las sesiones se firman con SESION_SECRETO propio, el token de GitHub avisa 14 días antes de vencer y las acciones de los workflows están fijadas por su commit.',
-  'Seguridad: inicio de sesión por usuario y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
+  'Seguridad: inicio de sesión con Microsoft Entra ID (o usuario y contraseña en desarrollo) y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; el servidor decide el autor y el estado aprobada de cada historia; quien inicia una historia no la aprueba; sesión en cookie HttpOnly, cabeceras de seguridad (CSP, HSTS) y bitácora de seguridad; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
   'Configuración por entorno y despliegue en contenedor: las claves y direcciones no están en el código.',
   'Calidad: pruebas de backend, frontend y de extremo a extremo en la integración continua, más las pruebas de estructura.',
 ];

@@ -67,6 +67,8 @@ LISTA_ALCANCE: tuple[Alcance, ...] = (
     Alcance("seguridad", "Todo Seguridad", "Usuarios, roles y las acciones que permiten.", "@seguridad", "seguridad"),
     Alcance("usuarios", "Usuarios", "Usuarios y sus roles.", "@usuarios", "seguridad"),
     Alcance("roles", "Roles y acciones", "Roles y las acciones que permiten, con nombres legibles.", "@roles", "seguridad"),
+    Alcance("bitacora-seguridad", "Bitácora de seguridad", "Quién cambió qué en usuarios, roles y acciones; su permiso.",
+            "@bitacora-seguridad", "seguridad"),
     Alcance("mantenimiento", "Todo Mantenimiento", "Pruebas automatizadas, consumo del modelo y observabilidad.",
             "@mantenimiento", "mantenimiento"),
     Alcance("pruebas", "Pruebas automatizadas", "El propio tablero de ejecuciones.", "@pruebas", "mantenimiento"),

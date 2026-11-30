@@ -15,7 +15,9 @@ import { EditarHistoriaUsuarioComponent } from '../components/HistoriaUsuario/Ed
 import { ListaHabilidadComponent } from '../components/Habilidad/ListaHabilidadComponent';
 import { AyudaComponent } from '../components/Ayuda/AyudaComponent';
 import { ListaLeccionComponent } from '../components/Leccion/ListaLeccionComponent';
-import { MantenimientoRolesComponent, MantenimientoUsuariosComponent } from '../components/Mantenimiento/MantenimientoComponent';
+import {
+  MantenimientoRolesComponent, MantenimientoUsuariosComponent, SeguridadBitacoraComponent,
+} from '../components/Mantenimiento/MantenimientoComponent';
 import { NotificacionesComponent } from '../components/Notificaciones/NotificacionesComponent';
 import { PruebasComponent } from '../components/Pruebas/PruebasComponent';
 import { ResultadoPruebaComponent } from '../components/Pruebas/ResultadoPruebaComponent';
@@ -34,7 +36,7 @@ export const listaGrupoMenu = Object.freeze([
   {
     id: 'seguridad',
     etiqueta: 'Seguridad',
-    titulo: 'Usuarios, roles y las acciones que permiten',
+    titulo: 'Usuarios, roles, las acciones que permiten y la bitácora de cambios',
     icono: ShieldCheck,
     orden: 70,
   },
@@ -104,6 +106,12 @@ export const listaRuta = Object.freeze([
     componente: MantenimientoRolesComponent,
     accion: ACCION.MANTENIMIENTO_VER,
     menu: { etiqueta: 'Roles y acciones', corta: 'Roles', titulo: 'Roles y las acciones que permiten', orden: 72, grupo: 'seguridad' },
+  },
+  {
+    ruta: 'seguridad/bitacora',
+    componente: SeguridadBitacoraComponent,
+    accion: ACCION.SEGURIDAD_BITACORA_VER,
+    menu: { etiqueta: 'Bitácora de seguridad', corta: 'Bitácora', titulo: 'Quién cambió qué en usuarios, roles y acciones', orden: 73, grupo: 'seguridad' },
   },
   {
     ruta: 'mantenimiento/pruebas',

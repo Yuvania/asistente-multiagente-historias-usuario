@@ -20,6 +20,7 @@ vi.mock('../services/seguridadApi.js', () => ({
     crearRol: vi.fn(),
     actualizarRol: vi.fn(),
     eliminarRol: vi.fn(),
+    listarBitacora: vi.fn(async () => []),
   },
 }));
 
