@@ -365,10 +365,18 @@ class LangfuseCheck(ContractModel):
     status: CheckStatus
 
 
+class AlmacenamientoCheck(ContractModel):
+    """Documentos de la HU: «disabled» si faltan las variables ALMACENAMIENTO_*. No se consulta al proveedor:
+    cada consulta de salud gastaría una transacción del plan gratuito."""
+
+    status: CheckStatus
+
+
 class HealthChecks(ContractModel):
     opencode: OpenCodeCheck
     mcp: McpCheck
     langfuse: LangfuseCheck
+    almacenamiento: AlmacenamientoCheck = AlmacenamientoCheck(status=CheckStatus.DISABLED)
 
 
 class HealthResponse(ContractModel):

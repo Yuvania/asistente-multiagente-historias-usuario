@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 
 from agentes.analista.api.sesion import ruta_publica
 from agentes.analista.core.models import (
+    AlmacenamientoCheck,
     CheckStatus,
     HealthChecks,
     HealthResponse,
@@ -104,7 +105,11 @@ async def health(request: Request) -> HealthResponse:
         logger.warning("No se pudo verificar el registro de herramientas MCP", exc_info=True)
 
     langfuse_check = LangfuseCheck(status=CheckStatus(state.observability.health_status))
-    checks = HealthChecks(opencode=opencode_check, mcp=mcp_check, langfuse=langfuse_check)
+    documentos = getattr(state, "documentos", None)
+    almacenamiento_check = AlmacenamientoCheck(
+        status=CheckStatus.OK if documentos is not None and documentos.configurado else CheckStatus.DISABLED)
+    checks = HealthChecks(opencode=opencode_check, mcp=mcp_check, langfuse=langfuse_check,
+                          almacenamiento=almacenamiento_check)
     if prompt_status == CheckStatus.UNAVAILABLE or opencode_check.status == CheckStatus.UNAVAILABLE or mcp_check.status == CheckStatus.UNAVAILABLE:
         status = HealthStatus.UNAVAILABLE
     elif restart_required or langfuse_check.status != CheckStatus.OK:

@@ -222,6 +222,8 @@ async def test_health_reports_degraded_without_langfuse_and_checks_contracts(api
     assert body["checks"]["opencode"]["rejection_reason"] is None
     assert body["checks"]["mcp"]["status"] == "ok"
     assert body["checks"]["langfuse"]["status"] == "disabled"
+    # Sin las variables ALMACENAMIENTO_* los documentos quedan desactivados; no se consulta al proveedor.
+    assert body["checks"]["almacenamiento"]["status"] == "disabled"
 
 
 @pytest.mark.asyncio

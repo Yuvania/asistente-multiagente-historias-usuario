@@ -120,9 +120,11 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
                 <td data-etiqueta="Tipo">HU generada</td>
                 <td data-etiqueta="Revisión">{etiquetaRevision(story)}</td>
                 <td data-etiqueta="Subido">Se arma al descargar</td>
-                <td className="documentos__botones">
-                  <BotonComponent size="sm" variant="secondary" icon={FileType2} onClick={() => accion(() => descargarWord(story))}>Word</BotonComponent>
-                  <BotonComponent size="sm" variant="secondary" icon={FileText} onClick={() => accion(() => descargarPdf(story))}>PDF</BotonComponent>
+                <td className="documentos__celda-botones">
+                  <div className="documentos__botones">
+                    <BotonComponent size="sm" variant="secondary" icon={FileType2} onClick={() => accion(() => descargarWord(story))}>Word</BotonComponent>
+                    <BotonComponent size="sm" variant="secondary" icon={FileText} onClick={() => accion(() => descargarPdf(story))}>PDF</BotonComponent>
+                  </div>
                 </td>
               </tr>
               {lista.map((documento) => (
@@ -140,11 +142,13 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
                   <td data-etiqueta="Tipo">{TIPO_DOCUMENTO[documento.tipo] ?? documento.tipo}</td>
                   <td data-etiqueta="Revisión">Rev. {documento.revision}</td>
                   <td data-etiqueta="Subido">{documento.subido_por || 'Sin identificar'} · {formatoFecha(documento.subido_en)}</td>
-                  <td className="documentos__botones">
-                    <BotonIconoComponent icon={Download} etiqueta={`Descargar ${documento.nombre}`} onClick={() => accion(() => descargar(documento))} />
-                    {puedeEliminar && (
-                      <BotonIconoComponent icon={Trash2} variant="danger" etiqueta={`Eliminar ${documento.nombre}`} onClick={() => quitar(documento)} />
-                    )}
+                  <td className="documentos__celda-botones">
+                    <div className="documentos__botones">
+                      <BotonIconoComponent icon={Download} etiqueta={`Descargar ${documento.nombre}`} onClick={() => accion(() => descargar(documento))} />
+                      {puedeEliminar && (
+                        <BotonIconoComponent icon={Trash2} variant="danger" etiqueta={`Eliminar ${documento.nombre}`} onClick={() => quitar(documento)} />
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

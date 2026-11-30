@@ -67,7 +67,7 @@
       // El documento va completo y a la izquierda (nombre, formato y, en la adenda, el motivo y la lección).
       td[data-etiqueta='Documento'] { display: block; text-align: left; }
       td[data-etiqueta='Documento']::before { display: block; margin-bottom: 0.15rem; }
-      td.documentos__botones { justify-content: flex-end; padding-top: 0.4rem; }
+      td.documentos__celda-botones { display: block; width: auto; padding-top: 0.4rem; }
     }
   }
 
@@ -83,9 +83,12 @@
     color: $color-text-secondary;
   }
 
+  // La celda sigue siendo celda (así sus bordes se alinean con la fila); el flex va en el contenedor de adentro.
+  &__celda-botones { width: 1%; }
+
   &__botones {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 0.4rem;
     white-space: nowrap;
