@@ -27,7 +27,10 @@ logger = logging.getLogger(__name__)
 ESTADO_APROBADA = "aprobada"
 # Campos de la historia de trabajo que pueden cambiar aunque esté firmada: el seguimiento (bitácora), la marca de
 # quién guardó y el resumen de documentos que agrega el servidor.
-CAMPO_LIBRE_FIRMADA = frozenset({"bitacora", "updatedAt", "updatedBy", "documentos"})
+# Lo que puede cambiar en una HU firmada: la bitácora y los campos que fija el servidor al guardar
+# (autor, fechas y estado; ver agentes/historias/campos_servidor.py), que el navegador no controla.
+CAMPO_LIBRE_FIRMADA = frozenset({"bitacora", "updatedAt", "updatedBy", "documentos", "createdAt", "createdBy",
+                                 "status", "approvedAt", "repositorySynced"})
 CAMPO_RESUMEN = "documentos"
 _NOMBRE_FORMATO = {formato.extension: formato.nombre for formato in LISTA_FORMATO}
 

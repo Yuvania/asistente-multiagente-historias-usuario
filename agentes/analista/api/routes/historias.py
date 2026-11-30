@@ -6,7 +6,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Path, Request, Response, status
 
-from agentes.analista.api.sesion import requiere_accion
+from agentes.analista.api.errors import WorkflowApiError
+from agentes.analista.api.sesion import requiere_accion, seguridad_activa, usuario_actual
+from agentes.analista.core.models import ErrorCode
+from agentes.historias.campos_servidor import EstadoNoPermitidoError, campos_del_servidor
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU
 from agentes.analista.api.routes.documentos import servicio_documento
@@ -59,11 +62,21 @@ def guardar(
     if len(json.dumps(datos, ensure_ascii=False).encode("utf-8")) > _MAX_BYTES:
         raise RepositorioError("La historia es demasiado grande para guardarse.")
     datos = {clave: valor for clave, valor in datos.items() if clave != CAMPO_RESUMEN}
+    repositorio = _repo(request)
+    # El autor, las fechas y el estado «aprobada» los decide el servidor (ver campos_servidor.py).
+    usuario = usuario_actual(request)
+    # Sin seguridad (desarrollo local y CI) no hay persona de sesión: se usa el nombre que escribió.
+    nombre = usuario.get("nombre") if seguridad_activa(request) else (usuario.get("nombre") or datos.get("updatedBy"))
+    try:
+        datos = campos_del_servidor(datos, previa=repositorio.obtener_historia(historia_id), nombre=nombre or "",
+                                    aprobada_en=repositorio.aprobada_en(historia_id))
+    except EstadoNoPermitidoError as error:
+        raise WorkflowApiError(ErrorCode.PERMISO_DENEGADO, str(error), status_code=403) from error
     servicio = servicio_documento(request)
     if servicio is not None:
         # Una HU firmada no admite revisiones ni ediciones: solo cambia su bitácora.
         servicio.exigir_contenido_sin_cambio(historia_id, datos)
-    return _repo(request).guardar_historia(historia_id, datos)
+    return repositorio.guardar_historia(historia_id, datos)
 
 
 @router.delete("/historias/{historia_id}", status_code=status.HTTP_204_NO_CONTENT,

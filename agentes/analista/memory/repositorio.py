@@ -405,6 +405,12 @@ class RepositorioHU:
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
 
+    def aprobada_en(self, hu_id: str) -> str | None:
+        """Cuándo aprobó el PO la HU, o None si no está en el Repositorio de HU (nunca se aprobó)."""
+        with self.motor.connect() as conexion:
+            fila = conexion.execute(select(hu_aprobada.c.aprobada_en).where(hu_aprobada.c.id == hu_id)).first()
+        return fila[0] if fila else None
+
     def obtener_hu(self, hu_id: str) -> dict[str, Any]:
         with self.motor.connect() as conexion:
             fila = conexion.execute(select(hu_aprobada).where(hu_aprobada.c.id == hu_id)).first()
