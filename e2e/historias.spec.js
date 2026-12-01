@@ -7,6 +7,10 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analista/sesion', (route) => route.fulfill({ status: 200, json: { seguridad: false, usuario: null } }));
   await page.route('**/api/analista/historias', (route) => route.fulfill({ status: 503, json: { error: { code: 'DEPENDENCY_UNAVAILABLE' } } }));
   await page.route('**/api/analista/pendientes', (route) => route.fulfill({ status: 200, json: { por_decidir: [], avisos: [], total: 0 } }));
+  // Los sistemas publicados en Mantenimiento › Sistemas son las opciones del campo «Sistema».
+  await page.route('**/api/analista/sistemas/activos', (route) => route.fulfill({ status: 200, json: { sistemas: [
+    { id: 'sistema-e2e', nombre: 'Matrícula Demo', descripcion: 'Estudiantes, cursos, matrícula y notas' },
+  ] } }));
 });
 
 const storyId = '00000000-0000-4000-8000-000000000003';

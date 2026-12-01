@@ -26,7 +26,7 @@ test.describe('Menú principal', { tag: '@inicio-sesion' }, () => {
     await test.step('Ve las opciones de Mantenimiento, sin las de Seguridad', async () => {
       const contenedor = movil ? page.getByRole('dialog', { name: 'Más opciones' }) : page.getByRole('navigation', { name: 'Menú principal' });
       const mantenimiento = contenedor.getByRole('group', { name: 'Mantenimiento' });
-      await expect(mantenimiento.getByRole('link')).toHaveText(['Pruebas automatizadas', 'Consumo del modelo', 'Observabilidad']);
+      await expect(mantenimiento.getByRole('link')).toHaveText(['Sistemas', 'Pruebas automatizadas', 'Consumo del modelo', 'Observabilidad']);
       await expect(mantenimiento.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
       await mantenimiento.getByRole('link', { name: 'Pruebas automatizadas' }).click();
     });
