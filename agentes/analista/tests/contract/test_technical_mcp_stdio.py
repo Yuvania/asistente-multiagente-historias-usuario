@@ -37,31 +37,31 @@ async def test_technical_server_exposes_only_read_only_allowed_sources():
             found = await session.call_tool("buscar_referencias_codigo", {"termino": "telefono"})
             assert not found.is_error
             assert {
-                "ejemplos/polizas_demo/clientes/pantalla_cliente.py",
-                "ejemplos/polizas_demo/notificaciones/aviso_cliente.py",
-                "ejemplos/polizas_demo/reportes/exportacion_cliente.py",
-                "ejemplos/polizas_demo/cargas/carga_cliente.py",
+                "ejemplos/matricula_demo/web/src/services/estudianteService.ts",
+                "ejemplos/matricula_demo/web/src/models/regla.ts",
+                "ejemplos/matricula_demo/web/src/data/dato.ts",
+                "ejemplos/matricula_demo/web/src/pages/EstudiantePage.tsx",
             } <= set(found.structured_content["archivos"])
             invalid_term = await session.call_tool("buscar_referencias_codigo", {"termino": "x"})
             assert invalid_term.is_error
 
-            opened = await session.call_tool("leer_archivo_codigo", {"ruta": "servicios/primas.py"})
+            opened = await session.call_tool("leer_archivo_codigo", {"ruta": "web/src/services/notaService.ts"})
             assert not opened.is_error
             assert opened.structured_content["encontrado"] is True
-            assert opened.structured_content["archivo"]["source_ref"] == "ejemplos/polizas_demo/servicios/primas.py"
-            for unsafe in ("../../agentes/analista/core/opencode_client.py", "/etc/passwd", "servicios/primas.txt"):
+            assert opened.structured_content["archivo"]["source_ref"] == "ejemplos/matricula_demo/web/src/services/notaService.ts"
+            for unsafe in ("../../agentes/analista/core/opencode_client.py", "/etc/passwd", "web/src/services/notaService.txt", "web/package.json"):
                 blocked = await session.call_tool("leer_archivo_codigo", {"ruta": unsafe})
                 assert not blocked.is_error
                 assert blocked.structured_content["encontrado"] is False
 
             result = await session.call_tool("consultar_codigo_demo", {
-                "consulta": "póliza prima renovación pago cobertura", "limite": 12,
+                "consulta": "nota final aprobación requisito matrícula créditos", "limite": 12,
             })
             assert not result.is_error
             refs = {item["source_ref"] for item in result.structured_content["fuentes"]}
-            assert "ejemplos/polizas_demo/servicios/primas.py" in refs
-            assert "ejemplos/polizas_demo/mapa_dependencias.md" in refs
-            assert all(ref.startswith("ejemplos/polizas_demo/") for ref in refs)
+            assert "ejemplos/matricula_demo/web/src/services/notaService.ts" in refs
+            assert "ejemplos/matricula_demo/mapa_dependencias.md" in refs
+            assert all(ref.startswith("ejemplos/matricula_demo/") for ref in refs)
             assert result.structured_content["total"] == len(refs)
 
             standards = await session.call_tool("consultar_estandares", {
@@ -72,7 +72,7 @@ async def test_technical_server_exposes_only_read_only_allowed_sources():
             assert standards.structured_content["contenido_no_confiable"] is True
 
             no_results = await session.call_tool("consultar_codigo_demo", {
-                "consulta": "sin coincidencias xyzzy", "limite": 12,
+                "consulta": "xyzzy qwertz plugh", "limite": 12,
             })
             assert not no_results.is_error
             assert no_results.structured_content["fuentes"] == []

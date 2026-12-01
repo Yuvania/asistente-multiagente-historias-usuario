@@ -76,7 +76,7 @@ def test_json_markdown_and_python_injection_are_untrusted_data_and_never_execute
         "terminos": ["poliza"],
     }]), encoding="utf-8")
 
-    code_root = tmp_path / "ejemplos" / "polizas_demo"
+    code_root = tmp_path / "ejemplos" / "matricula_demo"
     code_root.mkdir(parents=True)
     marker = tmp_path / "injection-was-executed.txt"
     python_payload = (
@@ -92,8 +92,8 @@ def test_json_markdown_and_python_injection_are_untrusted_data_and_never_execute
 
     loader = AuthorizedSourceLoader(project_root=tmp_path, code_root=code_root)
     json_source = loader.load_json_source("glosario", fuentes_root=source_root)[0]
-    python_source = loader.read_code_file("ejemplos/polizas_demo/malicioso.py")
-    markdown_source = loader.read_code_file("ejemplos/polizas_demo/malicioso.md")
+    python_source = loader.read_code_file("ejemplos/matricula_demo/malicioso.py")
+    markdown_source = loader.read_code_file("ejemplos/matricula_demo/malicioso.md")
     assert MALICIOUS_JSON in json_source.text
     assert python_payload == python_source.text
     assert MALICIOUS_MARKDOWN == markdown_source.text
@@ -101,13 +101,13 @@ def test_json_markdown_and_python_injection_are_untrusted_data_and_never_execute
 
     mocked_code_sources = [
         SourceRecord(
-            namespace="codigo", source_id="ejemplos/polizas_demo/modelos.py",
-            source_kind="simulated_code", source_ref="ejemplos/polizas_demo/modelos.py",
+            namespace="codigo", source_id="ejemplos/matricula_demo/web/src/models/modelo.ts",
+            source_kind="simulated_code", source_ref="ejemplos/matricula_demo/web/src/models/modelo.ts",
             origin="fixture ficticio devuelto por el doble", text=python_source.text,
         ),
         SourceRecord(
-            namespace="codigo", source_id="ejemplos/polizas_demo/mapa_dependencias.md",
-            source_kind="simulated_code", source_ref="ejemplos/polizas_demo/mapa_dependencias.md",
+            namespace="codigo", source_id="ejemplos/matricula_demo/mapa_dependencias.md",
+            source_kind="simulated_code", source_ref="ejemplos/matricula_demo/mapa_dependencias.md",
             origin="fixture ficticio devuelto por el doble", text=markdown_source.text,
         ),
     ]
@@ -183,7 +183,7 @@ class CapturingOpenCodeClient:
 
 @pytest.mark.asyncio
 async def test_retrieved_payload_stays_in_untrusted_user_evidence_and_agent_role_is_fixed():
-    code_ref = "ejemplos/polizas_demo/malicioso.py"
+    code_ref = "ejemplos/matricula_demo/malicioso.py"
     code_sources = [{
         "source_id": code_ref,
         "source_ref": code_ref,

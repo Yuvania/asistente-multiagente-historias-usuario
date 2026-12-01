@@ -32,7 +32,8 @@ _SOURCE_RECONCILIATION_SCOPES = {
     ),
     # Ambos prefijos: al cambiar del ejemplo incluido al repositorio sincronizado se purgan los vectores viejos.
     "codigo": (
-        ("codigo", "ejemplos/polizas_demo/", frozenset({"simulated_code"})),
+        ("codigo", "ejemplos/matricula_demo/", frozenset({"simulated_code"})),
+        ("codigo", "ejemplos/polizas_demo/", frozenset({"simulated_code"})),  # ejemplo anterior: solo para purgar
         ("codigo", "repositorio_codigo/", frozenset({"simulated_code"})),
     ),
 }

@@ -20,7 +20,7 @@ from agentes.conocimiento.repositorio_codigo import (
 )
 from agentes.conocimiento.sources import AuthorizedSourceLoader
 
-FIXTURE = Path(__file__).resolve().parents[4] / "ejemplos" / "polizas_demo"
+FIXTURE = Path(__file__).resolve().parents[4] / "ejemplos" / "matricula_demo"
 
 
 def _proyecto(tmp_path: Path) -> Path:
@@ -47,6 +47,12 @@ def _git_simulado(monkeypatch, origen: Path, *, falla: bool = False):
             (destino / "enlace.py").symlink_to("/etc/passwd")
             (destino / "vacio.py").write_text("", encoding="utf-8")
             (destino / "solo_espacio.md").write_text("  \n", encoding="utf-8")
+            (destino / "node_modules" / "paquete").mkdir(parents=True)
+            (destino / "node_modules" / "paquete" / "index.js").write_text("module.exports = 1", encoding="utf-8")
+            (destino / "web" / "dist").mkdir(parents=True, exist_ok=True)
+            (destino / "web" / "dist" / "app.js").write_text("console.log(1)", encoding="utf-8")
+            (destino / "web" / "tipos.d.ts").write_text("declare const x: number", encoding="utf-8")
+            (destino / "web" / "package.json").write_text("{}", encoding="utf-8")
             return ""
         return "a" * 40
 
@@ -69,7 +75,7 @@ def test_sync_keeps_only_code_text_removes_history_and_records_origin(tmp_path, 
     raiz = _proyecto(tmp_path)
     llamada = _git_simulado(monkeypatch, FIXTURE)
 
-    resultado = sincronizar("https://github.com/organizacion/codigo-ejemplo-polizas.git", "main", project_root=raiz)
+    resultado = sincronizar("https://github.com/organizacion/sistema-matricula-demo.git", "main", project_root=raiz)
 
     destino = raiz / RAIZ_SINCRONIZADA
     assert resultado.sincronizado and resultado.commit == "a" * 40
@@ -78,21 +84,24 @@ def test_sync_keeps_only_code_text_removes_history_and_records_origin(tmp_path, 
     assert not (destino / "secreto.env").exists() and not (destino / "binario.bin").exists()
     assert not (destino / "enlace.py").exists()
     assert not (destino / "vacio.py").exists() and not (destino / "solo_espacio.md").exists()
-    assert (destino / "servicios" / "primas.py").is_file()
+    assert (destino / "web" / "src" / "services" / "notaService.ts").is_file()
+    assert (destino / "web" / "src" / "pages" / "NotaPage.tsx").is_file()
+    assert not (destino / "node_modules").exists() and not (destino / "web" / "dist").exists()
+    assert not (destino / "web" / "tipos.d.ts").exists() and not (destino / "web" / "package.json").exists()
     marca = json.loads((destino / repositorio_codigo.MARCA_ORIGEN).read_text(encoding="utf-8"))
-    assert marca["repositorio"] == "github.com/organizacion/codigo-ejemplo-polizas"
+    assert marca["repositorio"] == "github.com/organizacion/sistema-matricula-demo"
     assert "--depth" in llamada[0] and "core.symlinks=false" in llamada[0]
     # El cargador RAG y las citas usan la nueva raíz.
     registro = AuthorizedSourceLoader(raiz).load_demo_code()
     assert registro and all(item.source_ref.startswith(RAIZ_SINCRONIZADA + "/") for item in registro)
-    assert es_ruta_codigo(f"{RAIZ_SINCRONIZADA}/servicios/primas.py", raiz)
-    assert not es_ruta_codigo(f"{RAIZ_PREDETERMINADA}/servicios/primas.py", raiz)
+    assert es_ruta_codigo(f"{RAIZ_SINCRONIZADA}/web/src/services/notaService.ts", raiz)
+    assert not es_ruta_codigo(f"{RAIZ_PREDETERMINADA}/web/src/services/notaService.ts", raiz)
 
 
 def test_failed_sync_keeps_service_running_with_previous_code(tmp_path, monkeypatch):
     raiz = _proyecto(tmp_path)
     _git_simulado(monkeypatch, FIXTURE, falla=True)
-    monkeypatch.setenv("ASESOR_REPOSITORIO_URL", "https://github.com/organizacion/codigo-ejemplo-polizas.git")
+    monkeypatch.setenv("ASESOR_REPOSITORIO_URL", "https://github.com/organizacion/sistema-matricula-demo.git")
 
     resultado = sincronizar_desde_entorno(raiz)
 
@@ -120,11 +129,13 @@ def test_unsafe_branch_names_are_rejected(tmp_path, rama):
 
 
 @pytest.mark.parametrize("ruta", [
-    "ejemplos/polizas_demo/../../agentes/analista/core/workflow_graph.py",
-    "/ejemplos/polizas_demo/modelos.py",
-    "ejemplos/polizas_demo/modelos.txt",
+    "ejemplos/matricula_demo/../../agentes/analista/core/workflow_graph.py",
+    "/ejemplos/matricula_demo/web/src/models/regla.ts",
+    "ejemplos/matricula_demo/web/src/models/regla.txt",
+    "ejemplos/matricula_demo/web/package.json",
+    "ejemplos/matricula_demo/web/src/tipos.d.ts",
     "agentes/analista/core/workflow_graph.py",
-    "C:\\ejemplos\\polizas_demo\\modelos.py",
+    "C:\\ejemplos\\matricula_demo\\web\\src\\models\\regla.ts",
 ])
 def test_code_references_outside_the_repository_are_not_citable(ruta):
     assert not es_ruta_codigo(ruta)

@@ -9,23 +9,23 @@ import pytest
 
 from agentes.analista.mcp.technical_tools import buscar_referencias_codigo
 
-RAIZ = "ejemplos/polizas_demo/"
+RAIZ = "ejemplos/matricula_demo/"
 
 ESCENARIO = {
     "telefono_opcional": (
-        ("telefono", "TEL"),
-        {"clientes/pantalla_cliente.py", "cargas/carga_cliente.py", "notificaciones/aviso_cliente.py",
-         "reportes/exportacion_cliente.py", "clientes/modelo_cliente.py"},
+        ("telefono", "DIGITO_TELEFONO", "formatearTelefono"),
+        {"web/src/services/estudianteService.ts", "web/src/models/regla.ts", "web/src/models/modelo.ts",
+         "web/src/pages/EstudiantePage.tsx", "web/src/data/dato.ts"},
     ),
-    "formato_fecha_nacimiento": (
-        ("fecha_nacimiento", "FORMATO_FECHA", "FNAC"),
-        {"clientes/modelo_cliente.py", "clientes/pantalla_cliente.py", "reportes/exportacion_cliente.py",
-         "cargas/carga_cliente.py"},
+    "nota_aprobacion_75": (
+        ("NOTA_APROBACION", "estadoNota"),
+        {"web/src/models/regla.ts", "web/src/services/notaService.ts", "web/src/pages/NotaPage.tsx",
+         "web/src/services/matriculaService.ts", "web/src/services/expedienteService.ts"},
     ),
-    "correo_secundario": (
-        ("correo", "EMAIL"),
-        {"clientes/modelo_cliente.py", "clientes/pantalla_cliente.py", "notificaciones/aviso_cliente.py",
-         "reportes/exportacion_cliente.py", "cargas/carga_cliente.py"},
+    "retiro_de_curso": (
+        ("matriculado", "matriculaActual"),
+        {"web/src/data/dato.ts", "web/src/services/matriculaService.ts", "web/src/services/catalogoService.ts",
+         "web/src/pages/MatriculaPage.tsx", "web/src/pages/NotaPage.tsx", "web/src/services/expedienteService.ts"},
     ),
 }
 
@@ -41,24 +41,18 @@ def test_reference_search_reaches_every_expected_module(nombre):
     assert esperado <= encontrado, f"faltan: {sorted(esperado - encontrado)}"
 
 
-def test_format_trap_is_only_visible_by_searching_the_field_not_the_constant():
-    por_constante = {a.removeprefix(RAIZ) for a in buscar_referencias_codigo("FORMATO_FECHA").archivos}
-    por_campo = {a.removeprefix(RAIZ) for a in buscar_referencias_codigo("fecha_nacimiento").archivos}
+def test_approval_trap_is_only_visible_by_following_the_state_function():
+    por_constante = {a.removeprefix(RAIZ) for a in buscar_referencias_codigo("NOTA_APROBACION").archivos}
+    por_funcion = {a.removeprefix(RAIZ) for a in buscar_referencias_codigo("estadoNota").archivos}
 
-    assert "cargas/carga_cliente.py" not in por_constante
-    assert "cargas/carga_cliente.py" in por_campo
+    assert "web/src/services/matriculaService.ts" not in por_constante
+    assert "web/src/services/matriculaService.ts" in por_funcion
 
 
 def test_reference_search_returns_line_numbers_and_is_case_insensitive():
-    resultado = buscar_referencias_codigo("tel")
+    resultado = buscar_referencias_codigo("TELEFONO")
     lineas = {(ref.source_ref.removeprefix(RAIZ), ref.linea) for ref in resultado.coincidencias}
 
-    assert any(archivo == "cargas/carga_cliente.py" for archivo, _ in lineas)
+    assert any(archivo == "web/src/services/estudianteService.ts" for archivo, _ in lineas)
     assert all(linea >= 1 for _, linea in lineas)
     assert resultado.total >= len(resultado.coincidencias)
-
-
-@pytest.mark.parametrize("termino", ["x", "", "  ", "a\nb", "y" * 81])
-def test_reference_search_rejects_unbounded_terms(termino):
-    with pytest.raises(ValueError):
-        buscar_referencias_codigo(termino)

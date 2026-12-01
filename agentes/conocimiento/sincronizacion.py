@@ -23,7 +23,7 @@ from typing import Any
 
 from .proveedor import conocimiento_configurado, crear_cliente_conocimiento, nombre_visible, proveedor_conocimiento
 from .estado_carga import marcar_carga_inicial
-from .repositorio_codigo import PROJECT_ROOT, origen_repositorio, raiz_codigo_relativa, sincronizar_desde_entorno
+from .repositorio_codigo import PROJECT_ROOT, es_archivo_codigo, origen_repositorio, raiz_codigo_relativa, sincronizar_desde_entorno
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ class SincronizadorConocimiento:
             raiz = self._root / raiz_codigo_relativa(self._root)
             partes = [
                 f"{ruta.relative_to(self._root).as_posix()}:{_hash(ruta.read_bytes())}"
-                for ruta in sorted(raiz.rglob("*")) if ruta.is_file() and ruta.suffix in {".py", ".md"}
+                for ruta in sorted(raiz.rglob("*")) if ruta.is_file() and es_archivo_codigo(ruta.name)
             ]
             return _hash("\n".join(partes))
         raise ValueError("Fuente de conocimiento no autorizada.")

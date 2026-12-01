@@ -19,7 +19,7 @@ from agentes.conocimiento.sources import SourceRecord
 
 def source(namespace="glosario", *, source_id=None, source_kind="simulated_fixture", ref=None, approval=None, text=None):
     ids = {"glosario": "g1", "estandares": "s1", "checklist": "c1", "hu_aprobadas": "h1",
-           "lecciones": "l1", "codigo": "ejemplos/polizas_demo/modelos.py"}
+           "lecciones": "l1", "codigo": "ejemplos/matricula_demo/web/src/models/modelo.ts"}
     if source_kind == "approved_history":
         ref = ref or "RepositorioHU:hu_aprobada/h1"
         approval = "aprobada"

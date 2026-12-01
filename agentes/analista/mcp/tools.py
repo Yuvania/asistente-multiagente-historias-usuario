@@ -284,7 +284,7 @@ def lecciones(agent_id: AgentId, consulta: str, limite: int = 5) -> LessonsResul
 HERRAMIENTA_CONOCIMIENTO: dict[str, tuple[Callable[..., Any], str, str]] = {
     "consultar_glosario": (
         glosario, "Consultar glosario de negocio",
-        "Definiciones ficticias de términos de seguros; sirve para confirmar el uso correcto de un término.",
+        "Definiciones de los términos del sistema (con el archivo donde vive cada uno); sirve para confirmar el uso correcto de un término.",
     ),
     "buscar_hu_similares": (
         hu_similares, "Buscar historias de usuario similares",

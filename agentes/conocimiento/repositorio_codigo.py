@@ -1,12 +1,12 @@
 """Repositorio de código que revisa el Asesor Técnico, con acceso de solo lectura.
 
 El Asesor no consulta el código del propio proyecto: revisa un repositorio aparte
-(por defecto, uno ficticio de pólizas). Este módulo lo descarga con un clon superficial,
-conserva únicamente archivos .py y .md, elimina el historial de Git y deja una marca
-con el origen. Nada del repositorio se importa ni se ejecuta: solo se lee como texto.
+(por defecto, un sistema ficticio de matrícula). Este módulo lo descarga con un clon
+superficial, conserva únicamente archivos de código y documentación (ver
+``EXTENSION_PERMITIDA``), elimina el historial de Git y deja una marca con el origen. Nada del repositorio se importa ni se ejecuta: solo se lee como texto.
 
 Si el repositorio no está configurado o no puede descargarse, el sistema usa el
-ejemplo incluido en ``ejemplos/polizas_demo`` y lo indica en el resultado.
+ejemplo incluido en ``ejemplos/matricula_demo`` y lo indica en el resultado.
 
 Uso: ``python -m agentes.conocimiento.repositorio_codigo``
 (lee ``ASESOR_REPOSITORIO_URL`` y ``ASESOR_REPOSITORIO_RAMA``).
@@ -30,10 +30,13 @@ from urllib.parse import urlsplit
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAIZ_PREDETERMINADA = "ejemplos/polizas_demo"
+RAIZ_PREDETERMINADA = "ejemplos/matricula_demo"
 RAIZ_SINCRONIZADA = "repositorio_codigo"
 MARCA_ORIGEN = ".origen-repositorio.json"
-EXTENSION_PERMITIDA = frozenset({".py", ".md"})
+# Código (Python, TypeScript/JavaScript, C#) y documentación. Nunca configuración, binarios ni dependencias.
+EXTENSION_PERMITIDA = frozenset({".py", ".md", ".ts", ".tsx", ".js", ".jsx", ".cs"})
+# Carpetas generadas o de dependencias: no son código del sistema y pueden pesar mucho.
+CARPETA_EXCLUIDA = frozenset({"node_modules", "dist", "build", "bin", "obj", "__pycache__", "coverage"})
 MAXIMO_ARCHIVO = 400
 MAXIMO_BYTE_ARCHIVO = 200_000
 TIEMPO_CLON_SEGUNDO = 90
@@ -70,14 +73,19 @@ def prefijo_codigo_conocido() -> tuple[str, ...]:
     return (RAIZ_PREDETERMINADA + "/", RAIZ_SINCRONIZADA + "/")
 
 
+def es_archivo_codigo(nombre: str) -> bool:
+    """Extensión permitida y no es una declaración de tipos generada (``.d.ts``)."""
+    return PurePosixPath(nombre).suffix in EXTENSION_PERMITIDA and not nombre.endswith(".d.ts")
+
+
 def es_ruta_codigo(ruta: str, project_root: Path | None = None) -> bool:
-    """Una referencia de código válida: relativa, sin traversal, .py/.md y dentro de la raíz activa."""
+    """Una referencia de código válida: relativa, sin traversal, extensión permitida y dentro de la raíz activa."""
     if not isinstance(ruta, str) or not ruta or "\\" in ruta or ":" in ruta or ruta.startswith("/"):
         return False
     parte = PurePosixPath(ruta).parts
     if any(item in {"", ".", ".."} for item in parte):
         return False
-    return ruta.startswith(prefijo_codigo(project_root)) and PurePosixPath(ruta).suffix in EXTENSION_PERMITIDA
+    return ruta.startswith(prefijo_codigo(project_root)) and es_archivo_codigo(ruta)
 
 
 def origen_repositorio(project_root: Path | None = None) -> dict[str, Any]:
@@ -148,14 +156,14 @@ def _tiene_texto(ruta: Path) -> bool:
 
 
 def _depurar(directorio: Path) -> int:
-    """Deja solo .py/.md regulares y de tamaño acotado; borra enlaces, binarios y el historial."""
+    """Deja solo código y documentación de tamaño acotado; borra enlaces, binarios, dependencias e historial."""
     shutil.rmtree(directorio / ".git", ignore_errors=True)
     conservado = 0
     for actual, carpeta, archivo in os.walk(directorio, topdown=True, followlinks=False):
         ruta_actual = Path(actual)
         for nombre in list(carpeta):
             ruta = ruta_actual / nombre
-            if ruta.is_symlink() or nombre.startswith("."):
+            if ruta.is_symlink() or nombre.startswith(".") or nombre in CARPETA_EXCLUIDA:
                 carpeta.remove(nombre)
                 if ruta.is_symlink():
                     ruta.unlink()
@@ -166,7 +174,7 @@ def _depurar(directorio: Path) -> int:
             permitido = (
                 not ruta.is_symlink()
                 and ruta.is_file()
-                and ruta.suffix in EXTENSION_PERMITIDA
+                and es_archivo_codigo(nombre)
                 and 0 < ruta.stat().st_size <= MAXIMO_BYTE_ARCHIVO
                 and conservado < MAXIMO_ARCHIVO
                 and _tiene_texto(ruta)
@@ -197,7 +205,7 @@ def sincronizar(url: str, rama: str = "main", *, project_root: Path | None = Non
         commit = _ejecutar_git(["rev-parse", "HEAD"], cwd=clon)
         cantidad = _depurar(clon)
         if cantidad == 0:
-            raise RepositorioCodigoError("El repositorio no contiene archivos .py o .md que revisar.")
+            raise RepositorioCodigoError("El repositorio no contiene archivos de código o documentación que revisar.")
         (clon / MARCA_ORIGEN).write_text(json.dumps({
             "repositorio": _nombre_publico(url),
             "rama": rama,

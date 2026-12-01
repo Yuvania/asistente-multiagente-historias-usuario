@@ -376,7 +376,7 @@ export const EditarHistoriaUsuarioComponent = () => {
               id="iWant"
               value={iWant}
               onChange={(e) => setIWant(e.target.value)}
-              placeholder="Ej. Modificar una cobertura asociada a una póliza"
+              placeholder="Ej. Cambiar el peso del proyecto en la nota final"
             />
 
             <CampoTextoComponent

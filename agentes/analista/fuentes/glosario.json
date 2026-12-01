@@ -1,481 +1,435 @@
 [
   {
-    "termino": "póliza",
-    "definicion": "Contrato de seguro que establece coberturas, vigencia, prima y condiciones entre la aseguradora y la persona asegurada o tomadora.",
-    "fuente": "Glosario simulado v2",
+    "termino": "estudiante",
+    "definicion": "Persona matriculada en una carrera; se identifica con su carné y tiene nombre, correo, teléfono, fecha de nacimiento, carrera y estado.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Estudiante)",
     "terminos": [
-      "contrato",
-      "seguro",
-      "cobertura",
-      "vigencia",
-      "prima"
-    ]
-  },
-  {
-    "termino": "póliza madre",
-    "definicion": "Póliza colectiva que agrupa a varias personas o riesgos y de la que se derivan las pólizas hijas; define las condiciones que estas pueden heredar.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "colectiva",
-      "grupo",
-      "herencia",
-      "hereda",
-      "hija",
-      "madre"
-    ]
-  },
-  {
-    "termino": "póliza hija",
-    "definicion": "Póliza individual asociada a una póliza madre; hereda sus condiciones y puede tener datos propios según lo permita la configuración.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "individual",
-      "madre",
-      "colectiva",
-      "asegurado",
-      "hereda",
-      "hija"
-    ]
-  },
-  {
-    "termino": "tipo de póliza",
-    "definicion": "Clasificación configurable de las pólizas por producto y aseguradora; define coberturas, tarifas, formato del número y valores por defecto que heredan las pólizas.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "producto",
-      "ramo",
-      "aseguradora",
-      "tarifa",
-      "formato",
-      "nomenclatura",
-      "herencia"
-    ]
-  },
-  {
-    "termino": "ramo",
-    "definicion": "Línea de negocio de seguros a la que pertenece un producto (por ejemplo vida, automóvil o incendio).",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "línea",
-      "producto",
-      "seguro",
-      "tipo de póliza",
-      "aseguradora"
-    ]
-  },
-  {
-    "termino": "aseguradora",
-    "definicion": "Entidad que emite la póliza y asume el riesgo asegurado; puede tener su propia configuración de productos y contactos.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "compañía",
-      "emisor",
-      "producto",
-      "contacto"
-    ]
-  },
-  {
-    "termino": "agente y corredor de seguros",
-    "definicion": "Intermediario autorizado que ofrece, gestiona o da seguimiento a las pólizas según el acuerdo con la aseguradora.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "intermediario",
-      "agente",
-      "corredor",
-      "cartera"
-    ]
-  },
-  {
-    "termino": "persona física y persona jurídica",
-    "definicion": "Tipos de persona del sistema: la persona física se identifica con cédula, DIMEX o pasaporte; la jurídica, con cédula jurídica; los datos y validaciones requeridos difieren.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "cliente",
+      "estudiante",
+      "alumno",
       "persona",
-      "física",
-      "jurídica",
-      "identificación",
-      "cédula",
-      "dimex",
-      "pasaporte"
+      "registro"
     ]
   },
   {
-    "termino": "asegurado",
-    "definicion": "Persona sobre quien recae la cobertura de la póliza; puede coincidir o no con quien contrata el seguro.",
-    "fuente": "Glosario simulado v2",
+    "termino": "carné",
+    "definicion": "Identificador único del estudiante con formato E-AAAA-NNNN (año de ingreso y consecutivo de cuatro dígitos); se asigna al registrarlo.",
+    "fuente": "Matrícula Demo · web/src/pages/EstudiantePage.tsx (guardar)",
     "terminos": [
-      "persona",
-      "cobertura",
-      "tomador",
-      "contratante",
-      "cliente"
+      "carné",
+      "carne",
+      "identificador",
+      "código",
+      "estudiante"
     ]
   },
   {
-    "termino": "beneficiario",
-    "definicion": "Persona designada para recibir un beneficio cuando se cumplen las condiciones aplicables; se registra con su parentesco y porcentaje.",
-    "fuente": "Glosario simulado v2",
+    "termino": "estado del estudiante",
+    "definicion": "Situación del estudiante: Activo, Inactivo o Suspendido. Solo un estudiante Activo puede matricular.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (EstadoEstudiante) y web/src/services/matriculaService.ts",
     "terminos": [
-      "designado",
-      "beneficio",
-      "persona",
-      "parentesco",
-      "porcentaje"
-    ]
-  },
-  {
-    "termino": "cobertura",
-    "definicion": "Riesgo o evento que el seguro protege, con sus límites y condiciones; puede estar activa o inactiva y vinculada a un tipo de póliza.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "riesgo",
-      "protección",
-      "límite",
-      "activa",
-      "inactiva",
-      "tipo de cobertura"
-    ]
-  },
-  {
-    "termino": "prima",
-    "definicion": "Monto que se paga por el seguro; se calcula con la tarifa y puede variar por moneda, frecuencia de pago y condiciones de la póliza.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "monto",
-      "tarifa",
-      "pago",
-      "moneda",
-      "costo",
-      "cálculo"
-    ]
-  },
-  {
-    "termino": "vigencia",
-    "definicion": "Periodo durante el cual una póliza o condición está activa; sus fechas de inicio y fin deben confirmarse y determinan renovaciones y vencimientos.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "periodo",
-      "fecha",
-      "inicio",
-      "fin",
-      "renovación",
-      "vencimiento",
-      "plazo"
-    ]
-  },
-  {
-    "termino": "deducible",
-    "definicion": "Monto definido en una póliza que corresponde al asegurado antes de que opere la cobertura, bajo las condiciones contractuales.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "monto",
-      "asegurado",
-      "cobertura",
-      "condición",
-      "contrato"
-    ]
-  },
-  {
-    "termino": "renovación",
-    "definicion": "Continuación de una póliza por un nuevo periodo de vigencia, con las condiciones originales o ajustadas.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "vigencia",
-      "vencimiento",
-      "nuevo periodo",
-      "póliza",
-      "fecha"
-    ]
-  },
-  {
-    "termino": "vencimiento",
-    "definicion": "Fin de la vigencia de una póliza; puede requerir gestión de renovación.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "vigencia",
-      "fin",
-      "renovación",
-      "fecha",
-      "aseguradora",
-      "periodo"
-    ]
-  },
-  {
-    "termino": "cancelación",
-    "definicion": "Terminación anticipada de una póliza por un motivo registrado; cambia su estado y puede afectar los saldos y reportes de la póliza.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "motivo",
       "estado",
-      "anular",
-      "terminar",
-      "póliza",
-      "cancelada",
-      "rehabilitar"
+      "activo",
+      "inactivo",
+      "suspendido",
+      "estudiante"
     ]
   },
   {
-    "termino": "rehabilitación de póliza",
-    "definicion": "Reactivación de una póliza cancelada o suspendida bajo las condiciones definidas.",
-    "fuente": "Glosario simulado v2",
+    "termino": "carrera",
+    "definicion": "Programa de estudios al que pertenece el estudiante (Ingeniería de Software, Ciencia de Datos o Ciberseguridad).",
+    "fuente": "Matrícula Demo · web/src/pages/EstudiantePage.tsx (listaCarrera)",
     "terminos": [
-      "reactivar",
-      "cancelada",
-      "estado",
-      "póliza",
-      "hija"
+      "carrera",
+      "programa",
+      "plan"
     ]
   },
   {
-    "termino": "estado de la póliza",
-    "definicion": "Situación en que se encuentra la póliza (por ejemplo activa, cancelada o vencida); condiciona qué acciones y trámites se permiten.",
-    "fuente": "Glosario simulado v2",
+    "termino": "plan de estudios",
+    "definicion": "Conjunto de materias de una carrera; suma 120 créditos y sirve para calcular el avance del estudiante.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (CREDITO_PLAN)",
     "terminos": [
-      "activa",
-      "cancelada",
-      "vencida",
-      "trámite",
-      "flujo",
-      "estado"
+      "plan",
+      "estudios",
+      "créditos",
+      "avance",
+      "carrera"
     ]
   },
   {
-    "termino": "número de póliza y nomenclatura",
-    "definicion": "Identificador de la póliza que sigue un formato o máscara definidos por el tipo de póliza; un cambio de formato no debe alterar los números ya emitidos.",
-    "fuente": "Glosario simulado v2",
+    "termino": "materia",
+    "definicion": "Asignatura del plan de estudios, con código, nombre, créditos y, opcionalmente, una materia requisito.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Materia)",
     "terminos": [
-      "formato",
-      "máscara",
-      "consecutivo",
-      "prefijo",
-      "número",
-      "nomenclatura"
+      "materia",
+      "asignatura",
+      "código",
+      "créditos"
     ]
   },
   {
-    "termino": "herencia de datos",
-    "definicion": "Mecanismo por el que la póliza hija toma valores de la póliza madre o del tipo de póliza; hay que definir cuáles campos se heredan y si pueden sobrescribirse.",
-    "fuente": "Glosario simulado v2",
+    "termino": "código de materia",
+    "definicion": "Identificador de la materia con tres letras del área y tres dígitos de nivel, por ejemplo MAT-101 o BDD-210.",
+    "fuente": "Matrícula Demo · web/src/data/dato.ts (listaMateria)",
     "terminos": [
-      "hereda",
-      "madre",
-      "hija",
-      "tipo de póliza",
-      "valor por defecto",
-      "sobrescribir"
+      "código",
+      "materia",
+      "sigla"
     ]
   },
   {
-    "termino": "trámite",
-    "definicion": "Proceso con estados y responsables que modifica o crea algo sobre una póliza o una persona, como un endoso.",
-    "fuente": "Glosario simulado v2",
+    "termino": "crédito",
+    "definicion": "Valor de carga académica de una materia; se suma para el máximo por período, el promedio ponderado y el avance de la carrera.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Materia.creditos) y web/src/services/catalogoService.ts (creditoCurso)",
     "terminos": [
-      "proceso",
-      "estado",
-      "endoso",
-      "flujo"
+      "crédito",
+      "créditos",
+      "carga",
+      "peso"
     ]
   },
   {
-    "termino": "endoso",
-    "definicion": "Modificación a una póliza vigente (por ejemplo cambio de datos, cobertura o valores) que se tramita con tipo, requisitos y formalizador.",
-    "fuente": "Glosario simulado v2",
+    "termino": "requisito",
+    "definicion": "Materia que hay que tener aprobada antes de matricular otra; cada materia tiene como máximo un requisito.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Materia.requisito) y web/src/services/matriculaService.ts (motivoBloqueo)",
     "terminos": [
-      "modificación",
-      "cambio",
-      "trámite",
       "requisito",
-      "póliza",
-      "formalizador"
+      "prerrequisito",
+      "correquisito",
+      "aprobada",
+      "bloqueo"
     ]
   },
   {
-    "termino": "frecuencia de pago y periodicidad",
-    "definicion": "Cada cuánto se paga la prima (mensual, trimestral, anual, etc.); determina las fechas de pago y de próximo pago.",
-    "fuente": "Glosario simulado v2",
+    "termino": "curso",
+    "definicion": "Materia ofrecida en un período: tiene grupo, profesor, horario, aula, cupo y cantidad de matriculados. Su identificador es código de materia más grupo (BDD-210-01).",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Curso)",
     "terminos": [
-      "pago",
-      "mensual",
-      "anual",
+      "curso",
+      "grupo",
+      "oferta",
+      "sección",
+      "período"
+    ]
+  },
+  {
+    "termino": "grupo",
+    "definicion": "Número de la sección de un curso cuando una misma materia se ofrece varias veces en el período (01, 02...).",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Curso.grupo)",
+    "terminos": [
+      "grupo",
+      "sección",
+      "curso"
+    ]
+  },
+  {
+    "termino": "horario y bloque",
+    "definicion": "El horario es el texto que ve la persona (L y Mi 10:00–11:50); los bloques son día más hora de inicio (L10, Mi10) y se usan para detectar choques.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Curso.horario, Curso.listaBloque)",
+    "terminos": [
+      "horario",
+      "bloque",
+      "día",
+      "hora",
+      "choque"
+    ]
+  },
+  {
+    "termino": "aula",
+    "definicion": "Lugar donde se imparte un curso (aula o laboratorio).",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Curso.aula)",
+    "terminos": [
+      "aula",
+      "laboratorio",
+      "lugar"
+    ]
+  },
+  {
+    "termino": "cupo",
+    "definicion": "Cantidad máxima de estudiantes de un curso. Un curso con matriculados igual al cupo está lleno y no se puede matricular.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Curso.cupo, Curso.matriculado)",
+    "terminos": [
+      "cupo",
+      "capacidad",
+      "lleno",
+      "matriculados",
+      "lista de espera"
+    ]
+  },
+  {
+    "termino": "profesor",
+    "definicion": "Docente que imparte uno o más cursos; tiene nombre, correo y especialidad.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Profesor)",
+    "terminos": [
+      "profesor",
+      "docente",
+      "especialidad"
+    ]
+  },
+  {
+    "termino": "período",
+    "definicion": "Cuatrimestre en que se ofrecen los cursos y se matricula; el actual es I Cuatrimestre 2027.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (PERIODO_ACTUAL)",
+    "terminos": [
+      "período",
+      "cuatrimestre",
+      "semestre",
+      "ciclo"
+    ]
+  },
+  {
+    "termino": "matrícula",
+    "definicion": "Inscripción de un estudiante en uno o más cursos del período; se confirma cuando cumple todas las validaciones.",
+    "fuente": "Matrícula Demo · web/src/services/matriculaService.ts (validarMatricula)",
+    "terminos": [
+      "matrícula",
+      "matricular",
+      "inscripción",
+      "inscribir"
+    ]
+  },
+  {
+    "termino": "choque de horario",
+    "definicion": "Dos cursos elegidos que comparten al menos un bloque (mismo día y hora de inicio). Impide confirmar la matrícula.",
+    "fuente": "Matrícula Demo · web/src/services/matriculaService.ts (validarMatricula)",
+    "terminos": [
+      "choque",
+      "horario",
+      "traslape",
+      "conflicto",
+      "bloque"
+    ]
+  },
+  {
+    "termino": "máximo de créditos",
+    "definicion": "Tope de créditos que un estudiante puede matricular en un período: 18.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (MAXIMO_CREDITO_PERIODO)",
+    "terminos": [
+      "máximo",
+      "créditos",
+      "tope",
+      "carga"
+    ]
+  },
+  {
+    "termino": "cierre de matrícula",
+    "definicion": "Fecha hasta la que se puede matricular en el período (20/02/2027). Hoy solo se muestra: el sistema no la valida.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (FECHA_CIERRE_MATRICULA)",
+    "terminos": [
+      "cierre",
       "fecha",
-      "próximo pago",
-      "periodicidad"
+      "plazo",
+      "matrícula"
     ]
   },
   {
-    "termino": "moneda",
-    "definicion": "Divisa en la que se expresa un monto (colones o dólares); debe respetarse en primas y demás montos para no registrar el valor en otra moneda.",
-    "fuente": "Glosario simulado v2",
+    "termino": "nota",
+    "definicion": "Registro de las calificaciones de un estudiante en un curso: parcial 1, parcial 2 y proyecto, cada una de 0 a 100.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Nota)",
     "terminos": [
-      "colones",
-      "dólares",
-      "monto",
-      "tipo de cambio",
-      "prima"
+      "nota",
+      "calificación",
+      "evaluación",
+      "parcial",
+      "proyecto"
     ]
   },
   {
-    "termino": "histórico de cambios",
-    "definicion": "Registro de qué se modificó, quién lo hizo y cuándo, con valores anterior y nuevo, disponible para consulta según permisos.",
-    "fuente": "Glosario simulado v2",
+    "termino": "parcial",
+    "definicion": "Examen del curso; hay dos (parcial 1 y parcial 2) y cada uno pesa 30 % de la nota final.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (PESO_NOTA)",
+    "terminos": [
+      "parcial",
+      "examen",
+      "evaluación"
+    ]
+  },
+  {
+    "termino": "proyecto",
+    "definicion": "Trabajo del curso que pesa 40 % de la nota final.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (PESO_NOTA)",
+    "terminos": [
+      "proyecto",
+      "trabajo",
+      "evaluación"
+    ]
+  },
+  {
+    "termino": "nota final",
+    "definicion": "Promedio ponderado de los parciales y el proyecto, redondeado a entero. Queda pendiente mientras falte alguna de las tres notas.",
+    "fuente": "Matrícula Demo · web/src/services/notaService.ts (calcularNotaFinal)",
+    "terminos": [
+      "nota final",
+      "promedio",
+      "redondeo",
+      "ponderada"
+    ]
+  },
+  {
+    "termino": "peso de la nota",
+    "definicion": "Porcentaje con que cada evaluación entra en la nota final: parcial 1 30 %, parcial 2 30 %, proyecto 40 %.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (PESO_NOTA)",
+    "terminos": [
+      "peso",
+      "porcentaje",
+      "ponderación",
+      "nota"
+    ]
+  },
+  {
+    "termino": "estado de la nota",
+    "definicion": "Resultado de la nota final: Aprobado (70 o más), Ampliación (60 a 69), Reprobado (menos de 60) o Pendiente (faltan notas).",
+    "fuente": "Matrícula Demo · web/src/services/notaService.ts (estadoNota)",
+    "terminos": [
+      "estado",
+      "aprobado",
+      "reprobado",
+      "ampliación",
+      "pendiente"
+    ]
+  },
+  {
+    "termino": "ampliación",
+    "definicion": "Estado de quien obtiene entre 60 y 69: tiene derecho a un examen extraordinario. El sistema todavía no registra ese examen.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (NOTA_AMPLIACION)",
+    "terminos": [
+      "ampliación",
+      "extraordinario",
+      "examen",
+      "reposición"
+    ]
+  },
+  {
+    "termino": "nota de aprobación",
+    "definicion": "Nota final mínima para aprobar un curso: 70.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (NOTA_APROBACION)",
+    "terminos": [
+      "aprobación",
+      "mínima",
+      "aprobar",
+      "nota"
+    ]
+  },
+  {
+    "termino": "publicar notas",
+    "definicion": "Acción del profesor que deja las notas visibles en el expediente; solo se permite cuando todos los estudiantes del curso tienen las tres notas.",
+    "fuente": "Matrícula Demo · web/src/pages/NotaPage.tsx",
+    "terminos": [
+      "publicar",
+      "notas",
+      "cerrar",
+      "curso"
+    ]
+  },
+  {
+    "termino": "expediente",
+    "definicion": "Vista académica del estudiante: promedio ponderado, créditos aprobados y matriculados, avance, historial por período y próximas materias.",
+    "fuente": "Matrícula Demo · web/src/pages/ExpedientePage.tsx",
+    "terminos": [
+      "expediente",
+      "historial",
+      "récord",
+      "académico"
+    ]
+  },
+  {
+    "termino": "historial académico",
+    "definicion": "Materias cerradas de períodos anteriores con su nota final; de él salen las materias aprobadas.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (RegistroHistorial) y web/src/services/expedienteService.ts",
     "terminos": [
       "historial",
-      "auditoría",
-      "bitácora",
-      "cambio",
-      "trazabilidad",
-      "usuario"
+      "cerrado",
+      "período",
+      "récord"
     ]
   },
   {
-    "termino": "catálogo",
-    "definicion": "Lista de valores configurables que alimenta selectores y reglas; agregar, inactivar o renombrar opciones puede afectar los registros existentes.",
-    "fuente": "Glosario simulado v2",
+    "termino": "materia aprobada",
+    "definicion": "Materia del historial cuya nota final tiene estado Aprobado. Habilita los requisitos y suma créditos aprobados.",
+    "fuente": "Matrícula Demo · web/src/services/matriculaService.ts (materiaAprobada)",
     "terminos": [
-      "selector",
-      "opciones",
-      "lista",
-      "valor",
-      "maestro",
-      "detalle",
-      "inactivar"
+      "aprobada",
+      "materia",
+      "requisito",
+      "historial"
     ]
   },
   {
-    "termino": "plazo de atención",
-    "definicion": "Intervalo objetivo para responder una solicitud, sujeto a confirmación del área responsable; puede contarse en días hábiles.",
-    "fuente": "Glosario simulado v2",
+    "termino": "promedio ponderado",
+    "definicion": "Promedio de las notas finales del historial ponderado por créditos, con un decimal; solo cuenta materias cerradas.",
+    "fuente": "Matrícula Demo · web/src/services/expedienteService.ts (promedioPonderado)",
     "terminos": [
-      "plazo",
-      "días hábiles",
-      "respuesta",
-      "solicitud",
-      "atención",
-      "sla"
+      "promedio",
+      "ponderado",
+      "créditos",
+      "nota"
     ]
   },
   {
-    "termino": "tomador",
-    "definicion": "Persona que contrata la póliza y asume sus obligaciones, como el pago de la prima; puede ser distinta del asegurado.",
-    "fuente": "Glosario simulado v2",
+    "termino": "avance de la carrera",
+    "definicion": "Porcentaje de créditos aprobados sobre los 120 del plan de estudios.",
+    "fuente": "Matrícula Demo · web/src/services/expedienteService.ts (avanceCarrera)",
     "terminos": [
-      "tomador",
-      "contratante",
-      "póliza",
-      "persona",
-      "asegurado"
+      "avance",
+      "progreso",
+      "créditos",
+      "plan"
+    ]
+  },
+  {
+    "termino": "materia habilitada",
+    "definicion": "Materia aún no aprobada ni en curso cuyo requisito ya está aprobado (o que no tiene requisito).",
+    "fuente": "Matrícula Demo · web/src/services/expedienteService.ts (proximaMateria)",
+    "terminos": [
+      "habilitada",
+      "próxima",
+      "requisito",
+      "disponible"
     ]
   },
   {
     "termino": "datos de contacto",
-    "definicion": "Correo, teléfono y dirección con los que se localiza a una persona; una persona puede tener varios y uno se marca como principal.",
-    "fuente": "Glosario simulado v2",
+    "definicion": "Correo electrónico y teléfono del estudiante. El teléfono tiene 8 dígitos y se muestra como 8812-3456.",
+    "fuente": "Matrícula Demo · web/src/services/estudianteService.ts (validarEstudiante, formatearTelefono)",
     "terminos": [
-      "contacto",
       "correo",
       "teléfono",
-      "dirección",
-      "domicilio",
-      "principal",
-      "persona"
+      "contacto",
+      "formato"
+    ]
+  },
+  {
+    "termino": "edad mínima",
+    "definicion": "Edad que debe tener una persona para registrarse como estudiante: 16 años, calculada con la fecha de nacimiento.",
+    "fuente": "Matrícula Demo · web/src/models/regla.ts (EDAD_MINIMA) y web/src/services/estudianteService.ts (calcularEdad)",
+    "terminos": [
+      "edad",
+      "mínima",
+      "nacimiento",
+      "fecha"
     ]
   },
   {
     "termino": "dato personal",
-    "definicion": "Información que identifica o permite identificar a una persona; su visualización, exportación y conservación deben limitarse según el rol y la normativa aplicable.",
-    "fuente": "Glosario simulado v2",
+    "definicion": "Información que identifica a una persona (nombre, correo, teléfono, fecha de nacimiento); solo se muestra y exporta cuando la funcionalidad lo necesita.",
+    "fuente": "Matrícula Demo · web/src/models/modelo.ts (Estudiante)",
     "terminos": [
-      "dato",
-      "personal",
+      "dato personal",
       "privacidad",
-      "confidencial",
-      "persona",
-      "exportar",
-      "enmascarar"
+      "correo",
+      "teléfono"
     ]
   },
   {
     "termino": "rol",
-    "definicion": "Conjunto de permisos que se asigna a los usuarios para definir qué pantallas ven y qué acciones ejecutan.",
-    "fuente": "Glosario simulado v2",
+    "definicion": "Conjunto de permisos de una persona usuaria del sistema (por ejemplo Registro académico o Profesor). Hoy el sistema muestra el rol pero no restringe pantallas.",
+    "fuente": "Matrícula Demo · web/src/components/layout/Sidebar.tsx",
     "terminos": [
       "rol",
-      "perfil",
       "permiso",
-      "usuario",
       "acceso",
-      "seguridad"
-    ]
-  },
-  {
-    "termino": "permiso y acción",
-    "definicion": "Capacidad de ejecutar una función concreta (ver, crear, editar, eliminar, aprobar); cada acción se registra con nombre y tag y se asigna a uno o más roles.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "permiso",
-      "acción",
-      "tag",
-      "botón",
-      "rol",
-      "ejecutar",
-      "seguridad"
-    ]
-  },
-  {
-    "termino": "usuario",
-    "definicion": "Cuenta con la que una persona accede al sistema; tiene estado (activo, inactivo o bloqueado) y uno o más roles.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
       "usuario",
-      "cuenta",
-      "acceso",
-      "activo",
-      "inactivo",
-      "bloqueado",
-      "rol"
-    ]
-  },
-  {
-    "termino": "autenticación y sesión",
-    "definicion": "Verificación de la identidad de la persona usuaria al ingresar y control del tiempo que permanece activa su sesión.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "autenticación",
-      "sesión",
-      "contraseña",
-      "ingreso",
-      "login",
-      "vencimiento",
-      "bloqueo",
-      "seguridad"
-    ]
-  },
-  {
-    "termino": "bloqueo de usuario",
-    "definicion": "Restricción temporal o permanente del acceso de un usuario, por ejemplo tras intentos fallidos o por decisión de un administrador.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "bloqueo",
-      "bloqueado",
-      "intentos",
-      "usuario",
-      "acceso",
-      "desbloqueo",
-      "seguridad"
-    ]
-  },
-  {
-    "termino": "persona relacionada",
-    "definicion": "Persona vinculada a otra (representante, apoderado, accionista, familiar); la relación tiene tipo y puede tener fecha de inicio y fin.",
-    "fuente": "Glosario simulado v2",
-    "terminos": [
-      "relacionado",
-      "representante",
-      "apoderado",
-      "accionista",
-      "relación",
-      "persona"
+      "perfil"
     ]
   }
 ]

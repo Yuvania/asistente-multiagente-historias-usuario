@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from agentes.analista.memory.repositorio import RepositorioHU, detect_personal_data
-from agentes.conocimiento.repositorio_codigo import raiz_codigo_relativa
+from agentes.conocimiento.repositorio_codigo import CARPETA_EXCLUIDA, es_archivo_codigo, raiz_codigo_relativa
 
 
 logger = logging.getLogger(__name__)
@@ -190,7 +190,7 @@ class AuthorizedSourceLoader:
             raise SourceError("No fue posible consultar el RepositorioHU de forma segura.") from None
         return records
     def load_demo_code(self) -> list[SourceRecord]:
-        """Lee estáticamente solo archivos .py/.md, sin importarlos ni ejecutarlos."""
+        """Lee estáticamente solo código y documentación (extensiones permitidas), sin importarlos ni ejecutarlos."""
         if not self.code_root.is_dir():
             raise SourceError("La raíz de código ficticio no está disponible.")
         records: list[SourceRecord] = []
@@ -202,11 +202,12 @@ class AuthorizedSourceLoader:
             directories[:] = sorted(
                 d for d in directories
                 if not (current_path / d).is_symlink()
+                and not d.startswith(".") and d not in CARPETA_EXCLUIDA
                 and self._is_within((current_path / d).resolve(), self.code_root)
             )
             for filename in sorted(files):
                 candidate = current_path / filename
-                if candidate.suffix not in {".py", ".md"} or candidate.is_symlink():
+                if not es_archivo_codigo(filename) or candidate.is_symlink():
                     continue
                 resolved = candidate.resolve()
                 if not self._is_within(resolved, self.code_root) or not resolved.is_file():
@@ -233,7 +234,7 @@ class AuthorizedSourceLoader:
         if not path_parts or relative_path.startswith("/") or any(part in {"", ".", ".."} for part in path_parts):
             raise SourceError("Ruta de código no autorizada.")
         candidate = self.project_root.joinpath(*path_parts)
-        if candidate.suffix not in {".py", ".md"} or candidate.is_symlink():
+        if not es_archivo_codigo(candidate.name) or candidate.is_symlink():
             raise SourceError("Ruta de código no autorizada.")
         parent = candidate.parent
         while parent != self.project_root and parent != parent.parent:

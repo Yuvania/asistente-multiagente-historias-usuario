@@ -102,7 +102,7 @@ export const AGENTES = [
       'Genera preguntas por categoría, con palabras de negocio, y reanaliza cuando llegan las respuestas.',
       'Advierte si detecta datos personales sin anonimizar.',
     ],
-    fuentes: 'Glosario de seguros, HU similares aprobadas, estándares de desarrollo y checklist de vacíos.',
+    fuentes: 'Glosario del sistema, HU similares aprobadas, estándares de desarrollo, reglas vigentes del sistema y checklist de vacíos.',
   },
   {
     nombre: 'Asesor Técnico',
@@ -370,8 +370,8 @@ export const PRUEBAS_AUTOMATIZADAS = [
 
 export const REPOSITORIO_PRUEBAS = [
   'El Asesor Técnico no revisa código real: revisa el repositorio ficticio Yuvania/sistema-matricula-demo, un sistema de matrícula inventado con estudiantes, materias, cursos, profesores, matrícula, notas y un mapa de dependencias.',
-  'Se indica en ASESOR_REPOSITORIO_URL (rama en ASESOR_REPOSITORIO_RAMA). Al arrancar se descarga una copia superficial, se conservan solo .py y .md, se borra el historial y nunca se ejecuta nada.',
-  'Si la variable está vacía o el repositorio no responde, se usa la copia incluida en ejemplos/polizas_demo.',
+  'Se indica en ASESOR_REPOSITORIO_URL (rama en ASESOR_REPOSITORIO_RAMA). Al arrancar se descarga una copia superficial, se conservan solo archivos de código (.py, .ts, .tsx, .js, .jsx, .cs) y documentación (.md), sin dependencias, se borra el historial y nunca se ejecuta nada. El glosario, las reglas y las HU históricas describen ese mismo sistema.',
+  'Si la variable está vacía o el repositorio no responde, se usa la copia incluida en ejemplos/matricula_demo.',
   'Sirve para comprobar que el Asesor encuentra todo lo que afecta un cambio, incluso lo que la historia no menciona. Los escenarios de prueba están en docs/evaluacion-asesor-tecnico.md.',
 ];
 

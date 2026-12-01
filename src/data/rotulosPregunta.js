@@ -28,7 +28,7 @@ export const ayudaCategoria = (categoria) => ROTULO_CATEGORIA[categoria]?.ayuda 
 
 // Nombres en lenguaje de negocio de las herramientas MCP que usan los agentes.
 const ROTULO_HERRAMIENTA = {
-  consultar_glosario: 'Glosario de seguros',
+  consultar_glosario: 'Glosario del sistema',
   buscar_hu_similares: 'Historias de usuario similares',
   consultar_estandares: 'Estándares',
   aplicar_checklist_vacios: 'Checklist de vacíos',

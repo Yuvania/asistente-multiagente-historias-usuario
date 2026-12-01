@@ -40,14 +40,14 @@ export const PasoRequerimientoComponent = () => {
   return (
     <TarjetaComponent title="Paso 1 — Definición del Requerimiento" subtitle="Ingrese la minuta, el correo o el incidente recibido de Negocio. El Agente Analista lo clasificará y generará preguntas.">
       <AlertaComponent type="info" title="Antes del grooming">
-        Esta etapa corresponde al Agente Analista. No ingrese datos personales reales (nombres de clientes, identificaciones, números de póliza): anonimícelos antes de pegar la información.
+        Esta etapa corresponde al Agente Analista. No ingrese datos personales reales (nombres de estudiantes, identificaciones, correos o teléfonos): anonimícelos antes de pegar la información.
       </AlertaComponent>
       <form onSubmit={handleAnalyzeRequirement}>
         <CampoTextoComponent
           label="Nombre del requerimiento"
           id="req-name"
           required
-          placeholder="Ej. Modificación de coberturas en pólizas vigentes"
+          placeholder="Ej. Permitir que el teléfono del estudiante sea opcional"
           value={requirementName}
           onChange={(e) => setRequirementName(e.target.value)}
         />

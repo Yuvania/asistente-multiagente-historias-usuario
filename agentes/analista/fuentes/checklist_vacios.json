@@ -13,28 +13,27 @@
   {
     "id": "0a8b5e59-f3a8-4b2c-b785-cf82806e9a96",
     "categoria": "Reglas de negocio",
-    "descripcion": "¿Desde qué fecha aplica el cambio y qué pasa con los registros que ya existen, vigentes o vencidos?",
+    "descripcion": "¿Desde qué período aplica el cambio y qué pasa con las matrículas y notas que ya existen?",
     "terminos": [
-      "vigencia",
-      "renovación",
-      "vencimiento",
+      "período",
       "fecha",
       "plazo",
-      "periodo",
       "desde",
-      "existente"
+      "existente",
+      "matrícula",
+      "nota"
     ]
   },
   {
     "id": "ea88c639-9965-435d-8d9a-7f2eff955506",
     "categoria": "Reglas de negocio",
-    "descripcion": "¿En qué estados del registro o trámite aplica y a qué estado pasa al terminar?",
+    "descripcion": "¿En qué estados del registro aplica (estudiante activo, nota pendiente o publicada) y a qué estado pasa al terminar?",
     "terminos": [
       "estado",
-      "trámite",
       "flujo",
-      "activa",
-      "cancelada",
+      "activo",
+      "pendiente",
+      "publicada",
       "transición",
       "registro"
     ]
@@ -121,16 +120,16 @@
   {
     "id": "69a1daae-ab4e-448e-a8f1-1c32f1b7264c",
     "categoria": "Validaciones",
-    "descripcion": "¿Qué rango, mínimo, máximo y redondeo aplican a montos y porcentajes?",
+    "descripcion": "¿Qué rango, mínimo, máximo y redondeo aplican a notas, promedios, créditos o montos?",
     "terminos": [
-      "monto",
-      "porcentaje",
+      "nota",
+      "promedio",
+      "créditos",
       "rango",
       "mínimo",
       "máximo",
       "redondeo",
-      "tasa",
-      "comisión"
+      "monto"
     ]
   },
   {
@@ -261,6 +260,50 @@
       "caso",
       "relacionado",
       "funcionalidad"
+    ]
+  },
+  {
+    "id": "3b1f6c2e-8d4a-4e7b-9f21-6a0c5d8e1b47",
+    "categoria": "Reglas de negocio",
+    "descripcion": "¿El cambio afecta el cálculo de la nota final o su estado (aprobado, ampliación, reprobado) y, por tanto, los requisitos de matrícula, el promedio y el avance del expediente?",
+    "terminos": [
+      "nota",
+      "estado",
+      "aprobado",
+      "requisito",
+      "promedio",
+      "avance",
+      "expediente",
+      "umbral",
+      "peso"
+    ]
+  },
+  {
+    "id": "7c9d2a41-5e6f-4b38-8a1d-2f4e6b9c0d53",
+    "categoria": "Comportamiento esperado",
+    "descripcion": "¿El dato que cambia se muestra o se usa en otras pantallas (lista de estudiantes, matrícula, notas, expediente o inicio) que también deben ajustarse?",
+    "terminos": [
+      "dato",
+      "campo",
+      "pantalla",
+      "lista",
+      "expediente",
+      "matrícula",
+      "inicio",
+      "impacto"
+    ]
+  },
+  {
+    "id": "e2a8f5b3-1c7d-4d96-b0e4-8f3a2c6d9e15",
+    "categoria": "Validaciones",
+    "descripcion": "¿La regla debe bloquear el curso desde la lista de matrícula o solo validarse al confirmar, y con qué mensaje?",
+    "terminos": [
+      "bloqueo",
+      "matrícula",
+      "curso",
+      "confirmar",
+      "mensaje",
+      "validación"
     ]
   }
 ]

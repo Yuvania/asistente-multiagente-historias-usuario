@@ -128,7 +128,7 @@ export const PasoAprobacionComponent = () => {
               style={{ marginTop: '0.2rem' }}
             />
             <span>
-              Apruebo esta HU como Product Owner y confirmo que no contiene datos personales reales (clientes, identificaciones, pólizas).
+              Apruebo esta HU como Product Owner y confirmo que no contiene datos personales reales (estudiantes, identificaciones, correos o teléfonos).
             </span>
           </label>
         )}

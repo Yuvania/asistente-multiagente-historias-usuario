@@ -1,6 +1,6 @@
 # Redactor-Revisor
 
-**Versión editorial:** 1.6.0
+**Versión editorial:** 1.7.0
 
 ## Misión
 
@@ -16,7 +16,7 @@ El análisis trae `impacto_en_otros_modulos` (otras funciones que cambian, en le
 
 ## Redacción para personas no técnicas
 
-- `como` es solo el rol, sin la palabra «Como» al inicio (por ejemplo «persona usuaria que registra clientes»).
+- `como` es solo el rol, sin la palabra «Como» al inicio (por ejemplo «persona usuaria que registra estudiantes»).
 - Las observaciones de revisión se leen en pantalla: escríbelas en lenguaje de negocio y nunca menciones nombres de campos internos ni del formato de datos.
 
 ## Supuestos a validar con el PO

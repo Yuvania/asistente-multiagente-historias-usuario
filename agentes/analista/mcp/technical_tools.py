@@ -2,7 +2,7 @@
 
 El código que revisa el Asesor viene de un repositorio aparte (ver
 ``agentes.conocimiento.repositorio_codigo``). Las herramientas solo leen texto de
-archivos .py/.md dentro de esa raíz: nunca importan, ejecutan ni escriben archivos.
+archivos de código y documentación dentro de esa raíz: nunca importan, ejecutan ni escriben archivos.
 """
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def consultar_codigo_demo(consulta: str, limite: int = 12) -> CodeSearchResult:
 
 
 def leer_archivo_codigo(ruta: str) -> CodeFileResult:
-    """Lee un archivo .py/.md del repositorio de código. La ruta es relativa a su raíz."""
+    """Lee un archivo de código o documentación del repositorio. La ruta es relativa a su raíz."""
     if not isinstance(ruta, str) or not ruta.strip() or len(ruta) > 300:
         raise ValueError("ruta debe contener entre 1 y 300 caracteres")
     prefijo = prefijo_codigo()
@@ -138,7 +138,7 @@ def leer_archivo_codigo(ruta: str) -> CodeFileResult:
         registro = AuthorizedSourceLoader().read_code_file(completa)
     except SourceError:
         return CodeFileResult(
-            encontrado=False, motivo="La ruta no existe en el repositorio o no está permitida (.py o .md).",
+            encontrado=False, motivo="La ruta no existe en el repositorio o no está permitida (código o documentación).",
             repositorio=origen_repositorio(),
         )
     contenido = _recortar_contenido(registro.text, "archivo")
@@ -191,7 +191,7 @@ def registrar_herramienta_codigo(servidor: FastMCP) -> None:
         buscar_referencias_codigo, name="buscar_referencias_codigo", title="Buscar referencias en el código",
         description=(
             "Búsqueda literal en TODO el repositorio de código: devuelve cada archivo y línea donde aparece "
-            "un campo, constante o texto (por ejemplo telefono o fecha_nacimiento). Úsala para encontrar los "
+            "un campo, constante o texto (por ejemplo telefono, fechaNacimiento o NOTA_APROBACION). Úsala para encontrar los "
             "otros lugares que afecta un cambio. Busca también nombres alternativos (columnas, etiquetas)."
         ),
     )
@@ -199,13 +199,13 @@ def registrar_herramienta_codigo(servidor: FastMCP) -> None:
         consultar_codigo_demo, name="consultar_codigo_demo", title="Buscar en el repositorio de código",
         description=(
             "Búsqueda por significado en el repositorio de código (solo lectura). Devuelve fragmentos de "
-            "archivos .py/.md con su ruta; úsala para ubicar módulos relacionados con el cambio."
+            "archivos de código o documentación con su ruta; úsala para ubicar módulos relacionados con el cambio."
         ),
     )
     servidor.tool(
         leer_archivo_codigo, name="leer_archivo_codigo", title="Leer un archivo del repositorio de código",
         description=(
-            "Abre un archivo concreto del repositorio (ruta relativa, por ejemplo servicios/primas.py o "
+            "Abre un archivo concreto del repositorio (ruta relativa, por ejemplo web/src/services/notaService.ts o "
             "mapa_dependencias.md) para revisar su contenido completo. Solo lectura."
         ),
     )

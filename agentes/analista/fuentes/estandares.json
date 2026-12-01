@@ -19,7 +19,7 @@
     "terminos": [
       "fecha",
       "plazo",
-      "vigencia",
+      "período",
       "tiempo"
     ]
   },
@@ -37,7 +37,7 @@
   {
     "id": "CODI-01",
     "titulo": "Nombres en singular",
-    "regla": "variables, métodos y propiedades llevan nombre en singular, no en plural (por ejemplo `listaCliente`, no `clientes`). Preguntar cuando: el requerimiento introduce entidades o listas nuevas. Pregunta: \"¿Cómo se llama la entidad o concepto de negocio en singular, para nombrarlo de forma consistente?\"",
+    "regla": "variables, métodos y propiedades llevan nombre en singular, no en plural (por ejemplo `listaEstudiante`, no `estudiantes`). Preguntar cuando: el requerimiento introduce entidades o listas nuevas. Pregunta: \"¿Cómo se llama la entidad o concepto de negocio en singular, para nombrarlo de forma consistente?\"",
     "referencia": "contexto-codigo-equipo",
     "terminos": [
       "nombre",
@@ -71,8 +71,8 @@
   },
   {
     "id": "CODI-03",
-    "titulo": "Clases de la carpeta Services",
-    "regla": "toda clase de la carpeta Services se considera un servicio y su nombre, tanto de clase como de archivo, termina en \"Service\". Preguntar cuando: el requerimiento implica una lógica de negocio nueva o reutilizable. Pregunta: \"¿Esta lógica ya existe en otro servicio o es una responsabilidad nueva con su propio nombre?\"",
+    "titulo": "Servicios en la carpeta services",
+    "regla": "toda lógica de negocio vive en la carpeta services y su archivo termina en \"Service\" (por ejemplo `notaService.ts`); las pantallas no calculan reglas por su cuenta. Preguntar cuando: el requerimiento implica una lógica de negocio nueva o reutilizable. Pregunta: \"¿Esta lógica ya existe en otro servicio o es una responsabilidad nueva con su propio nombre?\"",
     "referencia": "contexto-codigo-equipo",
     "terminos": [
       "servicio",
@@ -83,415 +83,6 @@
       "regla",
       "backend",
       "api"
-    ]
-  },
-  {
-    "id": "MODU-01",
-    "titulo": "Mapa de módulos",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] la funcionalidad de este análisis se agrupa en tres módulos: Pólizas (madre, hija, endosos, cancelaciones, vencimientos), Personas (físicas, jurídicas y sus relaciones) y Seguridad (roles, usuarios y permisos). Preguntar cuando: el requerimiento no indica el módulo. Pregunta: \"¿En qué módulo y submódulo se ubica la funcionalidad y se necesita una opción de menú nueva?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "módulo",
-      "submódulo",
-      "menú",
-      "pantalla",
-      "pólizas",
-      "personas",
-      "seguridad"
-    ]
-  },
-  {
-    "id": "MODU-02",
-    "titulo": "Estados de póliza y endoso",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] pólizas y endosos tienen catálogos de estado propios, y un cambio puede depender del estado o crear uno nuevo. Preguntar cuando: el requerimiento depende del estado de un registro. Pregunta: \"¿En qué estados aplica y se necesita un estado nuevo?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "estado",
-      "póliza",
-      "endoso",
-      "activa",
-      "cancelada",
-      "renovada",
-      "pendiente",
-      "trámite"
-    ]
-  },
-  {
-    "id": "MODU-03",
-    "titulo": "Endosos y requisitos",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] los endosos tienen tipos y requisitos asociados; un cambio puede afectar el tipo, los requisitos solicitados y el estado resultante. Preguntar cuando: el requerimiento toca endosos. Pregunta: \"¿A qué tipos de endoso aplica y cambian los requisitos?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "endoso",
-      "tipo",
-      "requisito",
-      "aumento",
-      "disminución",
-      "asegurado",
-      "producto",
-      "moneda"
-    ]
-  },
-  {
-    "id": "MODU-04",
-    "titulo": "Pólizas madre e hijas",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] las pólizas colectivas (madre) agrupan pólizas individuales (hijas) que pueden heredar sus condiciones; un cambio puede aplicar a la madre, a las hijas o a ambas. Preguntar cuando: el requerimiento modifica un dato de la póliza. Pregunta: \"¿Aplica a la madre, a las hijas o a ambas y la hija puede modificar el valor heredado?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "póliza",
-      "madre",
-      "hija",
-      "colectiva",
-      "individual",
-      "herencia",
-      "tipo de póliza"
-    ]
-  },
-  {
-    "id": "MODU-05",
-    "titulo": "Personas físicas y jurídicas",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] las personas pueden ser físicas o jurídicas; cada tipo tiene datos obligatorios, identificación y validaciones propias. Preguntar cuando: el cambio agrega o modifica un dato de la persona. Pregunta: \"¿El campo aplica a persona física, jurídica o ambas, es obligatorio y se valida?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "persona",
-      "física",
-      "jurídica",
-      "identificación",
-      "cédula",
-      "dimex",
-      "pasaporte",
-      "campo",
-      "validación"
-    ]
-  },
-  {
-    "id": "MODU-06",
-    "titulo": "Relación entre personas y pólizas",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] una persona puede ser tomador, asegurado, beneficiario o agente de una póliza, y puede tener varios roles; también puede relacionarse con otras personas (representante, apoderado). Preguntar cuando: el requerimiento vincula personas con pólizas. Pregunta: \"¿Qué rol cumple la persona, puede tener varios y qué pasa con las pólizas existentes si cambia la relación?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "persona",
-      "tomador",
-      "asegurado",
-      "beneficiario",
-      "agente",
-      "relación",
-      "representante",
-      "póliza"
-    ]
-  },
-  {
-    "id": "MODU-07",
-    "titulo": "Seguridad: roles y permisos",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] el acceso se controla por roles y usuarios; cada acción se registra con nombre y tag y se asigna a roles. Preguntar cuando: el requerimiento agrega una pantalla, botón o proceso. Pregunta: \"¿Qué acciones nuevas se registran y a qué roles se asignan?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "rol",
-      "usuario",
-      "acción",
-      "tag",
-      "permiso",
-      "seguridad",
-      "acceso",
-      "botón",
-      "pantalla"
-    ]
-  },
-  {
-    "id": "MODU-08",
-    "titulo": "Seguridad: usuarios y acceso",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] los usuarios tienen estado (activo, inactivo o bloqueado), sesión y reglas de acceso; los cambios de usuarios y roles deben quedar registrados. Preguntar cuando: el requerimiento toca el ingreso, la sesión, el bloqueo o la administración de usuarios. Pregunta: \"¿Qué estados y mensajes de acceso cambian y quién puede administrarlos?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "usuario",
-      "sesión",
-      "contraseña",
-      "bloqueo",
-      "ingreso",
-      "acceso",
-      "activo",
-      "inactivo",
-      "administrador"
-    ]
-  },
-  {
-    "id": "MODU-09",
-    "titulo": "Catálogos y configuración",
-    "regla": "[CONTEXTO simulado, no es regla de negocio confirmada] los catálogos (tipos de póliza, aseguradoras, ramos, tipos de identificación) alimentan selectores y reglas de varias pantallas. Preguntar cuando: el cambio involucra una lista de opciones o una configuración. Pregunta: \"¿Quién administra el catálogo y qué pasa con los registros que usan una opción inactivada?\"",
-    "referencia": "contexto-modulos: Contexto simulado del curso",
-    "terminos": [
-      "catálogo",
-      "aseguradora",
-      "ramo",
-      "tipo",
-      "selector",
-      "opciones",
-      "configuración",
-      "inactivar"
-    ]
-  },
-  {
-    "id": "SIM-PSN-01",
-    "titulo": "Tipo de persona",
-    "regla": "[SIMULADO, confirmar con Negocio] la persona física y la jurídica tienen datos obligatorios distintos; un campo nuevo debe indicar a cuál aplica. Preguntar cuando: se agrega o modifica un dato de la persona. Pregunta: \"¿El dato aplica a persona física, jurídica o ambas y es obligatorio en cada caso?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "persona",
-      "física",
-      "jurídica",
-      "obligatorio",
-      "campo",
-      "tipo",
-      "dato"
-    ]
-  },
-  {
-    "id": "SIM-PSN-02",
-    "titulo": "Identificación de personas",
-    "regla": "[SIMULADO, confirmar con Negocio] el tipo de identificación (cédula, DIMEX, pasaporte, cédula jurídica) define longitud, formato y validación; un tipo incorrecto puede romper búsquedas y duplicar personas. Preguntar cuando: el requerimiento captura o valida identificación. Pregunta: \"¿Qué tipos de identificación se aceptan, con qué formato y qué se hace con registros con tipo incorrecto?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "identificación",
-      "cédula",
-      "dimex",
-      "pasaporte",
-      "documento",
-      "persona",
-      "formato",
-      "longitud"
-    ]
-  },
-  {
-    "id": "SIM-PSN-03",
-    "titulo": "Duplicados de personas",
-    "regla": "[SIMULADO, confirmar con Negocio] una misma persona no debe registrarse dos veces; hay que definir qué campos identifican a un duplicado y qué se hace al detectarlo. Preguntar cuando: el requerimiento crea o importa personas. Pregunta: \"¿Qué identifica a un duplicado y se rechaza, se actualiza o se unifica?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "duplicado",
-      "único",
-      "repetido",
-      "persona",
-      "identificación",
-      "unificar",
-      "clave"
-    ]
-  },
-  {
-    "id": "SIM-PSN-04",
-    "titulo": "Datos de contacto",
-    "regla": "[SIMULADO, confirmar con Negocio] una persona puede tener varios correos, teléfonos o direcciones; hay que definir cuál es el principal y qué formato se valida. Preguntar cuando: el requerimiento captura datos de contacto. Pregunta: \"¿Cuántos puede tener, cuál es el principal y qué formato se valida?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "contacto",
-      "correo",
-      "teléfono",
-      "dirección",
-      "domicilio",
-      "principal",
-      "formato",
-      "persona"
-    ]
-  },
-  {
-    "id": "SIM-PSN-05",
-    "titulo": "Relaciones de la persona",
-    "regla": "[SIMULADO, confirmar con Negocio] una persona puede relacionarse con pólizas (tomador, asegurado, beneficiario, agente) y con otras personas (representante, apoderado); la relación puede tener vigencia. Preguntar cuando: el requerimiento vincula o desvincula personas. Pregunta: \"¿Qué relaciones se permiten, con qué vigencia y qué pasa al desvincular?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "relación",
-      "tomador",
-      "asegurado",
-      "beneficiario",
-      "agente",
-      "representante",
-      "apoderado",
-      "persona",
-      "póliza"
-    ]
-  },
-  {
-    "id": "SIM-SEG-01",
-    "titulo": "Permisos por rol",
-    "regla": "[SIMULADO, confirmar con Negocio] toda funcionalidad nueva necesita definir qué roles la ven y la ejecutan; las acciones se asignan por nombre y tag de acción. Preguntar cuando: hay una pantalla, botón o proceso nuevo. Pregunta: \"¿Qué roles pueden ver, ejecutar y aprobar esta funcionalidad y se necesita un permiso nuevo?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "permiso",
-      "rol",
-      "perfil",
-      "acceso",
-      "usuario",
-      "autorizar",
-      "aprobar",
-      "ejecutar",
-      "ver",
-      "seguridad"
-    ]
-  },
-  {
-    "id": "SIM-SEG-02",
-    "titulo": "Acceso denegado",
-    "regla": "[SIMULADO, confirmar con Negocio] cuando una persona usuaria intenta entrar sin permiso hay que definir el mensaje, el destino y si el intento se registra. Preguntar cuando: el requerimiento restringe una pantalla o acción. Pregunta: \"¿Qué ve la persona sin permiso y se registra el intento?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "acceso",
-      "denegado",
-      "sin permiso",
-      "mensaje",
-      "intento",
-      "seguridad",
-      "registro",
-      "redirección"
-    ]
-  },
-  {
-    "id": "SIM-SEG-03",
-    "titulo": "Sesión, bloqueo y contraseña",
-    "regla": "[SIMULADO, confirmar con Negocio] el ingreso se rige por reglas de contraseña, vencimiento de sesión y bloqueo por intentos fallidos; sus mensajes no deben revelar si el usuario existe. Preguntar cuando: el requerimiento toca el ingreso o la cuenta. Pregunta: \"¿Qué reglas de contraseña, vencimiento y bloqueo aplican y qué mensaje se muestra?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "sesión",
-      "contraseña",
-      "bloqueo",
-      "intentos",
-      "ingreso",
-      "autenticación",
-      "vencimiento",
-      "usuario",
-      "desbloqueo"
-    ]
-  },
-  {
-    "id": "SIM-SEG-04",
-    "titulo": "Administración de usuarios y roles",
-    "regla": "[SIMULADO, confirmar con Negocio] crear, inactivar o cambiar el rol de un usuario es una operación sensible: debe limitarse a ciertos roles y quedar registrada. Preguntar cuando: el requerimiento administra usuarios o roles. Pregunta: \"¿Quién puede hacerlo, qué se registra y qué pasa con las sesiones activas del usuario afectado?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "usuario",
-      "rol",
-      "crear",
-      "inactivar",
-      "asignar",
-      "administrador",
-      "auditoría",
-      "sesión"
-    ]
-  },
-  {
-    "id": "SIM-SEG-05",
-    "titulo": "Datos personales",
-    "regla": "[SIMULADO, confirmar con Negocio] los datos personales deben mostrarse, exportarse y conservarse solo cuando el rol lo justifica; algunos pueden enmascararse. Preguntar cuando: la pantalla, el reporte o la exportación muestra datos de personas. Pregunta: \"¿Qué datos se muestran o enmascaran y qué roles pueden exportarlos?\"",
-    "referencia": "contexto-personas-seguridad-simulado: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "dato",
-      "personal",
-      "privacidad",
-      "enmascarar",
-      "exportar",
-      "reporte",
-      "rol",
-      "confidencial",
-      "persona"
-    ]
-  },
-  {
-    "id": "SIM-EST-01",
-    "titulo": "Estados de póliza o trámite",
-    "regla": "[SIMULADO, confirmar con Negocio] toda acción sobre una póliza o endoso depende de su estado; el requerimiento debe decir en qué estados aplica y a qué estado pasa el registro después. Preguntar cuando: el requerimiento modifica, cancela o procesa un registro. Pregunta: \"¿En qué estados del registro se permite la acción y a qué estado pasa al terminar?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "estado",
-      "póliza",
-      "trámite",
-      "endoso",
-      "cancelada",
-      "activa",
-      "vigente",
-      "anulada",
-      "proceso",
-      "flujo",
-      "transición"
-    ]
-  },
-  {
-    "id": "SIM-VIG-01",
-    "titulo": "Vigencias y fechas de aplicación",
-    "regla": "[SIMULADO, confirmar con Negocio] los cambios sobre pólizas necesitan una fecha de entrada en vigor clara (inmediata, próxima renovación o fecha elegida) y una regla para fechas pasadas. Preguntar cuando: aparecen vigencia, renovación, vencimiento o plazo. Pregunta: \"¿Desde qué fecha aplica el cambio, y qué pasa con pólizas ya vencidas o por vencer?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "vigencia",
-      "renovación",
-      "vencimiento",
-      "plazo",
-      "fecha",
-      "aplica",
-      "desde",
-      "póliza",
-      "periodo"
-    ]
-  },
-  {
-    "id": "SIM-POL-01",
-    "titulo": "Jerarquía madre e hija",
-    "regla": "[SIMULADO, confirmar con Negocio] un dato de la póliza colectiva (madre) puede heredarse a las pólizas individuales (hijas); hay que decir si la hija puede sobrescribirlo y si el cambio recalcula las hijas existentes. Preguntar cuando: el cambio toca un dato de una póliza con hijas. Pregunta: \"¿El dato se hereda, puede modificarse en la hija y se actualizan las hijas ya emitidas?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "póliza",
-      "madre",
-      "hija",
-      "colectiva",
-      "individual",
-      "herencia",
-      "hereda",
-      "sobrescribir"
-    ]
-  },
-  {
-    "id": "SIM-POL-02",
-    "titulo": "Número y nomenclatura de póliza",
-    "regla": "[SIMULADO, confirmar con Negocio] el número de póliza sigue un formato definido por tipo de póliza o aseguradora; cambiarlo no debe invalidar los números ya emitidos ni crear duplicados. Preguntar cuando: el requerimiento cambia la numeración o el formato. Pregunta: \"¿Cambia la máscara del número, desde cuándo aplica y qué pasa con los números existentes?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "número",
-      "nomenclatura",
-      "formato",
-      "máscara",
-      "consecutivo",
-      "póliza",
-      "tipo de póliza",
-      "duplicado"
-    ]
-  },
-  {
-    "id": "SIM-POL-03",
-    "titulo": "Endosos, renovaciones y cancelaciones",
-    "regla": "[SIMULADO, confirmar con Negocio] estas operaciones cambian las condiciones, la vigencia o el estado de una póliza y pueden recalcular la prima. Preguntar cuando: el requerimiento afecta endosos, renovaciones o cancelaciones. Pregunta: \"¿Qué condiciones se recalculan, desde qué fecha y qué estado queda en la póliza?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "endoso",
-      "renovación",
-      "cancelación",
-      "prima",
-      "vigencia",
-      "estado",
-      "recálculo",
-      "póliza"
-    ]
-  },
-  {
-    "id": "SIM-HIS-01",
-    "titulo": "Histórico de cambios",
-    "regla": "[SIMULADO, confirmar con Negocio] los cambios sobre datos sensibles de negocio suelen requerir registrar quién cambió qué y cuándo, en qué módulo y sección. Preguntar cuando: el requerimiento modifica datos de póliza, persona o configuración. Pregunta: \"¿El cambio debe quedar en el histórico, con qué campos y quién puede consultarlo?\"",
-    "referencia": "contexto-poliza-reglas-simuladas: Simulado (confirmar con Negocio)",
-    "terminos": [
-      "histórico",
-      "historial",
-      "bitácora",
-      "auditoría",
-      "cambio",
-      "registro",
-      "quién",
-      "cuándo",
-      "trazabilidad"
     ]
   },
   {
@@ -546,7 +137,7 @@
   {
     "id": "ADJU-04",
     "titulo": "Reportes en Excel",
-    "regla": "se aplican los filtros antes de generar; encabezados en negrita y a la izquierda; mismo orden de columnas que la consulta; fechas, montos y porcentajes en formato Proyecto Contexto. Preguntar cuando: se pide un reporte o exportación. Pregunta: \"¿Qué filtros son obligatorios antes de exportar, qué columnas incluye y quién puede descargarlo?\"",
+    "regla": "se aplican los filtros antes de generar; encabezados en negrita y a la izquierda; mismo orden de columnas que la consulta; fechas, montos y porcentajes en formato Instituto Demo. Preguntar cuando: se pide un reporte o exportación. Pregunta: \"¿Qué filtros son obligatorios antes de exportar, qué columnas incluye y quién puede descargarlo?\"",
     "referencia": "contexto-ui-adjuntos-reportes-correos",
     "terminos": [
       "reporte",
@@ -578,7 +169,7 @@
   {
     "id": "ADJU-06",
     "titulo": "Correos automáticos",
-    "regla": "asunto con el formato institucional \"[Sistema] - [Asunto del correo] - [Empresa]\", contenido que describa acción, estado y siguiente paso, firma corporativa con aviso de confidencialidad vigente y logo oficial de Proyecto Contexto al final, texto alternativo en imágenes y sin información esencial solo en color. Preguntar cuando: el requerimiento notifica por correo. Pregunta: \"¿Quién recibe el correo, qué evento lo dispara, qué dice el asunto y el cuerpo, y qué pasa si el envío falla o el mensaje es muy grande?\"",
+    "regla": "asunto con el formato institucional \"[Sistema] - [Asunto del correo] - [Empresa]\", contenido que describa acción, estado y siguiente paso, firma corporativa con aviso de confidencialidad vigente y logo oficial de Instituto Demo al final, texto alternativo en imágenes y sin información esencial solo en color. Preguntar cuando: el requerimiento notifica por correo. Pregunta: \"¿Quién recibe el correo, qué evento lo dispara, qué dice el asunto y el cuerpo, y qué pasa si el envío falla o el mensaje es muy grande?\"",
     "referencia": "contexto-ui-adjuntos-reportes-correos",
     "terminos": [
       "correo",
@@ -643,7 +234,7 @@
       "eliminar",
       "anular",
       "borrar",
-      "cancelar póliza",
+      "retirar materia",
       "revertir",
       "destructiva",
       "histórico"
@@ -679,7 +270,7 @@
   {
     "id": "BOTO-07",
     "titulo": "Nomenclatura de acciones registradas",
-    "regla": "toda acción registrada en el sistema lleva un nombre descriptivo con el módulo (por ejemplo \"Completar trámite endoso lote - Trámite\") y un tag en minúsculas con guiones (por ejemplo \"completar-tramite-endoso-lote-tramite\"). Se evitan nombres genéricos. Esa pareja nombre/tag es la que se asigna como permiso a los roles. Preguntar cuando: el requerimiento agrega un botón, proceso o menú nuevo. Pregunta: \"¿Qué nombre y tag de acción se registran, y a qué roles se asigna el permiso?\"",
+    "regla": "toda acción registrada en el sistema lleva un nombre descriptivo con el módulo (por ejemplo \"Publicar notas - Notas\") y un tag en minúsculas con guiones (por ejemplo \"publicar-notas-notas\"). Se evitan nombres genéricos. Esa pareja nombre/tag es la que se asigna como permiso a los roles. Preguntar cuando: el requerimiento agrega un botón, proceso o menú nuevo. Pregunta: \"¿Qué nombre y tag de acción se registran, y a qué roles se asigna el permiso?\"",
     "referencia": "contexto-ui-botones-acciones",
     "terminos": [
       "acción",
@@ -691,14 +282,13 @@
       "botón",
       "proceso",
       "seguridad",
-      "trámite",
-      "endoso"
+      "publicar"
     ]
   },
   {
     "id": "BOTO-08",
     "titulo": "Etiquetas de acción: verbo + objeto",
-    "regla": "las acciones expresan verbo + objeto y, si hace falta, el módulo. Evitar \"Procesar\", \"Ejecutar\", \"Aceptar\", \"Borrar\" y \"Reporte\" sin contexto; usar por ejemplo \"Guardar trámite\", \"Confirmar actualización\", \"Eliminar adjunto\", \"Descargar reporte en PDF\". Preguntar cuando: el requerimiento nombra botones de forma genérica. Pregunta: \"¿Qué texto exacto llevará el botón (verbo + objeto)?\"",
+    "regla": "las acciones expresan verbo + objeto y, si hace falta, el módulo. Evitar \"Procesar\", \"Ejecutar\", \"Aceptar\", \"Borrar\" y \"Reporte\" sin contexto; usar por ejemplo \"Confirmar matrícula\", \"Publicar notas\", \"Guardar estudiante\", \"Descargar expediente (PDF)\". Preguntar cuando: el requerimiento nombra botones de forma genérica. Pregunta: \"¿Qué texto exacto llevará el botón (verbo + objeto)?\"",
     "referencia": "contexto-ui-botones-acciones",
     "terminos": [
       "botón",
@@ -745,7 +335,7 @@
   {
     "id": "FORM-03",
     "titulo": "Campos requeridos",
-    "regla": "el campo obligatorio se identifica junto a la etiqueta con el ícono de información, y al guardar sin completarlo se muestra el mensaje de validación debajo del campo. Si hay varios campos pendientes se avisa además con un mensaje general. Preguntar cuando: el requerimiento no dice si el campo es obligatorio, o en qué condiciones lo es. Pregunta: \"¿El campo es obligatorio siempre o solo bajo ciertas condiciones? ¿Cuál es el texto del mensaje cuando falta?\"",
+    "regla": "el campo obligatorio lleva un asterisco (*) junto a la etiqueta y el formulario indica \"Los campos con * son obligatorios.\"; al guardar sin completarlo se muestra el mensaje de validación debajo del campo. Preguntar cuando: el requerimiento no dice si el campo es obligatorio, o en qué condiciones lo es. Pregunta: \"¿El campo es obligatorio siempre o solo bajo ciertas condiciones? ¿Cuál es el texto del mensaje cuando falta?\"",
     "referencia": "contexto-ui-formularios",
     "terminos": [
       "requerido",
@@ -775,14 +365,14 @@
   {
     "id": "FORM-05",
     "titulo": "Moneda",
-    "regla": "si un campo muestra moneda, el símbolo o código va visible junto a la etiqueta y se mantiene consistente. Preguntar cuando: el requerimiento maneja montos sin decir la moneda. Pregunta: \"¿En qué moneda se expresa el monto (colones, dólares) y puede cambiar por póliza?\"",
+    "regla": "si un campo muestra moneda (por ejemplo un cobro de matrícula), el símbolo o código va visible junto a la etiqueta y se mantiene consistente. Preguntar cuando: el requerimiento maneja montos sin decir la moneda. Pregunta: \"¿En qué moneda se expresa el monto (colones, dólares)?\"",
     "referencia": "contexto-ui-formularios",
     "terminos": [
       "moneda",
       "colones",
       "dólares",
       "monto",
-      "prima",
+      "cobro",
       "importe",
       "símbolo"
     ]
@@ -805,14 +395,14 @@
   {
     "id": "FORM-07",
     "titulo": "Formato de fechas",
-    "regla": "formato único y visible; para Costa Rica dd/mm/aaaa. Preguntar cuando: el requerimiento usa fechas (vigencia, vencimiento, emisión). Pregunta: \"¿Qué fecha exacta se usa como inicio y fin, y qué pasa si la fecha es anterior o posterior a hoy?\"",
+    "regla": "formato único y visible; para Costa Rica dd/mm/aaaa (así se capturan la fecha de nacimiento y las fechas del período). Preguntar cuando: el requerimiento usa fechas (nacimiento, cierre de matrícula, entrega de notas). Pregunta: \"¿Qué fecha exacta se usa y qué pasa si es anterior o posterior a hoy?\"",
     "referencia": "contexto-ui-formularios",
     "terminos": [
       "fecha",
-      "vigencia",
-      "vencimiento",
-      "emisión",
+      "nacimiento",
+      "cierre",
       "plazo",
+      "período",
       "inicio",
       "fin",
       "calendario"
@@ -821,17 +411,15 @@
   {
     "id": "FORM-08",
     "titulo": "Precisión numérica",
-    "regla": "montos con 2 decimales y porcentajes con 4 decimales, mostrados y almacenados así. Formato Proyecto Contexto: punto para miles y coma para decimales (1.250.000,50). Montos y porcentajes se alinean a la derecha. Preguntar cuando: aparece un monto, tasa, comisión o porcentaje. Pregunta: \"¿Cuántos decimales y qué regla de redondeo aplican, y existe un mínimo, máximo o rango permitido?\"",
+    "regla": "las notas se capturan como enteros de 0 a 100; los promedios se muestran con un decimal y coma decimal (87,6); montos con 2 decimales y punto para miles (1.250.000,50). Números alineados a la derecha. Preguntar cuando: aparece una nota, promedio, monto o porcentaje. Pregunta: \"¿Cuántos decimales y qué regla de redondeo aplican, y existe un mínimo, máximo o rango permitido?\"",
     "referencia": "contexto-ui-formularios",
     "terminos": [
-      "monto",
+      "nota",
+      "promedio",
       "porcentaje",
       "decimal",
       "redondeo",
-      "tasa",
-      "comisión",
-      "prima",
-      "deducible",
+      "monto",
       "número",
       "importe"
     ]
@@ -855,7 +443,7 @@
   {
     "id": "IDEN-02",
     "titulo": "Colores institucionales",
-    "regla": "primario #F36C21 (acciones destacadas y énfasis), secundario #6F3FA0 (navegación, tablas y acentos), texto #333333, fondo neutro #F4F4F4, error #D93025, éxito #2E7D32. Error y éxito siempre acompañados de ícono o texto, nunca solo color. Preguntar cuando: el requerimiento pide estados, semáforos o alertas por color. Pregunta: \"¿Qué texto o ícono acompaña a cada color de estado?\"",
+    "regla": "primario #2563EB (acciones destacadas y opción activa del menú), texto #09090B, texto secundario #52525B, fondo #FAFAFA, bordes #E4E4E7; estados: éxito #15803D, aviso #B45309, error #B91C1C, informativo #1D4ED8. Error y éxito siempre acompañados de ícono o texto, nunca solo color. Preguntar cuando: el requerimiento pide estados, semáforos o alertas por color. Pregunta: \"¿Qué texto o ícono acompaña a cada color de estado?\"",
     "referencia": "contexto-ui-identidad-accesibilidad",
     "terminos": [
       "color",
@@ -866,14 +454,14 @@
       "marca",
       "rojo",
       "verde",
-      "naranja",
-      "morado"
+      "azul",
+      "insignia"
     ]
   },
   {
     "id": "IDEN-03",
     "titulo": "Tipografía",
-    "regla": "Aptos, Segoe UI o la fuente institucional aprobada, máximo dos familias; texto base de al menos 14 px con interlineado mínimo de 1,4; jerarquía descendente de títulos y sin títulos completos en mayúscula salvo rótulos breves. Preguntar cuando: se agrega texto largo o se cambia el estilo de títulos. Pregunta: \"¿Qué jerarquía de títulos y textos de ayuda lleva la pantalla?\"",
+    "regla": "fuente Inter (o la del sistema si no carga), una sola familia; texto base de 14 px con interlineado mínimo de 1,4; títulos de pantalla de 26 px; sin títulos completos en mayúscula. Preguntar cuando: se agrega texto largo o se cambia el estilo de títulos. Pregunta: \"¿Qué jerarquía de títulos y textos de ayuda lleva la pantalla?\"",
     "referencia": "contexto-ui-identidad-accesibilidad",
     "terminos": [
       "fuente",
@@ -919,7 +507,7 @@
   {
     "id": "IDEN-04",
     "titulo": "Estructura de pantalla",
-    "regla": "encabezado con identidad institucional, menú lateral con módulo seleccionado visible (color, peso o indicador), título y contexto del registro arriba, secciones lógicas sin desplazamiento horizontal y pie con la versión del sistema cuando aplique. Preguntar cuando: el requerimiento crea un módulo o submódulo. Pregunta: \"¿Dónde aparece en el menú, con qué nombre y qué roles lo ven?\"",
+    "regla": "menú lateral con el módulo seleccionado resaltado (fondo azul claro y texto en negrita), título y descripción de la pantalla arriba con las acciones a la derecha, secciones en tarjetas y sin desplazamiento horizontal salvo en tablas anchas. En el celular el menú pasa arriba. Preguntar cuando: el requerimiento crea una pantalla o módulo. Pregunta: \"¿Dónde aparece en el menú, con qué nombre y qué roles lo ven?\"",
     "referencia": "contexto-ui-identidad-accesibilidad",
     "terminos": [
       "menú",
@@ -994,7 +582,7 @@
   {
     "id": "MENS-05",
     "titulo": "Confirmación de acciones",
-    "regla": "crear, modificar, eliminar, anular o abandonar un formulario con cambios exige una modal de confirmación que nombra la acción y el registro afectado (\"¿Está seguro de que desea actualizar la póliza 12345?\"). Preguntar cuando: el requerimiento cambia datos del sistema. Pregunta: \"¿Se solicita confirmación y qué texto muestra? ¿Se registra quién y cuándo lo confirmó?\"",
+    "regla": "crear, modificar, eliminar, anular o abandonar un formulario con cambios exige una modal de confirmación que nombra la acción y el registro afectado (\"¿Está seguro de que desea retirar a E-2027-0001 de BDD-210-01?\"). Preguntar cuando: el requerimiento cambia datos del sistema. Pregunta: \"¿Se solicita confirmación y qué texto muestra? ¿Se registra quién y cuándo lo confirmó?\"",
     "referencia": "contexto-ui-mensajes-modales",
     "terminos": [
       "confirmar",
@@ -1005,7 +593,6 @@
       "eliminar",
       "anular",
       "salir",
-      "póliza",
       "registro"
     ]
   },
@@ -1133,7 +720,7 @@
   {
     "id": "TABL-04",
     "titulo": "Tabla sin resultados",
-    "regla": "mostrar centrado \"No hay registro de datos para mostrar.\" con el logotipo de Proyecto Contexto discreto como fondo. Preguntar cuando: la consulta puede devolver cero registros. Pregunta: \"¿Hay un mensaje distinto para cuando no hay resultados o se aplica el estándar?\"",
+    "regla": "mostrar centrado \"No hay registro de datos para mostrar.\" con el logotipo de Instituto Demo discreto como fondo. Preguntar cuando: la consulta puede devolver cero registros. Pregunta: \"¿Hay un mensaje distinto para cuando no hay resultados o se aplica el estándar?\"",
     "referencia": "contexto-ui-tablas",
     "terminos": [
       "sin resultados",
@@ -1188,6 +775,444 @@
       "pantalla",
       "responsive",
       "detalle"
+    ]
+  },
+  {
+    "id": "MODU-01",
+    "titulo": "Mapa de módulos",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] el sistema tiene seis pantallas en el menú: Inicio, Estudiantes, Cursos y materias, Matrícula, Notas y Expediente. Las reglas de negocio están en `web/src/models/regla.ts`, la lógica en `web/src/services` y los datos de ejemplo en `web/src/data/dato.ts`. Preguntar cuando: el requerimiento no indica la pantalla. Pregunta: \"¿En qué pantalla se ubica la funcionalidad y se necesita una opción de menú nueva?\"",
+    "referencia": "mapa_dependencias.md",
+    "terminos": [
+      "módulo",
+      "pantalla",
+      "menú",
+      "inicio",
+      "estudiantes",
+      "cursos",
+      "matrícula",
+      "notas",
+      "expediente"
+    ]
+  },
+  {
+    "id": "MODU-02",
+    "titulo": "Estudiantes",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] la pantalla Estudiantes lista con búsqueda por carné o nombre y tiene el formulario «Nuevo estudiante» (nombre, correo, teléfono, fecha de nacimiento y carrera). El teléfono y la fecha también se usan en la lista; el correo, en el comprobante de matrícula. Preguntar cuando: cambia un dato del estudiante. Pregunta: \"¿En qué otras pantallas se muestra o usa ese dato?\"",
+    "referencia": "web/src/pages/EstudiantePage.tsx",
+    "terminos": [
+      "estudiante",
+      "formulario",
+      "lista",
+      "búsqueda",
+      "carné",
+      "teléfono",
+      "correo"
+    ]
+  },
+  {
+    "id": "MODU-03",
+    "titulo": "Cursos, materias y profesores",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] la pantalla Cursos y materias tiene tres pestañas: cursos del período (con horario, aula, requisito y cupo), materias (con créditos y requisito) y profesores (con sus cursos). Es solo de consulta. Preguntar cuando: el requerimiento agrega o cambia un dato de catálogo. Pregunta: \"¿Quién mantiene ese catálogo y desde qué pantalla?\"",
+    "referencia": "web/src/pages/CursoPage.tsx",
+    "terminos": [
+      "curso",
+      "materia",
+      "profesor",
+      "catálogo",
+      "cupo",
+      "horario",
+      "requisito"
+    ]
+  },
+  {
+    "id": "MODU-04",
+    "titulo": "Matrícula",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] la pantalla Matrícula muestra los cursos del período con su motivo de bloqueo (ya aprobada, requiere requisito, sin cupo) y valida en vivo estado del estudiante, créditos, choque de horario y un grupo por materia; el botón «Confirmar matrícula» se habilita solo si todo cumple. Preguntar cuando: el requerimiento cambia una regla de matrícula. Pregunta: \"¿La regla bloquea el curso desde la lista o solo al confirmar?\"",
+    "referencia": "web/src/services/matriculaService.ts",
+    "terminos": [
+      "matrícula",
+      "matricular",
+      "validación",
+      "bloqueo",
+      "confirmar",
+      "créditos",
+      "choque"
+    ]
+  },
+  {
+    "id": "MODU-05",
+    "titulo": "Notas",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] la pantalla Notas permite elegir un curso, registrar parcial 1, parcial 2 y proyecto por estudiante y ver la nota final y su estado; «Publicar notas» se habilita cuando todas están completas. La fórmula y los umbrales están en `notaService.ts` y `regla.ts`. Preguntar cuando: el requerimiento cambia evaluaciones o umbrales. Pregunta: \"¿El cambio aplica también a notas ya registradas o publicadas?\"",
+    "referencia": "web/src/services/notaService.ts",
+    "terminos": [
+      "nota",
+      "parcial",
+      "proyecto",
+      "publicar",
+      "calificación",
+      "estado"
+    ]
+  },
+  {
+    "id": "MODU-06",
+    "titulo": "Expediente",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] la pantalla Expediente muestra promedio ponderado, créditos aprobados y matriculados, avance de la carrera, historial por período y próximas materias habilitadas. Todo se calcula a partir del historial y del estado de la nota. Preguntar cuando: el requerimiento cambia cómo se aprueba o promedia. Pregunta: \"¿Cómo debe verse el cambio en el expediente de quien ya tiene materias cerradas?\"",
+    "referencia": "web/src/services/expedienteService.ts",
+    "terminos": [
+      "expediente",
+      "historial",
+      "promedio",
+      "avance",
+      "créditos",
+      "habilitada"
+    ]
+  },
+  {
+    "id": "MODU-07",
+    "titulo": "Seguridad: roles y permisos",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] el sistema muestra el rol de la persona usuaria (Registro académico) pero todavía no restringe pantallas ni acciones por rol. Preguntar cuando: el requerimiento menciona quién puede ver o hacer algo. Pregunta: \"¿Qué roles ven la pantalla y cuáles ejecutan la acción?\"",
+    "referencia": "web/src/components/layout/Sidebar.tsx",
+    "terminos": [
+      "rol",
+      "permiso",
+      "seguridad",
+      "acceso",
+      "usuario",
+      "perfil",
+      "profesor"
+    ]
+  },
+  {
+    "id": "MODU-08",
+    "titulo": "Datos y arquitectura",
+    "regla": "[CONTEXTO del sistema Matrícula Demo] frontend React con TypeScript; los datos viven en memoria (`web/src/data/dato.ts`) y se pierden al recargar. No hay base de datos, API ni integraciones todavía. Preguntar cuando: el requerimiento pide guardar, enviar correos o integrarse. Pregunta: \"¿El cambio necesita persistencia o una API, o basta con la pantalla?\"",
+    "referencia": "web/src/data/dato.ts",
+    "terminos": [
+      "datos",
+      "memoria",
+      "api",
+      "base de datos",
+      "integración",
+      "persistencia",
+      "correo"
+    ]
+  },
+  {
+    "id": "RN-EST-01",
+    "titulo": "Datos obligatorios del estudiante",
+    "regla": "[REGLA vigente del sistema] nombre, correo, teléfono, fecha de nacimiento y carrera son obligatorios al registrar un estudiante; cada error se muestra debajo de su campo.",
+    "referencia": "web/src/services/estudianteService.ts · validarEstudiante",
+    "terminos": [
+      "obligatorio",
+      "estudiante",
+      "formulario",
+      "validación",
+      "registrar"
+    ]
+  },
+  {
+    "id": "RN-EST-02",
+    "titulo": "Teléfono de 8 dígitos",
+    "regla": "[REGLA vigente del sistema] el teléfono debe tener exactamente 8 dígitos (DIGITO_TELEFONO = 8); se guarda sin guion y se muestra como 8812-3456 en la lista de estudiantes.",
+    "referencia": "web/src/models/regla.ts · DIGITO_TELEFONO",
+    "terminos": [
+      "teléfono",
+      "dígitos",
+      "formato",
+      "contacto",
+      "guion"
+    ]
+  },
+  {
+    "id": "RN-EST-03",
+    "titulo": "Edad mínima",
+    "regla": "[REGLA vigente del sistema] solo se registra a personas de 16 años o más (EDAD_MINIMA = 16), calculada con la fecha de nacimiento y la fecha de hoy.",
+    "referencia": "web/src/models/regla.ts · EDAD_MINIMA",
+    "terminos": [
+      "edad",
+      "mínima",
+      "nacimiento",
+      "registrar"
+    ]
+  },
+  {
+    "id": "RN-EST-04",
+    "titulo": "Fecha de nacimiento",
+    "regla": "[REGLA vigente del sistema] la fecha de nacimiento se escribe en formato dd/mm/aaaa y debe ser una fecha real; si no, el mensaje es \"Use el formato dd/mm/aaaa.\".",
+    "referencia": "web/src/services/estudianteService.ts · leerFecha",
+    "terminos": [
+      "fecha",
+      "nacimiento",
+      "formato",
+      "dd/mm/aaaa"
+    ]
+  },
+  {
+    "id": "RN-EST-05",
+    "titulo": "Carné",
+    "regla": "[REGLA vigente del sistema] el carné se asigna al registrar con formato E-AAAA-NNNN (año y consecutivo de cuatro dígitos) y el estudiante nace en estado Activo.",
+    "referencia": "web/src/pages/EstudiantePage.tsx · guardar",
+    "terminos": [
+      "carné",
+      "consecutivo",
+      "registro",
+      "activo"
+    ]
+  },
+  {
+    "id": "RN-MAT-01",
+    "titulo": "Máximo de créditos",
+    "regla": "[REGLA vigente del sistema] un estudiante no puede matricular más de 18 créditos en el período (MAXIMO_CREDITO_PERIODO = 18).",
+    "referencia": "web/src/models/regla.ts · MAXIMO_CREDITO_PERIODO",
+    "terminos": [
+      "créditos",
+      "máximo",
+      "tope",
+      "matrícula"
+    ]
+  },
+  {
+    "id": "RN-MAT-02",
+    "titulo": "Requisito aprobado",
+    "regla": "[REGLA vigente del sistema] un curso cuya materia tiene requisito solo se puede elegir si el requisito está aprobado en el historial; si no, se bloquea con \"Requiere <código>\".",
+    "referencia": "web/src/services/matriculaService.ts · motivoBloqueo",
+    "terminos": [
+      "requisito",
+      "aprobada",
+      "bloqueo",
+      "matrícula"
+    ]
+  },
+  {
+    "id": "RN-MAT-03",
+    "titulo": "Cupo del curso",
+    "regla": "[REGLA vigente del sistema] un curso con matriculados igual o mayor al cupo se bloquea como \"Sin cupo\". No existe lista de espera.",
+    "referencia": "web/src/services/matriculaService.ts · motivoBloqueo",
+    "terminos": [
+      "cupo",
+      "lleno",
+      "lista de espera",
+      "bloqueo"
+    ]
+  },
+  {
+    "id": "RN-MAT-04",
+    "titulo": "Choque de horario",
+    "regla": "[REGLA vigente del sistema] dos cursos elegidos chocan si comparten un bloque (mismo día y hora de inicio); el choque impide confirmar. Dos cursos que se traslapan pero empiezan a distinta hora no se detectan (limitación conocida).",
+    "referencia": "web/src/services/matriculaService.ts · validarMatricula",
+    "terminos": [
+      "choque",
+      "horario",
+      "bloque",
+      "traslape"
+    ]
+  },
+  {
+    "id": "RN-MAT-05",
+    "titulo": "Un grupo por materia",
+    "regla": "[REGLA vigente del sistema] no se pueden matricular dos grupos de la misma materia en el mismo período.",
+    "referencia": "web/src/services/matriculaService.ts · validarMatricula",
+    "terminos": [
+      "grupo",
+      "materia",
+      "repetida",
+      "duplicado"
+    ]
+  },
+  {
+    "id": "RN-MAT-06",
+    "titulo": "Materia ya aprobada",
+    "regla": "[REGLA vigente del sistema] un curso de una materia ya aprobada se muestra bloqueado como \"Ya aprobada\".",
+    "referencia": "web/src/services/matriculaService.ts · motivoBloqueo",
+    "terminos": [
+      "aprobada",
+      "repetir",
+      "bloqueo"
+    ]
+  },
+  {
+    "id": "RN-MAT-07",
+    "titulo": "Estudiante activo",
+    "regla": "[REGLA vigente del sistema] solo un estudiante en estado Activo puede confirmar la matrícula.",
+    "referencia": "web/src/services/matriculaService.ts · validarMatricula",
+    "terminos": [
+      "activo",
+      "estado",
+      "suspendido",
+      "inactivo"
+    ]
+  },
+  {
+    "id": "RN-MAT-08",
+    "titulo": "Cierre de matrícula",
+    "regla": "[REGLA vigente del sistema] la matrícula cierra el 20/02/2027 (FECHA_CIERRE_MATRICULA); hoy la fecha solo se muestra y no se valida al confirmar.",
+    "referencia": "web/src/models/regla.ts · FECHA_CIERRE_MATRICULA",
+    "terminos": [
+      "cierre",
+      "fecha",
+      "plazo",
+      "matrícula"
+    ]
+  },
+  {
+    "id": "RN-NOT-01",
+    "titulo": "Fórmula de la nota final",
+    "regla": "[REGLA vigente del sistema] nota final = parcial 1 × 30 % + parcial 2 × 30 % + proyecto × 40 % (PESO_NOTA), redondeada a entero con Math.round.",
+    "referencia": "web/src/models/regla.ts · PESO_NOTA",
+    "terminos": [
+      "nota final",
+      "peso",
+      "parcial",
+      "proyecto",
+      "redondeo"
+    ]
+  },
+  {
+    "id": "RN-NOT-02",
+    "titulo": "Estado de la nota",
+    "regla": "[REGLA vigente del sistema] Aprobado con 70 o más (NOTA_APROBACION = 70), Ampliación de 60 a 69 (NOTA_AMPLIACION = 60) y Reprobado con menos de 60.",
+    "referencia": "web/src/models/regla.ts · NOTA_APROBACION",
+    "terminos": [
+      "aprobado",
+      "ampliación",
+      "reprobado",
+      "estado",
+      "umbral"
+    ]
+  },
+  {
+    "id": "RN-NOT-03",
+    "titulo": "Rango y notas pendientes",
+    "regla": "[REGLA vigente del sistema] cada nota va de 0 a 100; si falta alguna de las tres, la nota final queda en blanco y el estado es Pendiente.",
+    "referencia": "web/src/services/notaService.ts · esNotaValida",
+    "terminos": [
+      "rango",
+      "pendiente",
+      "incompleta",
+      "nota"
+    ]
+  },
+  {
+    "id": "RN-NOT-04",
+    "titulo": "Publicar notas",
+    "regla": "[REGLA vigente del sistema] «Publicar notas» solo se habilita cuando todos los estudiantes del curso tienen la nota final calculada.",
+    "referencia": "web/src/pages/NotaPage.tsx · faltan",
+    "terminos": [
+      "publicar",
+      "notas",
+      "completas"
+    ]
+  },
+  {
+    "id": "RN-EXP-01",
+    "titulo": "Materias aprobadas",
+    "regla": "[REGLA vigente del sistema] una materia cuenta como aprobada cuando su registro del historial tiene estado Aprobado; esto alimenta requisitos, créditos aprobados y avance.",
+    "referencia": "web/src/services/matriculaService.ts · materiaAprobada",
+    "terminos": [
+      "aprobada",
+      "historial",
+      "requisito",
+      "créditos"
+    ]
+  },
+  {
+    "id": "RN-EXP-02",
+    "titulo": "Promedio ponderado",
+    "regla": "[REGLA vigente del sistema] promedio de las notas finales del historial ponderado por créditos, con un decimal; las materias en curso no cuentan.",
+    "referencia": "web/src/services/expedienteService.ts · promedioPonderado",
+    "terminos": [
+      "promedio",
+      "ponderado",
+      "créditos",
+      "decimal"
+    ]
+  },
+  {
+    "id": "RN-EXP-03",
+    "titulo": "Avance de la carrera",
+    "regla": "[REGLA vigente del sistema] avance = créditos aprobados / 120 (CREDITO_PLAN), redondeado a porcentaje entero.",
+    "referencia": "web/src/models/regla.ts · CREDITO_PLAN",
+    "terminos": [
+      "avance",
+      "créditos",
+      "plan",
+      "porcentaje"
+    ]
+  },
+  {
+    "id": "SIM-SEG-01",
+    "titulo": "Permisos por rol",
+    "regla": "[SIMULADO, confirmar con Negocio] toda funcionalidad nueva necesita definir qué roles la ven y la ejecutan (por ejemplo, solo el profesor del curso registra sus notas). Preguntar cuando: no se dice quién usa la funcionalidad. Pregunta: \"¿Qué roles ven la pantalla y cuáles ejecutan la acción?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "rol",
+      "permiso",
+      "profesor",
+      "registro académico",
+      "acceso"
+    ]
+  },
+  {
+    "id": "SIM-SEG-02",
+    "titulo": "Datos personales",
+    "regla": "[SIMULADO, confirmar con Negocio] nombre, correo, teléfono y fecha de nacimiento del estudiante solo se muestran o exportan cuando la funcionalidad lo necesita. Preguntar cuando: el requerimiento muestra o exporta datos de estudiantes. Pregunta: \"¿Quién puede ver esos datos y para qué?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "dato personal",
+      "privacidad",
+      "exportar",
+      "correo",
+      "teléfono"
+    ]
+  },
+  {
+    "id": "SIM-AMP-01",
+    "titulo": "Examen de ampliación",
+    "regla": "[SIMULADO, confirmar con Negocio] quien queda en Ampliación tiene derecho a un examen extraordinario; falta definir cómo se registra, qué nota máxima se asigna si lo aprueba y en qué plazo. Preguntar cuando: el requerimiento toca la ampliación. Pregunta: \"¿Qué nota queda si aprueba la ampliación y hasta cuándo se puede hacer?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "ampliación",
+      "extraordinario",
+      "examen",
+      "reposición"
+    ]
+  },
+  {
+    "id": "SIM-RET-01",
+    "titulo": "Retiro de materias",
+    "regla": "[SIMULADO, confirmar con Negocio] el sistema no permite retirar un curso matriculado; hay que definir hasta qué fecha, si libera cupo y si queda en el historial. Preguntar cuando: el requerimiento menciona retiro o cambio de grupo. Pregunta: \"¿Hasta cuándo se puede retirar y qué queda en el expediente?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "retiro",
+      "retirar",
+      "cambio de grupo",
+      "cupo",
+      "historial"
+    ]
+  },
+  {
+    "id": "SIM-HIS-01",
+    "titulo": "Histórico de cambios",
+    "regla": "[SIMULADO, confirmar con Negocio] los cambios de notas ya publicadas y de matrícula confirmada suelen requerir registrar quién, cuándo, valor anterior y nuevo. Preguntar cuando: se modifica un dato ya confirmado. Pregunta: \"¿Debe quedar en el histórico y quién puede consultarlo?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "histórico",
+      "bitácora",
+      "auditoría",
+      "cambio",
+      "nota publicada"
+    ]
+  },
+  {
+    "id": "SIM-ESP-01",
+    "titulo": "Lista de espera",
+    "regla": "[SIMULADO, confirmar con Negocio] hoy un curso lleno se bloquea; una lista de espera necesitaría definir el orden, cuánto dura el cupo liberado y cómo se avisa. Preguntar cuando: el requerimiento menciona cursos llenos. Pregunta: \"¿Cómo se ordena la lista y cómo se avisa al estudiante?\"",
+    "referencia": "Regla simulada: no existe todavía en el sistema",
+    "terminos": [
+      "lista de espera",
+      "cupo",
+      "lleno",
+      "aviso"
     ]
   }
 ]

@@ -5,21 +5,20 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / "ejemplos" / "polizas_demo"
+FIXTURE = ROOT / "ejemplos" / "matricula_demo"
 REQUIRED_FILES = (
-    "modelos.py",
-    "servicios/polizas.py",
-    "servicios/primas.py",
-    "servicios/coberturas.py",
-    "servicios/renovaciones.py",
-    "servicios/pagos.py",
-    "servicios/validaciones.py",
+    "README.md",
     "mapa_dependencias.md",
-    "clientes/modelo_cliente.py",
-    "clientes/pantalla_cliente.py",
-    "notificaciones/aviso_cliente.py",
-    "reportes/exportacion_cliente.py",
-    "cargas/carga_cliente.py",
+    "web/src/models/regla.ts",
+    "web/src/models/modelo.ts",
+    "web/src/data/dato.ts",
+    "web/src/services/notaService.ts",
+    "web/src/services/matriculaService.ts",
+    "web/src/services/estudianteService.ts",
+    "web/src/services/expedienteService.ts",
+    "web/src/services/catalogoService.ts",
+    "web/src/pages/NotaPage.tsx",
+    "web/src/pages/MatriculaPage.tsx",
 )
 
 

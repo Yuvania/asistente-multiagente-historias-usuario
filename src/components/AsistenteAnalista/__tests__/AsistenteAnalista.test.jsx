@@ -195,7 +195,7 @@ describe('AnalystChat shell', () => {
     expect(screen.getByText(/Duración: 1250 ms/)).toBeInTheDocument();
     expect(screen.getByText('Cómo trabajó el agente')).toBeInTheDocument();
     expect(screen.getByText(/Confirmo el término póliza/)).toBeInTheDocument();
-    expect(screen.getByText(/Glosario de seguros: «póliza»/)).toBeInTheDocument();
+    expect(screen.getByText(/Glosario del sistema: «póliza»/)).toBeInTheDocument();
     expect(screen.getByText('Consultó al Asesor Técnico.')).toBeInTheDocument();
     expect(analystApi.createConversation).toHaveBeenCalledOnce();
     expect(analystApi.sendMessage).toHaveBeenCalledWith(

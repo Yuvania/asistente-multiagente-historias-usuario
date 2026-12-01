@@ -19,7 +19,10 @@ from agentes.conocimiento.sources import (
 def test_reads_real_json_files_and_validates_all_records():
     loader = AuthorizedSourceLoader()
     records = loader.load_json_sources()
-    assert len(records) == 136
+    carpeta = loader.project_root / "agentes" / "analista" / "fuentes"
+    esperado = sum(len(json.loads((carpeta / nombre).read_text(encoding="utf-8")))
+                   for nombre in ("glosario.json", "estandares.json", "checklist_vacios.json", "hu_similares.json"))
+    assert len(records) == esperado
     assert {record.namespace for record in records} == {
         "glosario", "estandares", "checklist", "hu_aprobadas",
     }
@@ -35,7 +38,7 @@ def test_reads_real_json_files_and_validates_all_records():
 def test_similar_story_json_is_simulated_and_never_approved():
     records = AuthorizedSourceLoader().load_json_sources()
     refs = [record for record in records if record.source_ref.startswith("agentes/analista/fuentes/hu_similares.json#")]
-    assert len(refs) == 3
+    assert len(refs) == 6
     assert all(record.namespace == "hu_aprobadas" for record in refs)
     assert all(record.source_kind == "simulated_reference" and record.approval_status is None for record in refs)
 
@@ -73,7 +76,7 @@ def test_rejects_unauthorized_json_source_and_extra_fields(tmp_path):
 
 def test_reads_only_fictional_py_and_md_without_importing_or_executing(tmp_path):
     project = tmp_path / "project"
-    root = project / "ejemplos" / "polizas_demo"
+    root = project / "ejemplos" / "matricula_demo"
     root.mkdir(parents=True)
     marker = tmp_path / "executed.txt"
     py_file = root / "malicioso.py"
@@ -84,19 +87,19 @@ def test_reads_only_fictional_py_and_md_without_importing_or_executing(tmp_path)
     loader = AuthorizedSourceLoader(project)
     records = loader.load_demo_code()
     assert {record.source_ref for record in records} == {
-        "ejemplos/polizas_demo/malicioso.py", "ejemplos/polizas_demo/mapa.md",
+        "ejemplos/matricula_demo/malicioso.py", "ejemplos/matricula_demo/mapa.md",
     }
     assert not marker.exists()
-    assert loader.read_code_file("ejemplos/polizas_demo/malicioso.py").source_ref == "ejemplos/polizas_demo/malicioso.py"
+    assert loader.read_code_file("ejemplos/matricula_demo/malicioso.py").source_ref == "ejemplos/matricula_demo/malicioso.py"
 
 
 @pytest.mark.parametrize("path", [
-    "../outside.py", "ejemplos/polizas_demo/../../outside.py", "C:/outside.py",
-    "/outside.py", "ejemplos\\polizas_demo\\x.py", "ejemplos/polizas_demo/data.json",
+    "../outside.py", "ejemplos/matricula_demo/../../outside.py", "C:/outside.py",
+    "/outside.py", "ejemplos\\matricula_demo\\x.py", "ejemplos/matricula_demo/data.json",
 ])
 def test_rejects_path_traversal_absolute_and_unapproved_extension(tmp_path, path):
     project = tmp_path / "project"
-    root = project / "ejemplos" / "polizas_demo"
+    root = project / "ejemplos" / "matricula_demo"
     root.mkdir(parents=True)
     loader = AuthorizedSourceLoader(project)
     with pytest.raises(SourceError, match="Ruta"):
@@ -105,7 +108,7 @@ def test_rejects_path_traversal_absolute_and_unapproved_extension(tmp_path, path
 
 def test_rejects_symbolic_link_outside_authorized_root(tmp_path):
     project = tmp_path / "project"
-    root = project / "ejemplos" / "polizas_demo"
+    root = project / "ejemplos" / "matricula_demo"
     root.mkdir(parents=True)
     outside = tmp_path / "outside.py"
     outside.write_text("print('no')", encoding="utf-8")
@@ -116,14 +119,14 @@ def test_rejects_symbolic_link_outside_authorized_root(tmp_path):
         pytest.skip("El sistema no permite crear enlaces simbólicos en este entorno")
     loader = AuthorizedSourceLoader(project)
     with pytest.raises(SourceError, match="Ruta"):
-        loader.read_code_file("ejemplos/polizas_demo/escape.py")
+        loader.read_code_file("ejemplos/matricula_demo/escape.py")
 
 
 def test_rejects_resolved_symlink_target_outside_root(tmp_path, monkeypatch):
     from pathlib import Path
 
     project = tmp_path / "project"
-    root = project / "ejemplos" / "polizas_demo"
+    root = project / "ejemplos" / "matricula_demo"
     root.mkdir(parents=True)
     alias = root / "escape.py"
     alias.write_text("# ruta alias", encoding="utf-8")
@@ -140,7 +143,7 @@ def test_rejects_resolved_symlink_target_outside_root(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "resolve", resolve)
     loader = AuthorizedSourceLoader(project)
     with pytest.raises(SourceError, match="Ruta"):
-        loader.read_code_file("ejemplos/polizas_demo/escape.py")
+        loader.read_code_file("ejemplos/matricula_demo/escape.py")
 
 
 def test_source_record_rejects_approval_claim_for_simulated_data():

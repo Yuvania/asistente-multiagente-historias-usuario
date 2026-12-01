@@ -29,8 +29,8 @@ class FakeLoader:
         ]
 
     def load_demo_code(self):
-        return [SourceRecord("codigo", "ejemplos/polizas_demo/demo.py", "simulated_code",
-                             "ejemplos/polizas_demo/demo.py", "fixture", "calcular prima")]
+        return [SourceRecord("codigo", "ejemplos/matricula_demo/demo.py", "simulated_code",
+                             "ejemplos/matricula_demo/demo.py", "fixture", "calcular prima")]
 
 
 class FakeIndex:

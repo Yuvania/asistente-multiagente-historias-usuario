@@ -1,13 +1,13 @@
 from agentes.analista.core.prompt_loader import load_prompt, verify_loaded_prompt
 
-PROMPT_REFERENCE_SHA256 = "6a81613bc89de3c3e473da76bf33b749710cdae87edc31b5d044fa6b254d2fbd"
+PROMPT_REFERENCE_SHA256 = "7ce6b02b1383716133aade363b00c1072925525ed0d8933504dafe23e7906ee4"
 
 
 def test_prompt_has_stable_version_hash_and_required_role_boundaries():
     snapshot = load_prompt()
     normalized = snapshot.text.casefold()
 
-    assert snapshot.version == "1.12.0"
+    assert snapshot.version == "1.13.0"
     assert snapshot.sha256 == PROMPT_REFERENCE_SHA256
     assert "no eres un generador ni aprobador" in normalized
     assert "no inventes" in normalized
@@ -17,7 +17,7 @@ def test_prompt_has_stable_version_hash_and_required_role_boundaries():
     assert "cita su id" in normalized
     assert "nunca pongas el id dentro del texto de la pregunta" in normalized
     assert "sin conocimientos técnicos" in normalized
-    assert "pólizas, personas y seguridad" in normalized
+    assert "mapa del sistema" in normalized and "pólizas" not in normalized
     assert "historias de usuario" in normalized and "storycraft" not in normalized
     assert verify_loaded_prompt(snapshot, snapshot.text)
     assert not verify_loaded_prompt(snapshot, snapshot.text + " changed")

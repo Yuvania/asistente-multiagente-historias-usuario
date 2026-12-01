@@ -1,26 +1,119 @@
 [
   {
-    "id": "HU-REF-001",
-    "titulo": "Consultar estado de una solicitud",
-    "resumen": "Referencia ficticia para identificar estados, actor que consulta y datos mínimos de búsqueda.",
-    "aclaraciones": ["El canal de consulta debe confirmarse con Negocio."],
+    "id": "HU-EST-002",
+    "titulo": "Registrar estudiante con teléfono de 8 dígitos y edad mínima",
+    "resumen": "Como Registro académico quiero registrar estudiantes con nombre, correo, teléfono, fecha de nacimiento y carrera para tener sus datos de contacto completos. Se implementó en estudianteService (validarEstudiante) y en la lista de estudiantes.",
+    "aclaraciones": [
+      "Negocio definió que el teléfono es obligatorio y de 8 dígitos porque el aviso de matrícula se iba a enviar por mensaje de texto.",
+      "El teléfono se guarda sin guion y se muestra como 8812-3456 en la lista.",
+      "La edad mínima de 16 años la decidió Registro académico; se calcula con la fecha de hoy.",
+      "Lección: la primera versión olvidó mostrar el teléfono con guion en la lista; revisar siempre dónde se muestra un dato además de dónde se captura."
+    ],
+    "similitud": 0.9,
+    "terminos": [
+      "estudiante",
+      "teléfono",
+      "correo",
+      "edad",
+      "registrar",
+      "formulario",
+      "contacto"
+    ]
+  },
+  {
+    "id": "HU-MAT-001",
+    "titulo": "Bloquear cursos por requisito, cupo o materia ya aprobada",
+    "resumen": "Como estudiante quiero ver qué cursos puedo matricular y por qué otros no, para no elegir cursos que el sistema rechazará. Se implementó en matriculaService (motivoBloqueo) y en la lista de Matrícula.",
+    "aclaraciones": [
+      "Un curso lleno se bloquea; Negocio pospuso la lista de espera.",
+      "La materia aprobada se toma del historial con estado Aprobado, no de la matrícula actual.",
+      "Cada materia tiene como máximo un requisito."
+    ],
+    "similitud": 0.88,
+    "terminos": [
+      "matrícula",
+      "requisito",
+      "cupo",
+      "bloqueo",
+      "aprobada",
+      "curso"
+    ]
+  },
+  {
+    "id": "HU-MAT-003",
+    "titulo": "Validar choque de horario, un grupo por materia y máximo de 18 créditos",
+    "resumen": "Como Registro académico quiero que la matrícula valide choques de horario, grupos repetidos y el máximo de créditos antes de confirmarla. Se implementó en matriculaService (validarMatricula).",
+    "aclaraciones": [
+      "El choque se detecta por bloque: mismo día y misma hora de inicio.",
+      "Se aceptó como limitación que dos cursos que se traslapan pero inician a distinta hora no se detecten.",
+      "El máximo de 18 créditos está en regla.ts y se muestra en la barra del resumen."
+    ],
+    "similitud": 0.85,
+    "terminos": [
+      "choque",
+      "horario",
+      "créditos",
+      "máximo",
+      "grupo",
+      "matrícula",
+      "validación"
+    ]
+  },
+  {
+    "id": "HU-NOT-001",
+    "titulo": "Calcular la nota final ponderada y su estado",
+    "resumen": "Como profesor quiero registrar dos parciales y un proyecto y que el sistema calcule la nota final y el estado, para no hacerlo a mano. Se implementó en notaService (calcularNotaFinal, estadoNota) y la pantalla Notas.",
+    "aclaraciones": [
+      "Pesos: parcial 1 30 %, parcial 2 30 %, proyecto 40 %; redondeo a entero.",
+      "70 aprueba; 60 a 69 queda en Ampliación; menos de 60 reprueba.",
+      "El registro del examen de ampliación quedó fuera de alcance para una HU posterior.",
+      "Lección: el estado de la nota define las materias aprobadas; un cambio en los umbrales afecta requisitos de matrícula y el expediente."
+    ],
+    "similitud": 0.9,
+    "terminos": [
+      "nota",
+      "parcial",
+      "proyecto",
+      "peso",
+      "aprobado",
+      "ampliación",
+      "reprobado"
+    ]
+  },
+  {
+    "id": "HU-NOT-002",
+    "titulo": "Publicar notas solo con el curso completo",
+    "resumen": "Como profesor quiero publicar las notas del curso cuando todos tengan nota final, para que el expediente no muestre resultados parciales.",
+    "aclaraciones": [
+      "Si falta una nota, el botón queda deshabilitado.",
+      "No se definió si una nota publicada se puede corregir ni quién lo autoriza."
+    ],
+    "similitud": 0.8,
+    "terminos": [
+      "publicar",
+      "notas",
+      "completas",
+      "curso",
+      "profesor"
+    ]
+  },
+  {
+    "id": "HU-EXP-001",
+    "titulo": "Expediente con promedio ponderado y avance de la carrera",
+    "resumen": "Como estudiante quiero ver mi promedio, créditos aprobados, avance e historial para planificar mis próximas materias. Se implementó en expedienteService y la pantalla Expediente.",
+    "aclaraciones": [
+      "El promedio se pondera por créditos y solo incluye materias cerradas.",
+      "El avance se calcula sobre 120 créditos del plan.",
+      "Las próximas materias se marcan habilitadas cuando su requisito está aprobado."
+    ],
     "similitud": 0.82,
-    "terminos": ["solicitud", "estado", "consulta"]
-  },
-  {
-    "id": "HU-REF-002",
-    "titulo": "Validar vigencia de una cobertura",
-    "resumen": "Referencia anonimizada de ejemplo para precisar fechas, condiciones y resultado de validación.",
-    "aclaraciones": ["La fuente de fechas requiere validación humana."],
-    "similitud": 0.76,
-    "terminos": ["vigencia", "cobertura", "validar", "fecha"]
-  },
-  {
-    "id": "HU-REF-003",
-    "titulo": "Registrar beneficiarios autorizados",
-    "resumen": "Ejemplo ficticio para revisar identidad del actor, reglas de autorización y datos requeridos.",
-    "aclaraciones": ["No se conserva información personal en esta referencia."],
-    "similitud": 0.71,
-    "terminos": ["beneficiario", "autorización", "datos"]
+    "terminos": [
+      "expediente",
+      "promedio",
+      "avance",
+      "historial",
+      "créditos",
+      "habilitada"
+    ]
   }
 ]

@@ -57,7 +57,7 @@ RESERVA_RESPUESTA_SEGUNDO = 25.0
 _TAREA_ANALISTA = (
     "Analiza el requerimiento de Negocio: identifica la necesidad, clasifica la información en conocida, "
     "faltante, supuesta y ambigua, y prepara preguntas por categoría. Decide qué fuentes te ayudan: glosario "
-    "para términos de seguros, HU similares para ver qué se tuvo que aclarar antes, estándares que aplican y "
+    "para términos del sistema, HU similares para ver qué se tuvo que aclarar antes, estándares que aplican y "
     "el checklist de vacíos (estados, permisos, validaciones, excepciones, cálculo de riesgo y comparativo)."
 )
 
@@ -223,11 +223,11 @@ def _resolver_vacio(
 
 
 # La planificación no es parte de la HU: no se le pregunta a Negocio, queda como nota. Se reconoce por frases
-# concretas para no confundirla con datos del negocio (por ejemplo, la fecha de entrega de la póliza al cliente).
+# concretas para no confundirla con datos del negocio (por ejemplo, la fecha de entrega de notas o de la póliza al cliente).
 _ES_PLANIFICACION = re.compile(
     r"fecha\s+(?:l[ií]mite\s+)?(?:de|para)\s+(?:la\s+)?(?:entrega|puesta\s+en\s+producci[oó]n|salida\s+a\s+producci[oó]n"
     r"|implementaci[oó]n|liberaci[oó]n|lanzamiento)"
-    r"(?!\s+(?:de|del|al|a)\s+(?:la\s+|el\s+|los\s+|las\s+)?(?:p[oó]liza|certificado|documento|cliente|asegurado|tomador|persona))"
+    r"(?!\s+(?:de|del|al|a)\s+(?:la\s+|el\s+|los\s+|las\s+)?(?:p[oó]liza|certificado|documento|cliente|asegurado|tomador|persona|notas?|calificaci[oó]n|estudiante|expediente|t[ií]tulo))"
     r"|\bsprint\b"
     r"|estimaci[oó]n\s+(?:de\s+)?(?:esfuerzo|tiempo|horas|puntos)"
     r"|prioridad\s+(?:de|del)\s+(?:la\s+|el\s+)?(?:hu\b|historia|requerimiento|desarrollo|implementaci[oó]n|cambio)"

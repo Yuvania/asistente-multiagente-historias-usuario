@@ -1,6 +1,6 @@
 # Evaluación del Asesor Técnico: impacto en otros lugares
 
-La meta principal del Asesor Técnico es encontrar **todos** los lugares del repositorio de código que afecta un cambio, incluso los que la historia de usuario no menciona. Estos escenarios sirven para comprobarlo con el repositorio ficticio [`Yuvania/codigo-ejemplo-polizas`](https://github.com/Yuvania/codigo-ejemplo-polizas) (módulo de clientes).
+La meta principal del Asesor Técnico es encontrar **todos** los lugares del repositorio de código que afecta un cambio, incluso los que la historia de usuario no menciona. Estos escenarios sirven para comprobarlo con el sistema ficticio [`Yuvania/sistema-matricula-demo`](https://github.com/Yuvania/sistema-matricula-demo) (su copia de respaldo está en `ejemplos/matricula_demo`).
 
 > Este documento vive en el proyecto principal y **no** en el repositorio de código: el Asesor no puede leer las respuestas esperadas.
 
@@ -10,46 +10,61 @@ La meta principal del Asesor Técnico es encontrar **todos** los lugares del rep
 2. Compara los módulos que reporta el Asesor (módulos afectados, dependencias y riesgos) con la columna «Impacto esperado».
 3. Registra la **cobertura**: módulos esperados encontrados ÷ módulos esperados. Meta: 100 % en los tres escenarios.
 4. Revisa también que cada hallazgo cite un archivo realmente consultado y que no invente módulos.
+5. Revisa que el Analista cite la regla vigente (`RN-`) que el cambio toca, con su valor actual.
 
 La prueba automática `test_evaluacion_asesor.py` verifica la parte determinista: que la herramienta MCP `buscar_referencias_codigo` encuentra todos los archivos esperados con los términos indicados. Si esa prueba pasa y el Asesor no reporta un módulo, el problema está en qué buscó el modelo, no en la herramienta.
 
-## Escenario 1. Hacer opcional el teléfono del cliente
+Las rutas son relativas a la raíz del repositorio.
 
-**Requerimiento:** «El teléfono del cliente deja de ser obligatorio en la pantalla Datos del cliente.»
+## Escenario 1. Hacer opcional el teléfono del estudiante
 
-**Términos que debería buscar:** `telefono` y su variante de columna `TEL`.
+**Requerimiento:** «El teléfono del estudiante deja de ser obligatorio al registrarlo.»
 
-| Módulo | Impacto esperado |
-|---|---|
-| `clientes/pantalla_cliente.py` | El campo está marcado como obligatorio y la validación exige 8 dígitos. |
-| `cargas/carga_cliente.py` | La columna `TEL` es obligatoria y se exige que tenga 8 dígitos: la carga seguiría rechazando filas sin teléfono. |
-| `notificaciones/aviso_cliente.py` | Siempre arma el mensaje de texto con el teléfono: con el campo vacío se enviaría a un número inválido. |
-| `reportes/exportacion_cliente.py` | Da formato con guion al teléfono: con el campo vacío la exportación mostraría un valor incorrecto. |
-| `clientes/modelo_cliente.py` | El teléfono se define como texto requerido. |
+**Regla vigente que toca:** `RN-EST-02` (teléfono de 8 dígitos) y `RN-EST-01` (datos obligatorios).
 
-## Escenario 2. Cambiar el formato de la fecha de nacimiento a aaaa-mm-dd
-
-**Requerimiento:** «La fecha de nacimiento se debe ingresar y mostrar con el formato aaaa-mm-dd.»
-
-**Términos que debería buscar:** `fecha_nacimiento`, `FORMATO_FECHA` y la columna `FNAC`.
+**Términos que debería buscar:** `telefono`, `DIGITO_TELEFONO` y `formatearTelefono`.
 
 | Módulo | Impacto esperado |
 |---|---|
-| `clientes/modelo_cliente.py` | Define `FORMATO_FECHA`, que usan la pantalla y la exportación. |
-| `clientes/pantalla_cliente.py` | Lee y muestra con `FORMATO_FECHA`, pero la etiqueta tiene el formato escrito a mano «(dd/mm/aaaa)». |
-| `reportes/exportacion_cliente.py` | La exportación cambiaría de formato: afecta a quien consume ese archivo. |
-| `cargas/carga_cliente.py` | **Trampa:** no usa `FORMATO_FECHA`; tiene su propio formato `%d/%m/%Y`. Si solo se cambia la constante, la carga quedaría con otro formato. |
+| `web/src/services/estudianteService.ts` | `validarEstudiante` exige siempre 8 dígitos: hay que aceptar el campo vacío y validar solo si viene. |
+| `web/src/models/regla.ts` | `DIGITO_TELEFONO` sigue valiendo para cuando sí se escribe. |
+| `web/src/models/modelo.ts` | `Estudiante.telefono` es un texto requerido; pasaría a ser opcional. |
+| `web/src/pages/EstudiantePage.tsx` | La etiqueta dice «Teléfono *» y la lista muestra el teléfono con guion: con el campo vacío la columna quedaría en blanco. |
+| `web/src/data/dato.ts` | Los estudiantes de ejemplo tienen teléfono; conviene agregar uno sin teléfono para probar. |
 
-## Escenario 3. Agregar un correo secundario al cliente
+## Escenario 2. Subir la nota de aprobación de 70 a 75
 
-**Requerimiento:** «El cliente puede registrar un correo principal y uno secundario; los avisos se envían a ambos.»
+**Requerimiento:** «A partir del próximo período, un curso se aprueba con 75 en lugar de 70.»
 
-**Términos que debería buscar:** `correo` y su variante de columna `EMAIL`.
+**Regla vigente que toca:** `RN-NOT-02` (estado de la nota) y, en cadena, `RN-EXP-01` (materias aprobadas).
+
+**Términos que debería buscar:** `NOTA_APROBACION` y `estadoNota`.
 
 | Módulo | Impacto esperado |
 |---|---|
-| `clientes/modelo_cliente.py` | Hay un solo campo de correo. |
-| `clientes/pantalla_cliente.py` | Un solo campo y una sola validación de formato. |
-| `notificaciones/aviso_cliente.py` | Arma un único aviso por correo. |
-| `reportes/exportacion_cliente.py` | El encabezado tiene una sola columna `CORREO`. |
-| `cargas/carga_cliente.py` | La plantilla tiene una sola columna `EMAIL`. |
+| `web/src/models/regla.ts` | Define `NOTA_APROBACION = 70`. |
+| `web/src/services/notaService.ts` | `estadoNota` decide Aprobado, Ampliación y Reprobado con esa constante. |
+| `web/src/pages/NotaPage.tsx` | Muestra los conteos por estado y el texto de la regla con la constante. |
+| `web/src/services/matriculaService.ts` | **Trampa:** `materiaAprobada` recalcula las aprobadas del historial con `estadoNota`. Si solo se cambia la constante, a quien aprobó con 70 a 74 en períodos anteriores se le «desaprueban» materias y pierde requisitos de matrícula. |
+| `web/src/services/expedienteService.ts` | Los créditos aprobados, el avance y el estado del historial también cambiarían de forma retroactiva. |
+
+Lo que Negocio debe decidir: si la regla aplica solo a notas nuevas (hay que guardar el estado con que se cerró cada materia) o también al historial.
+
+## Escenario 3. Permitir retirar un curso matriculado
+
+**Requerimiento:** «El estudiante puede retirar un curso hasta la segunda semana de lecciones.»
+
+**Regla que toca:** `SIM-RET-01` (simulada: el retiro no existe en el sistema) y `RN-MAT-03` (cupo).
+
+**Términos que debería buscar:** `matriculado` y `matriculaActual`.
+
+| Módulo | Impacto esperado |
+|---|---|
+| `web/src/data/dato.ts` | `matriculaActual` guarda los cursos de cada estudiante y `Curso.matriculado` el conteo: retirar debe actualizar ambos. |
+| `web/src/services/matriculaService.ts` | El cupo (`motivoBloqueo`) se calcula con `matriculado`: el retiro libera un cupo. |
+| `web/src/services/catalogoService.ts` | `porcentajeCupo` cambia al retirar. |
+| `web/src/pages/MatriculaPage.tsx` | No hay acción de retiro; hoy solo se confirma la matrícula. |
+| `web/src/pages/NotaPage.tsx` | La lista de estudiantes del curso sale de `matriculaActual`: un retirado no debe aparecer para registrar notas. |
+| `web/src/services/expedienteService.ts` | Los créditos matriculados y la lista «en curso» salen de `matriculaActual`. |
+
+El Asesor debe decir que la funcionalidad **no existe** y no inventar archivos de retiro.

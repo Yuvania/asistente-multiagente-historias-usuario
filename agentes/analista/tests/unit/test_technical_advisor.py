@@ -13,19 +13,19 @@ from agentes.analista.core.agent_registry import AgentId, KnowledgeNamespace
 from agentes.analista.core.workflow_models import TechnicalAssessment
 
 
-def test_demo_policy_application_is_allowlisted_and_read_as_static_text():
+def test_demo_enrollment_application_is_allowlisted_and_read_as_static_text():
     expected = {
-        "ejemplos/polizas_demo/modelos.py",
-        "ejemplos/polizas_demo/servicios/primas.py",
-        "ejemplos/polizas_demo/servicios/renovaciones.py",
-        "ejemplos/polizas_demo/mapa_dependencias.md",
+        "ejemplos/matricula_demo/web/src/models/regla.ts",
+        "ejemplos/matricula_demo/web/src/services/notaService.ts",
+        "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
+        "ejemplos/matricula_demo/mapa_dependencias.md",
     }
     worker = """
 import json, sys
 from agentes.analista.mcp.technical_tools import consultar_codigo_demo
-before = {name for name in sys.modules if name.startswith('ejemplos.polizas_demo')}
-result = consultar_codigo_demo('póliza prima renovación pago cobertura', 12)
-after = {name for name in sys.modules if name.startswith('ejemplos.polizas_demo')}
+before = {name for name in sys.modules if name.startswith('ejemplos.')}
+result = consultar_codigo_demo('nota final aprobación requisito matrícula créditos', 12)
+after = {name for name in sys.modules if name.startswith('ejemplos.')}
 assert not after - before
 assert all(source.contenido_no_confiable and source.contenido.strip() for source in result.fuentes)
 assert consultar_codigo_demo('código que no existe', 12).fuentes == []
@@ -38,7 +38,7 @@ print(json.dumps(sorted(source.source_ref for source in result.fuentes)))
 
     refs = set(json.loads(result.stdout))
     assert expected <= refs
-    assert all(ref.startswith("ejemplos/polizas_demo/") and ref.endswith((".py", ".md")) for ref in refs)
+    assert all(ref.startswith("ejemplos/matricula_demo/") and ref.endswith((".ts", ".tsx", ".md")) for ref in refs)
 
 
 def test_code_tool_has_no_user_supplied_path_and_advisor_role_is_read_only():
@@ -131,8 +131,8 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
     calls = []
     results = {
         "consultar_codigo_demo": {"fuentes": [{
-            "source_id": "ejemplos/polizas_demo/servicios/primas.py",
-            "source_ref": "ejemplos/polizas_demo/servicios/primas.py",
+            "source_id": "ejemplos/matricula_demo/web/src/services/notaService.ts",
+            "source_ref": "ejemplos/matricula_demo/web/src/services/notaService.ts",
             "contenido": "def calcular_prima(): ...",
             "contenido_no_confiable": True,
         }], "total": 1, "origen": "simulado"},
@@ -141,21 +141,21 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
             "regla": "Validar el dato y su mensaje.", "referencia": "Estándar ficticio v1",
         }], "total": 1, "origen": "simulado", "contenido_no_confiable": True},
         "leer_archivo_codigo": {"encontrado": True, "archivo": {
-            "source_id": "ejemplos/polizas_demo/mapa_dependencias.md",
-            "source_ref": "ejemplos/polizas_demo/mapa_dependencias.md",
+            "source_id": "ejemplos/matricula_demo/mapa_dependencias.md",
+            "source_ref": "ejemplos/matricula_demo/mapa_dependencias.md",
             "contenido": "primas afecta alta y renovación", "contenido_no_confiable": True,
         }},
         "buscar_hu_similares": {"historias": [], "total": 0, "origen": "simulado", "contenido_no_confiable": True},
         "buscar_referencias_codigo": {"termino": "prima", "coincidencias": [
-            {"source_id": "ejemplos/polizas_demo/servicios/renovaciones.py",
-             "source_ref": "ejemplos/polizas_demo/servicios/renovaciones.py", "linea": 3,
-             "texto": "from ejemplos.polizas_demo.servicios.primas import calcular_prima", "contenido_no_confiable": True},
-        ], "total": 1, "archivos": ["ejemplos/polizas_demo/servicios/renovaciones.py"]},
+            {"source_id": "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
+             "source_ref": "ejemplos/matricula_demo/web/src/services/matriculaService.ts", "linea": 3,
+             "texto": "import { estadoNota } from '@/services/notaService'", "contenido_no_confiable": True},
+        ], "total": 1, "archivos": ["ejemplos/matricula_demo/web/src/services/matriculaService.ts"]},
     }
     output = {
         "affected_modules": [{
-            "source_id": "ejemplos/polizas_demo/servicios/primas.py",
-            "source_ref": "ejemplos/polizas_demo/servicios/primas.py",
+            "source_id": "ejemplos/matricula_demo/web/src/services/notaService.ts",
+            "source_ref": "ejemplos/matricula_demo/web/src/services/notaService.ts",
             "evidence": "El módulo calcula la prima base y aplica factores ficticios.",
         }],
         "dependencies": [{
@@ -164,13 +164,13 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
             "evidence": "El estándar consultado requiere validar los datos.",
         }],
         "risks": [{
-            "source_id": "ejemplos/polizas_demo/mapa_dependencias.md",
-            "source_ref": "ejemplos/polizas_demo/mapa_dependencias.md",
+            "source_id": "ejemplos/matricula_demo/mapa_dependencias.md",
+            "source_ref": "ejemplos/matricula_demo/mapa_dependencias.md",
             "evidence": "Un cambio de prima afecta alta y renovación.",
         }],
         "critical_processes": [{
-            "source_id": "ejemplos/polizas_demo/servicios/renovaciones.py",
-            "source_ref": "ejemplos/polizas_demo/servicios/renovaciones.py",
+            "source_id": "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
+            "source_ref": "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
             "evidence": "La renovación reutiliza el cálculo de prima.",
         }],
         "uncertainties": [],
@@ -196,12 +196,12 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
         requirement="Ajustar el cálculo de prima de póliza.", story={"quiero": "calcular prima"}
     )
 
-    assert assessment.affected_modules[0].source_ref == "ejemplos/polizas_demo/servicios/primas.py"
+    assert assessment.affected_modules[0].source_ref == "ejemplos/matricula_demo/web/src/services/notaService.ts"
     assert assessment.dependencies[0].source_ref == "agentes/analista/fuentes/estandares.json"
     assert {item.source_ref for item in assessment.consulted_sources} == {
-        "ejemplos/polizas_demo/servicios/primas.py",
-        "ejemplos/polizas_demo/servicios/renovaciones.py",
-        "ejemplos/polizas_demo/mapa_dependencias.md",
+        "ejemplos/matricula_demo/web/src/services/notaService.ts",
+        "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
+        "ejemplos/matricula_demo/mapa_dependencias.md",
         "agentes/analista/fuentes/estandares.json",
     }
     assert [name for name, _ in calls] == [
@@ -211,7 +211,7 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
     assert calls[-1][1] == {"ruta": "mapa_dependencias.md"}
     prompts = _FakeAdvisorOpenCode.prompts
     assert "ronda 1 de 3" in prompts[0] and "ronda 3 de 3" in prompts[2]
-    assert "primas.py" in prompts[1]  # la segunda ronda ve los resultados de la primera
+    assert "notaService.ts" in prompts[1]  # la segunda ronda ve los resultados de la primera
     assert "línea 3" in prompts[3] and "mapa_dependencias.md" in prompts[3]
 
 
@@ -334,15 +334,15 @@ async def test_advisor_discards_model_citations_not_returned_by_mcp(monkeypatch)
 def test_advisor_corrects_a_miscopied_id_of_a_consulted_source():
     from agentes.equipo.asesor_tecnico.asesor_tecnico_service import AsesorTecnicoService, _TechnicalAdviceDraft
 
-    catalogo = {"ejemplos/polizas_demo/cargas/carga_cliente.py": {"source_ref": "ejemplos/polizas_demo/cargas/carga_cliente.py"}}
+    catalogo = {"ejemplos/matricula_demo/web/src/pages/EstudiantePage.tsx": {"source_ref": "ejemplos/matricula_demo/web/src/pages/EstudiantePage.tsx"}}
     draft = _TechnicalAdviceDraft.model_validate({"affected_modules": [{
-        "source_id": "carga_cliente", "source_ref": "ejemplos/polizas_demo/cargas/carga_cliente.py",
+        "source_id": "carga_cliente", "source_ref": "ejemplos/matricula_demo/web/src/pages/EstudiantePage.tsx",
         "evidence": "La columna TEL es obligatoria.",
     }]})
 
     AsesorTecnicoService._validate_citations(draft, catalogo)
 
-    assert draft.affected_modules[0].source_id == "ejemplos/polizas_demo/cargas/carga_cliente.py"
+    assert draft.affected_modules[0].source_id == "ejemplos/matricula_demo/web/src/pages/EstudiantePage.tsx"
     assert draft.uncertainties == []
 
 

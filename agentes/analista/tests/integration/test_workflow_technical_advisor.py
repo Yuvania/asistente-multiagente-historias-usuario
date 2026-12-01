@@ -21,8 +21,8 @@ from agentes.analista.core.models import AgentTurnResponse, Analysis
 
 @pytest.mark.asyncio
 async def test_workflow_runs_advisor_before_the_story_and_surfaces_only_mocked_evidence():
-    source_ref = "ejemplos/polizas_demo/servicios/primas.py"
-    dependency_ref = "ejemplos/polizas_demo/mapa_dependencias.md"
+    source_ref = "ejemplos/matricula_demo/web/src/services/notaService.ts"
+    dependency_ref = "ejemplos/matricula_demo/mapa_dependencias.md"
     seen_calls = []
     generated = {
         "affected_modules": [{
