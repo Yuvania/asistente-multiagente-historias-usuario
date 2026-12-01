@@ -29,6 +29,7 @@ MODULO_LECCION = "Lecciones aprendidas"
 MODULO_SEGURIDAD = "Seguridad"
 MODULO_PRUEBA = "Pruebas automatizadas"
 MODULO_METRICA = "Métricas"
+MODULO_SISTEMA = "Sistemas"
 
 LISTA_ACCION: tuple[Accion, ...] = (
     Accion("historia.ver", "Acceder a Historias de usuario", MODULO_HISTORIA),
@@ -55,6 +56,9 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("prueba.ejecutar", "Ejecutar pruebas automatizadas", MODULO_PRUEBA),
     Accion("metrica.ver", "Ver el consumo del modelo (tokens y costo)", MODULO_METRICA),
     Accion("observabilidad.ver", "Ver la observabilidad (latencia, alertas y trazas)", MODULO_METRICA),
+    Accion("sistema.ver", "Acceder a Sistemas y sus fuentes", MODULO_SISTEMA),
+    Accion("sistema.administrar", "Registrar sistemas y revisar su código", MODULO_SISTEMA),
+    Accion("sistema.fuente_aprobar", "Aprobar, editar o descartar las fuentes de un sistema y publicarlas", MODULO_SISTEMA),
 )
 
 # Acceso por nombre en el código: ACCION.HISTORIA_APROBAR == "historia.aprobar".
@@ -79,6 +83,7 @@ LISTA_ROL_INICIAL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ACCION.HISTORIA_VER, ACCION.HISTORIA_APROBAR, ACCION.HISTORIA_DEVOLVER, ACCION.HISTORIA_RECHAZAR,
         ACCION.HISTORIA_DOCUMENTO_ADJUNTAR,
         ACCION.CAMBIO_DECIDIR, ACCION.LECCION_VER, ACCION.LECCION_DECIDIR,
+        ACCION.SISTEMA_VER, ACCION.SISTEMA_FUENTE_APROBAR,
     )),
     ("Consulta", "Solo consulta las historias.", (ACCION.HISTORIA_VER, ACCION.LECCION_VER)),
 )

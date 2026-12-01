@@ -17,7 +17,8 @@ import { SIN_IDENTIFICAR, leerNombreUsuario } from '../../utils/usuarioActual';
 import { CamposPlantillaComponent } from './CamposPlantillaComponent';
 import { FIRMANTE_VACIO, etiquetaHistoria, limpiarLista, normalizarCodigoHu, requerimientoCambio } from '../../utils/plantillaHu';
 import { criteriosCambiaron, criteriosParaEditar, limpiarCriterios, validarCriterios } from '../../utils/criterios';
-import { OPCION_AREA_SOLICITANTE, OPCION_SISTEMA, armarOpcion } from '../../data/catalogos';
+import { OPCION_AREA_SOLICITANTE, armarOpcion } from '../../data/catalogos';
+import { useSistemaActivo } from '../../hooks/useSistemaActivo';
 import { EditorCriteriosComponent } from './EditorCriteriosComponent';
 import { rotuloCategoria } from '../../data/rotulosPregunta';
 import { aplicarRespuestas, respuestasCambiaron, respuestasDePreguntas, textoPendiente } from '../../utils/preguntas';
@@ -46,6 +47,7 @@ export const EditarHistoriaUsuarioComponent = () => {
   const [guardando, setGuardando] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState('');
   const [system, setSystem] = useState('');
+  const { listaNombre: listaNombreSistema } = useSistemaActivo();
   const [codigoHu, setCodigoHu] = useState('');
   const [requester, setRequester] = useState('');
   const [acceptanceCriteria, setAcceptanceCriteria] = useState([]);
@@ -412,7 +414,7 @@ export const EditarHistoriaUsuarioComponent = () => {
       titulo: 'Datos de la plantilla',
       contenido: (
         <TarjetaComponent title="Datos de la plantilla">
-            <SelectorComponent label="Sistema" id="system-edit" options={armarOpcion(OPCION_SISTEMA, system, 'Seleccione un sistema')} value={system} onChange={(e) => setSystem(e.target.value)} />
+            <SelectorComponent label="Sistema" id="system-edit" options={armarOpcion(listaNombreSistema, system, 'Seleccione un sistema')} value={system} onChange={(e) => setSystem(e.target.value)} />
             <CampoTextoComponent label="Código de HU" id="codigo-hu-edit" value={codigoHu} onChange={(e) => setCodigoHu(e.target.value)} />
             <SelectorComponent label="Área solicitante" id="requester-edit" options={armarOpcion(OPCION_AREA_SOLICITANTE, requester, 'Seleccione un área')} value={requester} onChange={(e) => setRequester(e.target.value)} />
             <CamposPlantillaComponent valor={plantilla} alCambiar={(cambio) => setPlantilla((previo) => ({ ...previo, ...cambio }))} prefijoId="edit" />

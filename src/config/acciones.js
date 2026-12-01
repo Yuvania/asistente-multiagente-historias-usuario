@@ -25,4 +25,7 @@ export const ACCION = Object.freeze({
   PRUEBA_EJECUTAR: 'prueba.ejecutar',
   METRICA_VER: 'metrica.ver',
   OBSERVABILIDAD_VER: 'observabilidad.ver',
+  SISTEMA_VER: 'sistema.ver',
+  SISTEMA_ADMINISTRAR: 'sistema.administrar',
+  SISTEMA_FUENTE_APROBAR: 'sistema.fuente_aprobar',
 });

@@ -9,14 +9,7 @@ export const OPCION_AREA_SOLICITANTE = Object.freeze([
   'Recursos Humanos',
 ]);
 
-export const OPCION_SISTEMA = Object.freeze([
-  'Gestión Comercial (CRM)',
-  'Facturación y Cobros',
-  'Portal de Clientes',
-  'Gestión de Reclamos',
-  'Reportes y Analítica',
-  'Seguridad y Accesos',
-]);
+// Los sistemas ya no son una lista fija: salen de Mantenimiento › Sistemas (hook useSistemaActivo).
 
 // Opciones para SelectorComponent. Si la historia ya trae un valor que no está en la lista,
 // se conserva como opción para no perderlo al editar.

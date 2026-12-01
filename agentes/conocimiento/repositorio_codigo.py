@@ -101,7 +101,7 @@ def origen_repositorio(project_root: Path | None = None) -> dict[str, Any]:
     return {"tipo": "ejemplo_incluido", "repositorio": RAIZ_PREDETERMINADA}
 
 
-def _validar_url(url: str) -> str:
+def validar_url(url: str) -> str:
     if not isinstance(url, str) or not url.strip():
         raise RepositorioCodigoError("La URL del repositorio está vacía.")
     url = url.strip()
@@ -116,7 +116,7 @@ def _validar_url(url: str) -> str:
     return url
 
 
-def _nombre_publico(url: str) -> str:
+def nombre_publico(url: str) -> str:
     partes = urlsplit(url)
     ruta = partes.path.removesuffix(".git").strip("/")
     return f"{partes.hostname}/{ruta}"
@@ -186,13 +186,19 @@ def _depurar(directorio: Path) -> int:
     return conservado
 
 
-def sincronizar(url: str, rama: str = "main", *, project_root: Path | None = None) -> ResultadoSincronizacion:
-    """Descarga el repositorio en ``repositorio_codigo/``; si falla, conserva la versión anterior."""
+def sincronizar(
+    url: str, rama: str = "main", *, project_root: Path | None = None, destino_relativo: str = RAIZ_SINCRONIZADA,
+) -> ResultadoSincronizacion:
+    """Descarga el repositorio en ``destino_relativo`` (por defecto ``repositorio_codigo/``); si falla, conserva
+    la versión anterior. La pantalla Sistemas usa un destino propio por sistema."""
     root = (project_root or PROJECT_ROOT).resolve()
-    url = _validar_url(url)
+    url = validar_url(url)
     if not _RAMA_VALIDA.fullmatch(rama or "") or rama.startswith("-") or ".." in rama:
         raise RepositorioCodigoError("La rama indicada no es válida.")
-    destino = root / RAIZ_SINCRONIZADA
+    destino = root / destino_relativo
+    if PurePosixPath(destino_relativo).is_absolute() or ".." in PurePosixPath(destino_relativo).parts:
+        raise RepositorioCodigoError("La carpeta de destino no es válida.")
+    destino.parent.mkdir(parents=True, exist_ok=True)
     if destino.is_symlink():
         raise RepositorioCodigoError("La carpeta del repositorio no puede ser un enlace simbólico.")
     temporal = Path(tempfile.mkdtemp(prefix=".repositorio_codigo_", dir=root))
@@ -207,7 +213,7 @@ def sincronizar(url: str, rama: str = "main", *, project_root: Path | None = Non
         if cantidad == 0:
             raise RepositorioCodigoError("El repositorio no contiene archivos de código o documentación que revisar.")
         (clon / MARCA_ORIGEN).write_text(json.dumps({
-            "repositorio": _nombre_publico(url),
+            "repositorio": nombre_publico(url),
             "rama": rama,
             "commit": commit[:40],
             "archivos": cantidad,
@@ -217,7 +223,7 @@ def sincronizar(url: str, rama: str = "main", *, project_root: Path | None = Non
         if destino.exists():
             destino.rename(respaldo)
         clon.rename(destino)
-        return ResultadoSincronizacion(True, RAIZ_SINCRONIZADA, f"{cantidad} archivos de {_nombre_publico(url)}@{rama}", commit[:40])
+        return ResultadoSincronizacion(True, destino_relativo, f"{cantidad} archivos de {nombre_publico(url)}@{rama}", commit[:40])
     finally:
         shutil.rmtree(temporal, ignore_errors=True)
 

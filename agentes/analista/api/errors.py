@@ -13,6 +13,7 @@ from agentes.analista.core.models import ErrorCode, ErrorDetail, ErrorResponse, 
 from agentes.equipo.analista.analista_service import OrchestrationError
 from agentes.analista.memory.repositorio import RepositorioError
 from agentes.documentos.documento_service import DocumentoError
+from agentes.sistemas.sistema_service import SistemaError
 from agentes.seguridad.repositorio_seguridad import SeguridadError
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,12 @@ def install_error_handlers(app: FastAPI) -> None:
         code = ErrorCode(exc.codigo)
         detail = ErrorDetail(code=code, message=exc.mensaje[:500],
                              retryable=code == ErrorCode.ALMACENAMIENTO_NO_DISPONIBLE)
+        return JSONResponse(status_code=_status(code), content=ErrorResponse(error=detail).model_dump(mode="json"))
+
+    @app.exception_handler(SistemaError)
+    async def sistema_error(_: Request, exc: SistemaError) -> JSONResponse:
+        code = ErrorCode.REPOSITORY_NOT_FOUND if exc.no_encontrado else ErrorCode.INVALID_INPUT
+        detail = ErrorDetail(code=code, message=exc.mensaje[:500], retryable=False)
         return JSONResponse(status_code=_status(code), content=ErrorResponse(error=detail).model_dump(mode="json"))
 
     @app.exception_handler(SeguridadError)

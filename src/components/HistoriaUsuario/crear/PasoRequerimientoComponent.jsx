@@ -5,7 +5,8 @@ import { AreaTextoComponent } from '../../Comun/AreaTextoComponent';
 import { BotonComponent } from '../../Comun/BotonComponent';
 import { CampoTextoComponent } from '../../Comun/CampoTextoComponent';
 import { MAX_AGENT_MESSAGE_CODEPOINTS } from '../../../utils/wizardAgent';
-import { OPCION_AREA_SOLICITANTE, OPCION_SISTEMA, armarOpcion } from '../../../data/catalogos';
+import { OPCION_AREA_SOLICITANTE, armarOpcion } from '../../../data/catalogos';
+import { useSistemaActivo } from '../../../hooks/useSistemaActivo';
 import { RotateCcw, Save, Sparkles } from 'lucide-react';
 import { SelectorComponent } from '../../Comun/SelectorComponent';
 import { TIPOS_SOLICITUD } from '../../../utils/plantillaHu';
@@ -36,6 +37,7 @@ export const PasoRequerimientoComponent = () => {
     setSystem,
     system,
   } = useAsistenteHistoria();
+  const { listaNombre: listaNombreSistema, cargando: cargandoSistema } = useSistemaActivo();
 
   return (
     <TarjetaComponent title="Paso 1 — Definición del Requerimiento" subtitle="Ingrese la minuta, el correo o el incidente recibido de Negocio. El Agente Analista lo clasificará y generará preguntas.">
@@ -74,9 +76,10 @@ export const PasoRequerimientoComponent = () => {
             label="Sistema"
             id="req-system"
             required
-            options={armarOpcion(OPCION_SISTEMA, system, 'Seleccione un sistema')}
+            options={armarOpcion(listaNombreSistema, system, cargandoSistema ? 'Cargando sistemas…' : 'Seleccione un sistema')}
             value={system}
             onChange={(e) => setSystem(e.target.value)}
+            hint="Los sistemas publicados en Mantenimiento › Sistemas. Los agentes usan sus fuentes y su código."
           />
         </div>
         <div className="grid-2">

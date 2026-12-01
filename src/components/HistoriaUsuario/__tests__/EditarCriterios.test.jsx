@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../../App.jsx';
@@ -80,7 +80,9 @@ describe('edición de criterios de aceptación', () => {
     await abrir(user, /Datos de la plantilla/);
     const sistema = await screen.findByLabelText('Sistema');
     expect(sistema.tagName).toBe('SELECT');
-    expect(sistema.querySelectorAll('option').length).toBeGreaterThanOrEqual(6);
+    // Los sistemas salen de Mantenimiento › Sistemas (en las pruebas, dos publicados más la opción vacía).
+    await waitFor(() => expect(sistema.querySelectorAll('option').length).toBeGreaterThanOrEqual(3));
+    expect(within(sistema).getByRole('option', { name: 'Matrícula Demo' })).toBeInTheDocument();
     expect(screen.getByLabelText('Área solicitante').querySelectorAll('option').length).toBeGreaterThanOrEqual(6);
   });
 });

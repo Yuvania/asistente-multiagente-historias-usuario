@@ -24,6 +24,22 @@ vi.mock('../services/seguridadApi.js', () => ({
   },
 }));
 
+// Sistemas publicados (opciones del campo «Sistema» de una HU). Una prueba puede cambiar la respuesta.
+vi.mock('../services/sistemasApi.js', () => ({
+  sistemasApi: {
+    listarActivo: vi.fn(async () => ({ sistemas: [
+      { id: 'sis-1', nombre: 'Matrícula Demo', descripcion: '' },
+      { id: 'sis-2', nombre: 'Portal de Clientes', descripcion: '' },
+    ] })),
+    listar: vi.fn(async () => ({ sistemas: [] })),
+    obtener: vi.fn(),
+    registrar: vi.fn(),
+    revisarCodigo: vi.fn(),
+    decidir: vi.fn(),
+    publicar: vi.fn(),
+  },
+}));
+
 // Notificaciones: sin nada por decidir, salvo que una prueba diga otra cosa.
 vi.mock('../services/pendientesApi.js', () => ({
   pendientesApi: {

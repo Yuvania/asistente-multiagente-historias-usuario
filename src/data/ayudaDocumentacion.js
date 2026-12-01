@@ -257,6 +257,7 @@ export const OPCION_MENU = [
     titulo: 'Mantenimiento',
     texto: 'Cómo está funcionando el sistema: Mantenimiento › la opción.',
     puntos: [
+      'Sistemas: registrar los sistemas que reciben historias con su repositorio de código, revisar las fuentes que se proponen desde el código (glosario, reglas vigentes y mapa de módulos), aprobarlas y publicar. Solo los sistemas publicados aparecen en el campo «Sistema» de una HU, y si el código cambia se avisa qué regla revisar.',
       'Pruebas automatizadas: ejecutar las pruebas y ver los resultados con el diagnóstico del Agente de Pruebas.',
       'Consumo del modelo: cuántos tokens y cuánto dinero gasta cada historia, cada agente y cada día.',
       'Observabilidad: alertas, cuánto tarda cada paso y cómo terminó cada historia, y el tope de gasto del mes.',
@@ -279,6 +280,7 @@ export const TECNOLOGIAS = [
   { titulo: 'Herramientas (MCP)', texto: 'FastMCP: un servidor MCP por agente, con herramientas de solo lectura, conectado con el adaptador MCP de LangChain. El Agente de Pruebas usa además Playwright MCP, limitado a la aplicación de prueba.' },
   { titulo: 'Conocimiento (RAG)', texto: 'Pinecone, índice historias-usuario, con el modelo de embeddings multilingual-e5-large (1024 dimensiones) en 6 espacios: glosario, estándares, checklist, HU aprobadas, lecciones y código. Se carga solo al arrancar y al aprobar una HU; si Pinecone no responde, se usa una copia local. Alternativa preparada: Azure AI Search con embeddings de Azure OpenAI (búsqueda híbrida: palabras y significado), que se elige con la variable BUSCADOR_CONOCIMIENTO.' },
   { titulo: 'Repositorio de código', texto: 'Un repositorio de GitHub de solo lectura (de ejemplo, sistema-matricula-demo) que el Asesor Técnico revisa. Se copia al arrancar el servicio.' },
+  { titulo: 'Sistemas y sus fuentes', texto: 'Cada sistema se registra en Mantenimiento › Sistemas con su repositorio (Azure DevOps o GitHub). Se lee su código en solo lectura y se proponen fuentes con su evidencia «archivo · símbolo»: constantes como reglas vigentes, tipos del dominio como glosario y el mapa de módulos. El Product Owner las aprueba y publica; al revisar el código de nuevo, una regla aprobada cuyo valor cambió queda marcada hasta que alguien decida. Tablas sistema y fuente_sistema.' },
   { titulo: 'Datos', texto: 'TiDB Cloud (compatible con MySQL) con SQLAlchemy y PyMySQL: historias, Repositorio de HU, cambios, lecciones, flujos en proceso, usuarios, roles y avisos. En local y en pruebas, SQLite.' },
   { titulo: 'Trazabilidad', texto: 'Langfuse o Azure Application Insights (o los dos) para seguir cada paso de los agentes, y registros del servidor que indican la causa cuando un flujo se detiene, sin guardar lo que generó el modelo.' },
   { titulo: 'Observabilidad', texto: 'Latencia por paso (cada agente y cada fuente MCP), alertas con umbrales y el estado de cada traza, en Mantenimiento › Observabilidad. En Langfuse y en Application Insights, cada historia es una sesión con su costo.' },

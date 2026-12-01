@@ -23,6 +23,9 @@ import { PruebasComponent } from '../components/Pruebas/PruebasComponent';
 import { ResultadoPruebaComponent } from '../components/Pruebas/ResultadoPruebaComponent';
 import { ConsumoModeloComponent } from '../components/Metricas/ConsumoModeloComponent';
 import { ObservabilidadComponent } from '../components/Metricas/ObservabilidadComponent';
+import { ListaSistemaComponent } from '../components/Sistema/ListaSistemaComponent';
+import { RegistrarSistemaComponent } from '../components/Sistema/RegistrarSistemaComponent';
+import { FuenteSistemaComponent } from '../components/Sistema/FuenteSistemaComponent';
 
 // REGLA DEL MENÚ: máximo 2 niveles de profundidad (grupo › opción), por ejemplo «Mantenimiento › Observabilidad».
 // No se agregan grupos dentro de grupos, submenús, títulos de sección ni opciones que abran otro menú.
@@ -43,7 +46,7 @@ export const listaGrupoMenu = Object.freeze([
   {
     id: 'mantenimiento',
     etiqueta: 'Mantenimiento',
-    titulo: 'Pruebas automatizadas, consumo del modelo y observabilidad',
+    titulo: 'Sistemas, pruebas automatizadas, consumo del modelo y observabilidad',
     icono: Settings,
     orden: 80,
   },
@@ -113,6 +116,14 @@ export const listaRuta = Object.freeze([
     accion: ACCION.SEGURIDAD_BITACORA_VER,
     menu: { etiqueta: 'Bitácora de seguridad', corta: 'Bitácora', titulo: 'Quién cambió qué en usuarios, roles y acciones', orden: 73, grupo: 'seguridad' },
   },
+  {
+    ruta: 'mantenimiento/sistemas',
+    componente: ListaSistemaComponent,
+    accion: ACCION.SISTEMA_VER,
+    menu: { etiqueta: 'Sistemas', corta: 'Sistemas', titulo: 'Sistemas que reciben historias y sus fuentes de conocimiento', orden: 82, grupo: 'mantenimiento' },
+  },
+  { ruta: 'mantenimiento/sistemas/nuevo', componente: RegistrarSistemaComponent, accion: ACCION.SISTEMA_ADMINISTRAR },
+  { ruta: 'mantenimiento/sistemas/:id', componente: FuenteSistemaComponent, accion: ACCION.SISTEMA_VER },
   {
     ruta: 'mantenimiento/pruebas',
     componente: PruebasComponent,

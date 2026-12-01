@@ -21,6 +21,9 @@ from agentes.analista.api.routes.pendientes import router as pendientes_router
 from agentes.analista.api.routes.pruebas import router as pruebas_router
 from agentes.analista.api.routes.metricas import router as metricas_router
 from agentes.analista.api.routes.documentos import router as documentos_router
+from agentes.analista.api.routes.sistemas import router as sistemas_router
+from agentes.sistemas.repositorio_sistema import RepositorioSistema
+from agentes.sistemas.sistema_service import SistemaService
 from agentes.notificaciones.teams_service import TeamsService
 from agentes.analista.api.routes.workflows import router as workflows_router
 from agentes.analista.core.conversation_store import ConversationStore
@@ -98,6 +101,9 @@ async def lifespan(app: FastAPI):
     # Documentos de la HU (firmada y adendas): sin las variables ALMACENAMIENTO_* la pantalla explica qué falta.
     app.state.documentos = DocumentoService(app.state.repositorio, RepositorioDocumento(app.state.repositorio.motor),
                                             almacenamiento_desde_entorno())
+    # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo con sus fuentes ya revisadas.
+    app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
+    app.state.sistemas.sembrar_matricula()
     # Métricas: cada respuesta del modelo se guarda con sus tokens y su costo, asociada a su historia y agente.
     repositorio_consumo = RepositorioConsumo(app.state.repositorio.motor)
     app.state.metricas = MetricasService(
@@ -169,6 +175,7 @@ app.include_router(pendientes_router, prefix="/api/analista", tags=["pendientes"
 app.include_router(pruebas_router, prefix="/api/analista", tags=["pruebas"])
 app.include_router(metricas_router, prefix="/api/analista", tags=["metricas"])
 app.include_router(documentos_router, prefix="/api/analista", tags=["documentos"])
+app.include_router(sistemas_router, prefix="/api/analista", tags=["sistemas"])
 app.include_router(workflows_router, prefix="/api/workflows", tags=["workflows"])
 
 # Publicación en un hosting: la interfaz la sirve el mismo servicio. La API pide sesión por usuario
