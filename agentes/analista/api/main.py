@@ -108,7 +108,11 @@ async def lifespan(app: FastAPI):
     app.state.documentos = DocumentoService(app.state.repositorio, RepositorioDocumento(app.state.repositorio.motor),
                                             almacenamiento_desde_entorno())
     # Reinicio de los datos de prueba (REINICIO_DATOS): una sola vez por texto, antes de cargar el conocimiento.
-    aplicar_reinicio(app.state.repositorio.motor, almacenamiento=app.state.documentos.almacenamiento)
+    # Si falla, no se borra nada (una sola transacción) y el servicio arranca igual: el reinicio no es esencial.
+    try:
+        aplicar_reinicio(app.state.repositorio.motor, almacenamiento=app.state.documentos.almacenamiento)
+    except Exception as exc:
+        logger.error("reinicio_datos_fallido", extra={"event": "reinicio_datos_fallido", "error": type(exc).__name__})
     # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo con sus fuentes ya revisadas.
     app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
     app.state.sistemas.sembrar_matricula()

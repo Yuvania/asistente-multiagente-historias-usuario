@@ -25,9 +25,10 @@ from agentes.seguridad.catalogo import ROL_ADMINISTRADOR
 logger = logging.getLogger(__name__)
 
 VARIABLE = "REINICIO_DATOS"
-# Orden: primero lo que depende de otra tabla.
+# Tablas que se vacían. El orden de borrado no se escribe a mano: sale de las llaves foráneas de la base
+# (primero la tabla que apunta a otra; por ejemplo, leccion antes que solicitud_cambio).
 LISTA_TABLA_DATO = (
-    "documento_hu", "aviso", "workflow_guardado", "solicitud_cambio", "leccion", "hu_aprobada", "historia",
+    "documento_hu", "aviso", "workflow_guardado", "leccion", "solicitud_cambio", "hu_aprobada", "historia",
     "llamada_herramienta", "turno_agente", "evaluacion_confianza", "consumo_modelo",
 )
 
@@ -46,13 +47,17 @@ def _ahora() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
-def _borrar_archivo(motor, almacenamiento: Any, existente: set[str]) -> int:
-    """Borra del almacenamiento los archivos de los documentos; si uno falla, sigue con los demás."""
+def _clave_archivo(motor, almacenamiento: Any, existente: set[str]) -> list[str]:
+    """Claves de los archivos de los documentos, para borrarlos del almacenamiento después de la base."""
     if almacenamiento is None or "documento_hu" not in existente:
-        return 0
+        return []
     tabla = Table("documento_hu", MetaData(), autoload_with=motor)
     with motor.connect() as conexion:
-        lista_clave = [fila.clave for fila in conexion.execute(select(tabla.c.clave)) if fila.clave]
+        return [fila.clave for fila in conexion.execute(select(tabla.c.clave)) if fila.clave]
+
+
+def _borrar_archivo(almacenamiento: Any, lista_clave: list[str]) -> int:
+    """Borra del almacenamiento los archivos de los documentos; si uno falla, sigue con los demás."""
     borrado = 0
     for clave in lista_clave:
         try:
@@ -88,7 +93,11 @@ def _borrar_usuario_local(conexion, existente: set[str]) -> int:
 
 
 def aplicar_reinicio(motor, *, almacenamiento: Any = None, token: str | None = None) -> dict[str, Any] | None:
-    """Aplica el reinicio si ``REINICIO_DATOS`` trae un texto nuevo. Devuelve lo borrado, o None si no aplica."""
+    """Aplica el reinicio si ``REINICIO_DATOS`` trae un texto nuevo. Devuelve lo borrado, o None si no aplica.
+
+    Todo lo de la base va en una sola transacción: si algo falla, no se borra nada. Los archivos del
+    almacenamiento se borran solo después de que la base confirmó el borrado.
+    """
     token = (token if token is not None else os.environ.get(VARIABLE, "")).strip()[:80]
     if not token:
         return None
@@ -97,18 +106,18 @@ def aplicar_reinicio(motor, *, almacenamiento: Any = None, token: str | None = N
         if conexion.execute(select(reinicio_aplicado.c.token).where(reinicio_aplicado.c.token == token)).first():
             return None
     existente = set(inspect(motor).get_table_names())
-    archivo = _borrar_archivo(motor, almacenamiento, existente)
+    lista_clave = _clave_archivo(motor, almacenamiento, existente)
     conteo: dict[str, int] = {}
     reflejo = MetaData()
+    reflejo.reflect(bind=motor, only=[nombre for nombre in LISTA_TABLA_DATO if nombre in existente])
     with motor.begin() as conexion:
-        for nombre in LISTA_TABLA_DATO:
-            if nombre not in existente:
-                continue
-            tabla = Table(nombre, reflejo, autoload_with=conexion)
-            conteo[nombre] = conexion.execute(delete(tabla)).rowcount or 0
+        # sorted_tables va de la tabla referida a la que la refiere: al revés, se borra primero la que apunta.
+        for tabla in reversed(reflejo.sorted_tables):
+            conteo[tabla.name] = conexion.execute(delete(tabla)).rowcount or 0
         conteo["usuarios_sin_entra"] = _borrar_usuario_local(conexion, existente)
         detalle = ", ".join(f"{nombre}={cantidad}" for nombre, cantidad in conteo.items())
         conexion.execute(insert(reinicio_aplicado).values(token=token, aplicado_en=_ahora(),
-                                                         detalle=f"{detalle}, archivos={archivo}"[:1000]))
+                                                         detalle=f"{detalle}, archivos={len(lista_clave)}"[:1000]))
+    archivo = _borrar_archivo(almacenamiento, lista_clave)
     logger.warning("reinicio_datos_aplicado", extra={"event": "reinicio_datos_aplicado", "status": f"{detalle}, archivos={archivo}"})
     return {**conteo, "archivos": archivo}

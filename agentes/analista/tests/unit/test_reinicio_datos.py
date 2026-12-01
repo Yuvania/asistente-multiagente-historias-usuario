@@ -1,6 +1,7 @@
 """Reinicio de los datos de prueba: borra historias, consumo y usuarios sin Entra ID una sola vez por texto."""
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import MetaData, Table, func, select, update
 
 from agentes.analista.memory.reinicio_datos import aplicar_reinicio
@@ -73,3 +74,50 @@ def test_local_users_are_kept_without_an_active_entra_administrator(tmp_path):
 
     assert resultado["usuarios_sin_entra"] == 0
     assert _cantidad(motor, "usuario") == 2
+
+
+def test_reset_respects_foreign_keys_like_mysql(tmp_path):
+    """Una lección apunta a su solicitud de cambio, que apunta a la HU aprobada: con las llaves foráneas activas
+    (como en MySQL/TiDB) el reinicio debe borrar primero la lección."""
+    from sqlalchemy import event, insert
+
+    from agentes.analista.memory.repositorio import hu_aprobada, leccion, solicitud_cambio
+
+    motor = _base(tmp_path)
+
+    @event.listens_for(motor, "connect")
+    def _activar_llave_foranea(conexion_dbapi, _registro):
+        conexion_dbapi.execute("PRAGMA foreign_keys=ON")
+
+    motor.dispose()
+    ahora = "2026-12-01T00:00:00.000+00:00"
+    with motor.begin() as conexion:
+        conexion.execute(insert(hu_aprobada).values(
+            id="hu-1", codigo="HU-MAT-001", titulo="t", tipo_informacion="x", requerimiento="r", historia="h",
+            criterios="[]", aclaraciones="[]", aprobada_en=ahora))
+        conexion.execute(insert(solicitud_cambio).values(
+            id="sc-1", hu_id="hu-1", solicitud="s", clasificacion="menor", causa_raiz="x", creada_en=ahora))
+        conexion.execute(insert(leccion).values(
+            id="lec-1", codigo="LEC-001", solicitud_id="sc-1", hu_id="hu-1", categoria="c", pregunta_sugerida="p",
+            terminos="[]", estado="aprobada", creada_en=ahora))
+
+    resultado = aplicar_reinicio(motor, almacenamiento=_Almacen(), token="2026-12-01")
+
+    assert (resultado["leccion"], resultado["solicitud_cambio"], resultado["hu_aprobada"]) == (1, 1, 1)
+    assert _cantidad(motor, "leccion") == 0 and _cantidad(motor, "solicitud_cambio") == 0
+
+
+def test_if_the_database_refuses_nothing_is_deleted_and_files_stay(tmp_path, monkeypatch):
+    from agentes.analista.memory import reinicio_datos
+
+    motor = _base(tmp_path)
+    almacen = _Almacen()
+
+    def _falla(*_args, **_kwargs):
+        raise RuntimeError("la base rechazó el borrado")
+
+    monkeypatch.setattr(reinicio_datos, "_borrar_usuario_local", _falla)
+    with pytest.raises(RuntimeError):
+        aplicar_reinicio(motor, almacenamiento=almacen, token="2026-12-01")
+    assert _cantidad(motor, "documento_hu") == 1  # la transacción se deshizo
+    assert almacen.borrado == []  # y los archivos no se tocaron
