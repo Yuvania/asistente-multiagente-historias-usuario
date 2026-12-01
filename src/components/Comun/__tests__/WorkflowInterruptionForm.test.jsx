@@ -57,6 +57,9 @@ describe('WorkflowInterruptionForm', () => {
     expect(await screen.findByRole('option', { name: 'Aprobar HU' })).toBeInTheDocument();
     const opciones = within(screen.getByLabelText('Decisión')).getAllByRole('option').map((opcion) => opcion.value);
     expect(opciones).toContain('devolver_analista');
+    // «Detener flujo» hacía lo mismo que rechazar: ya no se ofrece.
+    expect(opciones).not.toContain('detener');
+    expect(opciones).toContain('rechazar');
     // La decisión empieza vacía: nadie detiene ni rechaza un flujo por accidente.
     expect(screen.getByLabelText('Decisión')).toHaveValue('');
   });

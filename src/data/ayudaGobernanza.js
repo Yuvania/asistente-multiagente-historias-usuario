@@ -56,7 +56,7 @@ export const FICHA_AGENTE = [
     proposito: 'Redactar la historia con lo ya aclarado y revisarla antes de que llegue al Product Owner.',
     solo: [
       'Escribe Como / Quiero / Para y criterios Dado que / Cuando / Entonces.',
-      'Revisa su propio borrador hasta en dos rondas y lo corrige.',
+      'Revisa su propio borrador y lo corrige una vez, solo si encuentra un defecto concreto (lo que ya corrigió no cuenta de nuevo).',
     ],
     persona: [
       'El Product Owner aprueba, devuelve o rechaza; si el Revisor tenía baja confianza, el PO lo ve en su decisión.',
@@ -66,7 +66,7 @@ export const FICHA_AGENTE = [
     modelo: 'Principal (AZURE_OPENAI_MODELO).',
     umbral: '0,9: redacta lo que se aprueba, se le exige más.',
     metricas: 'Rondas de revisión, devoluciones del PO y confianza.',
-    riesgos: 'Una historia que se lee bien pero no refleja lo aclarado. Mitigación: revisión en dos rondas, umbral más alto y aprobación humana obligatoria.',
+    riesgos: 'Una historia que se lee bien pero no refleja lo aclarado. Mitigación: recibe cada respuesta de Negocio tal como se dio, una revisión con una corrección, umbral más alto y aprobación humana obligatoria.',
   },
   {
     nombre: 'Gestor de Cambios',

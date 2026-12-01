@@ -126,7 +126,11 @@ class DraftStory(BaseModel):
 
 
 class StoryDraftContent(BaseModel):
-    """Only the writer-authored story content; review state stays backend-owned."""
+    """Only the writer-authored story content; review state stays backend-owned.
+
+    ``impacto_actualizado``: el impacto en otros módulos reescrito con las decisiones y respuestas de Negocio (por
+    ejemplo, lo que el Asesor dejó «pendiente de definición» y Negocio ya definió). Vacío si no cambió nada.
+    """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -134,6 +138,7 @@ class StoryDraftContent(BaseModel):
     quiero: str = Field(min_length=1, max_length=1000)
     para: str = Field(min_length=1, max_length=1000)
     criterios: list[AcceptanceCriterion] = Field(min_length=1, max_length=30)
+    impacto_actualizado: list[ImpactoNegocio] = Field(default_factory=list, max_length=15)
 
 
 class NotaHu(BaseModel):

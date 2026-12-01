@@ -169,7 +169,7 @@ async def test_unresolved_gaps_without_questions_never_reach_writer():
 
 
 @pytest.mark.asyncio
-async def test_writer_review_loop_allows_two_corrections_then_stops_for_po(monkeypatch):
+async def test_writer_review_loop_allows_one_correction_then_stops_for_po(monkeypatch):
     simulated_outputs = [
         '{"como":"persona usuaria","quiero":"consultar saldo","para":"conocer el disponible",'
         '"criterios":[{"dado":"una cuenta activa","cuando":"consulto", "entonces":"veo el saldo"}]}',
@@ -177,9 +177,6 @@ async def test_writer_review_loop_allows_two_corrections_then_stops_for_po(monke
         '{"como":"persona usuaria","quiero":"consultar saldo","para":"conocer el disponible",'
         '"criterios":[{"dado":"una cuenta activa","cuando":"no hay saldo", "entonces":"veo cero"}]}',
         '{"requires_correction":true,"observations":["Especificar el formato de moneda"]}',
-        '{"como":"persona usuaria","quiero":"consultar saldo","para":"conocer el disponible",'
-        '"criterios":[{"dado":"una cuenta activa","cuando":"no hay saldo", "entonces":"veo 0.00"}]}',
-        '{"requires_correction":true,"observations":["PO debe validar presentación final"]}',
     ]
     opencode_agents = []
 
@@ -249,10 +246,12 @@ async def test_writer_review_loop_allows_two_corrections_then_stops_for_po(monke
 
     assert result.current_stage == WorkflowStage.PO_APPROVAL
     assert result.status == WorkflowStatus.INTERRUPTED
-    assert result.draft_story.review_round == 2
+    # Una sola ronda de corrección: redactar, revisar, corregir y revisar; después decide el PO.
+    assert result.draft_story.review_round == 1
     assert result.draft_story.review_status.value == "needs_attention"
-    assert len(result.review_observations) == 3
-    assert result.completion_reason == "La revisión agotó dos rondas; requiere revisión del PO."
+    assert len(result.review_observations) == 2
+    assert result.ultima_revision == ["Especificar el formato de moneda"]
+    assert result.completion_reason == "La revisión agotó su ronda de corrección; requiere revisión del PO."
     assert len(simulated_outputs) == 0
-    assert opencode_agents == [AgentId.WRITER_REVIEWER] * 6
+    assert opencode_agents == [AgentId.WRITER_REVIEWER] * 4
     assert "approved" not in result.draft_story.model_dump()

@@ -96,11 +96,53 @@ def _sin_que_inicial(texto: str) -> str:
 
 
 # Decisiones del Asesor que repiten una pregunta del Analista: se descartan si se parecen por significado.
-UMBRAL_SIMILITUD_DECISION = float(os.environ.get("ASESOR_UMBRAL_SIMILITUD_DECISION", "0.9"))
+# El Redactor-Revisor corrige su historia como máximo una vez; lo que quede lo ve el Product Owner.
+MAXIMO_RONDA_CORRECCION = 1
+# Calibrado para los embeddings de Azure OpenAI (text-embedding-3-small): dos preguntas con otras palabras sobre el
+# mismo tema quedan entre 0,8 y 0,9. El 0,9 de antes era para el modelo anterior y no descartaba casi nada.
+UMBRAL_SIMILITUD_DECISION = float(os.environ.get("ASESOR_UMBRAL_SIMILITUD_DECISION", "0.8"))
+# Proporción de palabras con contenido compartidas (sobre el texto más corto) a partir de la cual dos textos tratan
+# el mismo tema. Calibrado con las preguntas reales de las pruebas del 30 de noviembre: los repetidos quedan en 0,5 o
+# más y los temas distintos, en 0,4 o menos.
+UMBRAL_PALABRA_COMUN = 0.5
+
+_PALABRA_VACIA = frozenset("""
+    a al algo algun alguna alguno ante con cual cuales cuando de debe deben debera del desde donde el ella en entre es
+    esta este esto estos hay la las lo los mas mismo misma no o otra otras otro otros para pero por que se si sin sobre
+    solo su sus tambien tras un una uno y ya cada como hacer hoy puede pueden ser sea quedar queda
+""".split())
 
 
 def _clave_texto(texto: str) -> str:
     return " ".join(texto.casefold().split()).strip("¿¡.,;:!? ")
+
+
+def _palabra_clave(texto: str) -> set[str]:
+    """Raíces de las palabras con contenido: sin tildes, sin palabras vacías y sin plurales."""
+    import unicodedata
+
+    plano = "".join(c for c in unicodedata.normalize("NFKD", texto.casefold()) if not unicodedata.combining(c))
+    raiz: set[str] = set()
+    for palabra in re.findall(r"[a-z0-9]+", plano):
+        if palabra in _PALABRA_VACIA or (len(palabra) < 3 and not palabra.isdigit()):
+            continue
+        if len(palabra) > 4:
+            palabra = re.sub(r"(es|s)$", "", palabra)
+        raiz.add(palabra[:6])
+    return raiz
+
+
+def _mismo_tema_por_palabra(texto: str, lista_referencia: list[str]) -> bool:
+    propia = _palabra_clave(texto)
+    if not propia:
+        return False
+    for referencia in lista_referencia:
+        otra = _palabra_clave(referencia)
+        comun = propia & otra
+        # Al menos dos palabras en común: con textos muy cortos, una sola coincidencia no basta.
+        if len(comun) >= 2 and len(comun) / min(len(propia), len(otra)) >= UMBRAL_PALABRA_COMUN:
+            return True
+    return False
 
 
 def _similitud_decision(lista_punto: list[str], lista_referencia: list[str]) -> list[float] | None:
@@ -111,8 +153,9 @@ def _similitud_decision(lista_punto: list[str], lista_referencia: list[str]) -> 
 def _decision_sin_repetir(lista_decision: list[str], lista_referencia: list[str]) -> list[str]:
     """Quita las decisiones del Asesor que Negocio ya ve como pregunta del Analista o que ya respondió.
 
-    Primero por texto igual; después por significado. Si la similitud no está disponible, solo se quitan
-    las iguales: es preferible una pregunta repetida a perder una decisión.
+    Primero por texto igual, después por palabras en común y por último por significado. Si la similitud no está
+    disponible, se quitan solo las iguales y las de mismas palabras: es preferible una pregunta repetida a perder
+    una decisión.
     """
     referencia = [texto for texto in lista_referencia if texto and texto.strip()]
     clave_referencia = {_clave_texto(texto) for texto in referencia}
@@ -120,7 +163,7 @@ def _decision_sin_repetir(lista_decision: list[str], lista_referencia: list[str]
     clave_candidata: set[str] = set()
     for texto in lista_decision:
         clave = _clave_texto(texto)
-        if clave in clave_referencia or clave in clave_candidata:
+        if clave in clave_referencia or clave in clave_candidata or _mismo_tema_por_palabra(texto, referencia):
             continue
         clave_candidata.add(clave)
         candidata.append(texto)
@@ -133,6 +176,11 @@ def _decision_sin_repetir(lista_decision: list[str], lista_referencia: list[str]
     if len(queda) < len(candidata):
         logger.info("Decisiones del Asesor descartadas por repetir preguntas de Negocio: %d.", len(candidata) - len(queda))
     return queda
+
+
+def _impacto_vigente(state: Mapping[str, Any]) -> list[Any]:
+    """El impacto en otros módulos tal como está ahora (el del Asesor, o el que el Redactor actualizó)."""
+    return list((state.get("technical_assessment") or {}).get("impacto_negocio", []))
 
 
 def _devolucion_en_curso(state: Mapping[str, Any]) -> str | None:
@@ -259,14 +307,18 @@ def build_workflow_graph(
         return await con_reintento(AgentId.ANALYST.value, lambda: analyst(state))
 
     def analysis_with_impact(state: WorkflowState) -> dict[str, Any]:
-        """Lo que el Redactor recibe: el análisis, el impacto en otros módulos y las decisiones tomadas."""
-        assessment = state.get("technical_assessment") or {}
+        """Lo que el Redactor recibe: el análisis, el impacto en otros módulos, las decisiones tomadas y cada
+        respuesta de Negocio tal como la dio (antes solo llegaba el resumen del Analista y una regla podía perderse)."""
         return {
             **dict(state["analyst_response"]),
-            "impacto_en_otros_modulos": assessment.get("impacto_negocio", []),
+            "impacto_en_otros_modulos": _impacto_vigente(state),
             "decisiones_de_impacto": [
                 {"pregunta": item["pregunta"], "respuesta": item["respuesta"]}
                 for item in state.get("impact_decisions", [])
+            ],
+            "respuestas_de_negocio": [
+                {"pregunta": item.get("question", ""), "respuesta": item.get("answer", "")}
+                for item in state.get("business_clarifications", []) if item.get("answer")
             ],
         }
 
@@ -660,10 +712,14 @@ def build_workflow_graph(
             criterio.model_copy(update={"dado": _sin_que_inicial(criterio.dado)}) for criterio in content.criterios
         ]
         content = content.model_copy(update={"como": rol, "criterios": criterios})
+        # El impacto que el PO ve queda al día con lo que Negocio decidió (sin volver a llamar al Asesor).
+        assessment = dict(state.get("technical_assessment") or {})
+        if content.impacto_actualizado and assessment:
+            assessment["impacto_negocio"] = [item.model_dump(mode="json") for item in content.impacto_actualizado]
         previous = DraftStory.model_validate(state["draft_story"]) if state.get("draft_story") else None
-        round_number = min(previous.review_round + 1, 2) if previous else 0
+        round_number = min(previous.review_round + 1, MAXIMO_RONDA_CORRECCION) if previous else 0
         story = DraftStory(
-            **content.model_dump(),
+            **content.model_dump(exclude={"impacto_actualizado"}),
             review_status=ReviewStatus.DRAFT,
             review_round=round_number,
             observations=state.get("review_observations", []),
@@ -671,6 +727,7 @@ def build_workflow_graph(
         _trace_stage(observability, state, stage=WorkflowStage.WRITER, agent=AgentId.WRITER_REVIEWER)
         return {
             "draft_story": story.model_dump(mode="json"),
+            **({"technical_assessment": assessment} if content.impacto_actualizado and assessment else {}),
             "current_stage": WorkflowStage.REVIEW,
             "active_agent": AgentId.WRITER_REVIEWER,
             "status": WorkflowStatus.RUNNING,
@@ -679,15 +736,21 @@ def build_workflow_graph(
     async def reviewer_node(state: WorkflowState) -> dict[str, Any]:
         result = StoryReviewOutput.model_validate(await call_review(state))
         story = DraftStory.model_validate(state["draft_story"])
-        observations = (story.observations + result.observations)[-20:]
-        at_limit = story.review_round >= 2
-        needs_attention = result.requires_correction and at_limit
+        # Solo cuenta lo nuevo: una observación que repite una de una ronda anterior ya se atendió al corregir.
+        anterior = list(state.get("review_observations", []))
+        nueva = [texto for texto in result.observations if not _mismo_tema_por_palabra(texto, anterior)] \
+            if result.requires_correction else list(result.observations)
+        hay_defecto = result.requires_correction and bool(nueva)
+        observations = (anterior + nueva)[-20:]
+        # Una sola ronda de corrección: después decide el PO (cada ronda cuesta una redacción y una revisión).
+        at_limit = story.review_round >= MAXIMO_RONDA_CORRECCION
+        needs_attention = hay_defecto and at_limit
         status = (
             ReviewStatus.NEEDS_ATTENTION if needs_attention else
-            ReviewStatus.DRAFT if result.requires_correction else ReviewStatus.REVIEWED
+            ReviewStatus.DRAFT if hay_defecto else ReviewStatus.REVIEWED
         )
-        revised_story = story.model_copy(update={"review_status": status, "observations": observations})
-        should_correct = result.requires_correction and not at_limit
+        revised_story = story.model_copy(update={"review_status": status, "observations": nueva})
+        should_correct = hay_defecto and not at_limit
         # Cada revisión reemplaza las notas para la HU: la última versión de la historia es la que vale.
         notas: list[dict[str, Any]] = []
         # Lo de planificación que mencionó Negocio (fecha de entrega, prioridad) queda como nota, no en la historia.
@@ -710,11 +773,12 @@ def build_workflow_graph(
             "alerta_confianza": reemplazar_alerta(state.get("alerta_confianza"), AgentId.WRITER_REVIEWER.value, alerta),
             "draft_story": revised_story.model_dump(mode="json"),
             "review_observations": observations,
-            "ultima_revision": list(result.observations),
+            # El PO ve solo lo que esta revisión encontró de nuevo, no lo que ya se corrigió en rondas anteriores.
+            "ultima_revision": nueva,
             "notas_hu": notas,
             "devoluciones_po": devoluciones,
             "review_requires_correction": should_correct,
-            "completion_reason": "La revisión agotó dos rondas; requiere revisión del PO." if needs_attention else None,
+            "completion_reason": "La revisión agotó su ronda de corrección; requiere revisión del PO." if needs_attention else None,
             "current_stage": stage,
             "active_agent": AgentId.WRITER_REVIEWER,
             "status": workflow_status,
@@ -768,7 +832,8 @@ def build_workflow_graph(
             "impacto_negocio": (state.get("technical_assessment") or {}).get("impacto_negocio", []),
             "decisiones_impacto": state.get("impact_decisions", []),
             "supuesto_validar_po": (state.get("analyst_response") or {}).get("supuesto_validar_po", []),
-            "decisions": [item.value for item in POApprovalDecision],
+            # «detener» se sigue aceptando (flujos guardados antes) pero ya no se ofrece: hacía lo mismo que rechazar.
+            "decisions": [item.value for item in POApprovalDecision if item != POApprovalDecision.STOP],
             "return_requires_reason": True,
         })
         decision = POApprovalSubmission.model_validate(raw_decision)
@@ -983,7 +1048,7 @@ def build_workflow_graph(
         Paso("reviewer", reviewer_node,
              Ruta(lambda state: "corregir" if state.get("review_requires_correction") else "aprobar",
                   {"corregir": "writer", "aprobar": "aprobacion_po"}),
-             "Redactor-Revisor: revisa la historia (hasta dos rondas)."),
+             "Redactor-Revisor: revisa la historia (una ronda de corrección como máximo)."),
         Paso("aprobacion_po", _limpiar_alerta(po_approval_node),
              Ruta(lambda state: state["po_route"], {
                  "analyst": "analyst", "writer": "writer", "technical_advisor": "technical_advisor",

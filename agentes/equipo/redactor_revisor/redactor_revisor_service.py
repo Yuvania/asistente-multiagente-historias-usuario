@@ -62,7 +62,10 @@ class RedactorRevisorService(AgenteModeloService[Any]):
         knowledge_context: list[dict[str, Any]] | None = None,
     ) -> StoryDraftContent:
         if previous_story is None:
-            task = "Redacta una historia Como/Quiero/Para y criterios Dado/Cuando/Entonces."
+            task = (
+                "Redacta una historia Como/Quiero/Para y criterios Dado/Cuando/Entonces. Cubre con un criterio cada "
+                "impacto, cada decisión y cada respuesta de Negocio, y actualiza el impacto si Negocio lo definió."
+            )
         else:
             task = (
                 "Corrige la historia con las observaciones indicadas. Conserva los hechos validados y "
@@ -88,7 +91,8 @@ class RedactorRevisorService(AgenteModeloService[Any]):
     ) -> StoryReviewOutput:
         task = (
             "Revisa la historia por claridad, coherencia con el análisis y criterios observables. "
-            "Pide corrección solo si hay un defecto concreto. Nunca declares aprobación. "
+            "Pide corrección solo si falta el criterio de un impacto, una decisión o una respuesta de Negocio, o si "
+            "un criterio contradice el análisis; no por estilo ni por algo que ya está cubierto. Nunca declares aprobación. "
             "Registra aparte, en notas_hu, solo las dependencias fuera del sistema y los pendientes técnicos."
         )
         if devolucion_po:

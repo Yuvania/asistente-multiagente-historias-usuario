@@ -39,7 +39,7 @@ Proyecto desarrollado para el curso de Inteligencia Artificial de Cenfotec. El d
 | 1. Requerimiento | Analista humano | Registro de la minuta, el correo o el incidente recibido de Negocio |
 | 2. Análisis | Agente Analista y Asesor Técnico (en equipo) | El Analista clasifica la información en conocida, faltante, supuesta y ambigua; lo que solo se sabe revisando el sistema lo pasa al Asesor, que revisa el código enseguida |
 | 3. Preguntas a Negocio | Negocio | Una sola ronda con las preguntas del Analista y las decisiones del Asesor, junto con el impacto en otros módulos explicado sin detalle técnico; se repite solo si quedan vacíos |
-| 4. Historia | Agente Redactor-Revisor | Redacción *Como / Quiero / Para* con criterios *Dado que / Cuando / Entonces* (cada impacto queda como criterio) y revisión en hasta dos rondas |
+| 4. Historia | Agente Redactor-Revisor | Redacción *Como / Quiero / Para* con criterios *Dado que / Cuando / Entonces* (cada impacto y cada respuesta de Negocio quedan como criterio), revisión y una corrección como máximo |
 | 5. Aprobación | Product Owner | Aprobación, devolución a un agente con motivo o rechazo |
 
 Al aprobarse, la HU se almacena en el Repositorio de HU y se incorpora a la base de conocimiento que consultan los agentes.
@@ -73,7 +73,7 @@ Todos los agentes siguen el ciclo **percibir → pensar → actuar** (`agentes/a
 |---|---|---|---|---|
 | Analista de Requerimientos | Elige fuentes y consultas; se detiene al entregar preguntas | Clasifica la información en conocida, faltante, supuesta y ambigua | Glosario, HU similares, estándares y checklist de vacíos | Historial de la sesión y Repositorio de HU |
 | Asesor Técnico | Decide qué datos buscar y qué archivos abrir, en hasta tres rondas | Identifica todos los lugares que afecta un cambio y separa el impacto de negocio de la evidencia técnica | Referencias en el código, búsqueda semántica, lectura de archivos, estándares y HU similares | Análisis validado y Repositorio de HU |
-| Redactor-Revisor | Redacta, revisa y corrige, en hasta dos rondas | Evalúa la HU contra estándares y checklist, y cubre cada impacto con criterios | Estándares, checklist y HU similares | Análisis aclarado, impacto y ronda previa |
+| Redactor-Revisor | Redacta, revisa y corrige una vez como máximo | Evalúa la HU contra estándares y checklist, y cubre cada impacto con criterios | Estándares, checklist y HU similares | Análisis aclarado, impacto y ronda previa |
 | Gestor de Cambios | Elige fuentes y puede consultar al Asesor Técnico | Compara con la HU aprobada, clasifica el cambio y determina la causa raíz | HU aprobadas, lecciones aprendidas y checklist | HU aprobadas e historial de causas raíz |
 | Agente de Pruebas (fuera del flujo de HU) | Decide qué pantallas abrir y qué revisar, en hasta cuatro rondas | Explica por qué falló una prueba y la clasifica: error de la aplicación, prueba desactualizada o ambiente | Un navegador real por **Playwright MCP**, limitado por el backend a la aplicación de prueba y a herramientas de lectura y navegación | La evidencia del caso fallido: error, pasos, página, consola y API |
 

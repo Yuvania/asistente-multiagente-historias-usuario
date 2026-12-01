@@ -64,7 +64,7 @@ export const WorkflowInterruptionForm = ({
       titulo: 'Confirmar decisión',
       mensaje: resultado.confirmar,
       textoConfirmar: 'Confirmar',
-      peligro: ['rechazar', 'detener', 'manual'].includes(resultado.response?.decision),
+      peligro: ['rechazar', 'manual'].includes(resultado.response?.decision),
     }))) return;
     setValidationError('');
     await onResume({ kind: interrupt.kind, interrupt_id: interrupt.interrupt_id, response: resultado.response });

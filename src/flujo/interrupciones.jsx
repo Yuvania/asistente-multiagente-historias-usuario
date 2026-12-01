@@ -16,8 +16,9 @@ export const OPCION_PO = [
   ['devolver_analista', 'Devolver a Analista', ACCION.HISTORIA_DEVOLVER],
   ['devolver_redactor', 'Devolver a Redactor', ACCION.HISTORIA_DEVOLVER],
   ['devolver_asesor', 'Devolver a Asesor', ACCION.HISTORIA_DEVOLVER],
+  // «Detener flujo» se quitó: hacía lo mismo que rechazar. Para dejarla para después no hace falta nada: el
+  // avance se guarda solo y se retoma desde Historias de usuario › En proceso.
   ['rechazar', 'Rechazar HU', ACCION.HISTORIA_RECHAZAR],
-  ['detener', 'Detener flujo', ACCION.HISTORIA_RECHAZAR],
 ];
 
 // Escalado por baja confianza: decide quien lleva la historia (quien la crea, el PO o quien decide el cambio).

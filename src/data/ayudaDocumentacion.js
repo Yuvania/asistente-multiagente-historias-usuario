@@ -21,7 +21,7 @@ export const PASOS_ASISTENTE = [
   },
   {
     titulo: 'Paso 4 — Historia y criterios (borrador)',
-    texto: 'El Agente Redactor-Revisor escribe la historia en formato Como / Quiero / Para, con criterios Dado que / Cuando / Entonces que cubren también cada impacto en otros módulos y las decisiones tomadas, y la revisa hasta en dos rondas. El borrador se puede editar.',
+    texto: 'El Agente Redactor-Revisor escribe la historia en formato Como / Quiero / Para, con criterios Dado que / Cuando / Entonces que cubren también cada impacto en otros módulos, las decisiones tomadas y cada respuesta de Negocio. La revisa y, si encuentra un defecto concreto, la corrige una vez; después decide el Product Owner. También pone al día el impacto en otros módulos con lo que Negocio decidió. El borrador se puede editar.',
   },
   {
     titulo: 'Paso 5 — Aprobación del Product Owner',
@@ -120,7 +120,7 @@ export const AGENTES = [
     hace: [
       'Escribe Como / Quiero / Para y criterios Dado que / Cuando / Entonces verificables.',
       'Cubre con criterios cada impacto en otros módulos y aplica las decisiones tomadas.',
-      'Revisa su propio borrador hasta en dos rondas; nunca aprueba.',
+      'Revisa su propio borrador y lo corrige una vez si encuentra un defecto concreto; nunca aprueba.',
     ],
     fuentes: 'Estándares de redacción, checklist de calidad y HU similares.',
   },
