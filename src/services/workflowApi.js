@@ -1,5 +1,6 @@
 import { avisarSesionVencida, encabezadoSesion } from '../utils/sesion.js';
 import { quotaRecoveryWorkflowMessage } from '../utils/quotaRecovery.js';
+import { CODIGO_CONTENIDO_BLOQUEADO } from '../utils/codigoError.js';
 const API_BASE = '/api/workflows';
 
 const STATUS_MESSAGES = Object.freeze({
@@ -18,9 +19,11 @@ export class WorkflowApiError extends Error {
     const cuotaAgotada = detail.code === 'MODEL_RATE_LIMITED';
     // Kill-switch financiero: el backend ya explica qué tope se alcanzó y qué hacer.
     const topeGasto = detail.code === 'PRESUPUESTO_AGOTADO' && typeof detail.message === 'string';
+    // El filtro de seguridad bloqueó el texto: el backend explica qué quitar (no es un error de los campos).
+    const bloqueado = detail.code === CODIGO_CONTENIDO_BLOQUEADO && typeof detail.message === 'string';
     const safeMessage = status === 404 && method === 'POST' && path === ''
       ? 'El endpoint de workflows no está disponible en este backend. Puede continuar con el flujo manual.'
-      : (cuotaAgotada ? quotaRecoveryWorkflowMessage(detail.retry_at) : (topeGasto ? detail.message : STATUS_MESSAGES[status]));
+      : (cuotaAgotada ? quotaRecoveryWorkflowMessage(detail.retry_at) : (topeGasto || bloqueado ? detail.message : STATUS_MESSAGES[status]));
     super(safeMessage ?? (typeof detail.message === 'string'
       ? detail.message
       : 'No fue posible completar la solicitud del flujo.'));

@@ -15,6 +15,7 @@ const ROTULO_ESPERA = {
   product_owner_approval: 'Esperando aprobación del Product Owner',
   change_decision: 'Esperando decisión sobre la solicitud de cambio',
   baja_confianza: 'Esperando decisión: un agente tiene baja confianza',
+  fuera_de_alcance: 'Esperando decisión: no corresponde al sistema',
 };
 
 const ROTULO_ESTADO = {

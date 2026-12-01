@@ -7,6 +7,7 @@ import { MarkdownAsistenteComponent } from '../../AsistenteAnalista/MarkdownAsis
 import { PlanAgenteComponent } from '../../Comun/PlanAgenteComponent';
 import { TarjetaAnalisisComponent } from '../TarjetaAnalisisComponent';
 import { TarjetaComponent } from '../../Comun/TarjetaComponent';
+import { AvisoSeguridadComponent } from '../../Comun/AvisoSeguridadComponent';
 
 // Vista de un paso del asistente. El estado y las acciones vienen del controlador (useCrearHistoria).
 export const PasoAnalisisComponent = () => {
@@ -25,9 +26,17 @@ export const PasoAnalisisComponent = () => {
         title="Paso 2 — Análisis del Agente Analista"
         subtitle="Clasificación de la información en conocida, faltante, supuesta y ambigua."
       >
-        <AlertaComponent type="info" title="Análisis completado">
-          El agente analizó <strong>"{requirementName}"</strong>. Es una propuesta: usted decide qué llevar a Negocio.
-        </AlertaComponent>
+        {agentResponse?.fuera_de_alcance ? (
+          <AlertaComponent type="warning" title="El requerimiento no corresponde al sistema">
+            {agentResponse.motivo_fuera_de_alcance || 'El Analista no encontró relación con el sistema elegido.'}
+            {' '}El Product Owner decide si la solicitud se cierra o si sí corresponde.
+          </AlertaComponent>
+        ) : (
+          <AlertaComponent type="info" title="Análisis completado">
+            El agente analizó <strong>"{requirementName}"</strong>. Es una propuesta: usted decide qué llevar a Negocio.
+          </AlertaComponent>
+        )}
+        <AvisoSeguridadComponent lista={agentResponse?.aviso_seguridad ?? []} />
 
         <TarjetaAnalisisComponent analysis={analysis} />
 

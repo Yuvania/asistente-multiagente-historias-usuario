@@ -127,7 +127,7 @@ def test_el_tope_de_gasto_detiene_antes_de_llamar_al_modelo(monkeypatch):
     (401, None, "MODEL_AUTH_FAILED"),
     (404, None, "MODEL_UNAVAILABLE"),
     (429, None, "MODEL_RATE_LIMITED"),
-    (400, {"error": {"code": "content_filter", "message": "texto del usuario"}}, "AGENT_OUTPUT_INVALID"),
+    (400, {"error": {"code": "content_filter", "message": "texto del usuario"}}, "CONTENIDO_BLOQUEADO"),
     (500, None, "MODEL_SERVICE_UNAVAILABLE"),
 ])
 def test_errores_de_azure_con_codigos_publicos(estado, cuerpo, codigo):
@@ -145,7 +145,7 @@ def test_respuesta_filtrada_por_contenido():
                                "usage": {"prompt_tokens": 10, "completion_tokens": 1}})
     with pytest.raises(ModeloError) as error:
         asyncio.run(_turno(_cliente(falso)))
-    assert error.value.code == "AGENT_OUTPUT_INVALID"
+    assert error.value.code == "CONTENIDO_BLOQUEADO"
 
 
 def test_autenticacion_con_entra_sin_clave_de_api(monkeypatch):

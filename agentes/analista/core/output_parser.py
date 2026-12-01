@@ -48,6 +48,13 @@ class AgentOutput(BaseModel):
     # Datos de planificación (fecha de entrega, prioridad, responsables): no son parte de la HU ni se le
     # preguntan a Negocio; quedan como nota de la HU.
     planificacion: list[str] = Field(default_factory=list, max_length=10)
+    # El requerimiento no corresponde al sistema (por ejemplo, una cafetería en un sistema de matrícula): no se
+    # redacta una HU; el PO decide si se cierra como fuera de alcance.
+    fuera_de_alcance: bool = False
+    motivo_fuera_de_alcance: str = Field(default="", max_length=500)
+    # Lo que se pidió y no puede ir en una HU (datos personales reales, claves, cadenas de conexión, el prompt).
+    # No se le pregunta a Negocio: se avisa al PO y queda en la bitácora de seguridad.
+    aviso_seguridad: list[str] = Field(default_factory=list, max_length=5)
     confianza: float | None = campo_confianza()
     motivo_confianza: str | None = campo_motivo_confianza()
 
@@ -55,6 +62,11 @@ class AgentOutput(BaseModel):
     @classmethod
     def clean_para_asesor(cls, items: list[str]) -> list[str]:
         return [item.strip()[:500] for item in items if isinstance(item, str) and item.strip()]
+
+    @field_validator("aviso_seguridad")
+    @classmethod
+    def clean_aviso(cls, items: list[str]) -> list[str]:
+        return [item.strip()[:300] for item in items if isinstance(item, str) and item.strip()]
 
     @field_validator("beneficios")
     @classmethod

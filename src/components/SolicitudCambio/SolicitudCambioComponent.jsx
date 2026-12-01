@@ -161,7 +161,7 @@ export const SolicitudCambioComponent = ({ story }) => {
     setWorkflowSnapshot(updated);
     if (body.kind === 'change_decision' && body.response?.decision === 'aplicar'
       && classification === 'cambio_alcance'
-      && ['business_answers', 'po_approval', 'baja_confianza'].includes(updated.interrupt?.kind)) {
+      && ['business_answers', 'po_approval', 'baja_confianza', 'fuera_de_alcance'].includes(updated.interrupt?.kind)) {
       navigate('/historias/nueva', {
         state: {
           workflowSnapshot: updated,

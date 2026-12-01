@@ -74,13 +74,14 @@ def test_question_merge_preserves_ids_answered_state_and_omitted_pending_questio
 
 
 def test_question_merge_rejects_overflow_instead_of_silently_dropping_items():
+    turno = uuid4()  # una sola ronda previa: la pregunta nueva sí iría a Negocio
     existing = [
         Question(
             question_id=f"pending-{index}",
             categoria=QuestionCategory.BUSINESS_RULES,
             pregunta=f"Existing question number {index}?",
             estado=QuestionState.PENDING,
-            created_turn_id=uuid4(),
+            created_turn_id=turno,
         )
         for index in range(50)
     ]

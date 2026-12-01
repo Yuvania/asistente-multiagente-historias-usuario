@@ -13,6 +13,7 @@ import { AsistenteHistoriaContext } from './crear/AsistenteHistoriaContext';
 import { LISTA_PASO, pasoPorId } from './crear/pasosAsistente';
 import { PASO } from './crear/constantesAsistente';
 import { WorkflowInterruptionForm } from '../Comun/WorkflowInterruptionForm';
+import { CODIGO_CONTENIDO_BLOQUEADO } from '../../utils/codigoError';
 import '../Comun/workflow-panels.scss';
 
 // Asistente para crear una historia (capas):
@@ -53,6 +54,8 @@ const CrearHistoriaUsuarioContenido = () => {
   } = asistente;
   // Kill-switch financiero: reintentar no sirve (el tope sigue alcanzado); se ofrece terminar a mano.
   const topeGasto = workflowErrorCode === 'PRESUPUESTO_AGOTADO';
+  // El filtro de seguridad bloqueó el texto: hay que corregirlo; ni reintentar ni el modo manual sirven.
+  const bloqueado = workflowErrorCode === CODIGO_CONTENIDO_BLOQUEADO;
   const PasoActivoComponent = pasoPorId(activeStep)?.Componente;
 
   return (
@@ -102,11 +105,11 @@ const CrearHistoriaUsuarioContenido = () => {
         )}
         {workflowError && (
           <AlertaComponent
-            type={workflowErrorStatus === 404 || topeGasto ? 'warning' : 'danger'}
-            title={topeGasto ? 'Se alcanzó el tope de gasto' : (workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible')}
+            type={workflowErrorStatus === 404 || topeGasto || bloqueado ? 'warning' : 'danger'}
+            title={tituloErrorFlujo({ topeGasto, bloqueado, status: workflowErrorStatus })}
           >
             {workflowError}
-            {!workflowResponse && <p>Puede seguir con el flujo manual del Analista existente. Una HU manual no se combinará con una aprobación del workflow.</p>}
+            {!workflowResponse && !bloqueado && <p>Puede seguir con el flujo manual del Analista existente. Una HU manual no se combinará con una aprobación del workflow.</p>}
             {workflowResponse && workflowErrorStatus === 404 && <p>El flujo no se encontró. Inicie uno nuevo para continuar.</p>}
             {workflowResponse && guardado?.reintentable && !topeGasto && <p>El avance anterior quedó guardado. Use «Reintentar el paso que falló».</p>}
             {workflowResponse && topeGasto && (
@@ -123,7 +126,7 @@ const CrearHistoriaUsuarioContenido = () => {
                 </BotonComponent>
               </div>
             )}
-            {!workflowResponse && (
+            {!workflowResponse && !bloqueado && (
               <div style={{ marginTop: '0.6rem' }}>
                 <BotonComponent variant="secondary" onClick={startFreshWorkflow} disabled={workflowBusy}>Reintentar con un workflow nuevo</BotonComponent>
               </div>
@@ -197,7 +200,7 @@ const CrearHistoriaUsuarioContenido = () => {
           </AlertaComponent>
         )}
 
-        {!isProcessing && activeStep <= 3 && agent.backendConnection !== 'disconnected' && agentError && (
+        {!isProcessing && activeStep <= 3 && agent.backendConnection !== 'disconnected' && agentError && !workflowResponse && !bloqueado && (
           <AlertaComponent type="danger" title="No se pudo completar el análisis">
             {agentError}
             {failedMessage?.retryAt && (
@@ -213,8 +216,8 @@ const CrearHistoriaUsuarioContenido = () => {
           </AlertaComponent>
         )}
 
-        {/* Escalado por baja confianza: el flujo se detuvo antes del siguiente agente y espera a la persona. */}
-        {!isProcessing && workflowResponse?.interrupt?.kind === 'baja_confianza' && (
+        {/* Baja confianza o requerimiento fuera de alcance: el flujo se detuvo y espera a la persona. */}
+        {!isProcessing && ['baja_confianza', 'fuera_de_alcance'].includes(workflowResponse?.interrupt?.kind) && (
           <WorkflowInterruptionForm interrupt={workflowResponse.interrupt} onResume={resumeWorkflowInterrupt} busy={workflowBusy} />
         )}
 
@@ -229,6 +232,12 @@ const CrearHistoriaUsuarioContenido = () => {
 };
 
 // Al descartar el borrador se cambia la clave para que el asistente empiece desde cero.
+const tituloErrorFlujo = ({ topeGasto, bloqueado, status }) => {
+  if (topeGasto) return 'Se alcanzó el tope de gasto';
+  if (bloqueado) return 'Texto bloqueado por seguridad';
+  return status ? `Workflow: HTTP ${status}` : 'Workflow no disponible';
+};
+
 export const CrearHistoriaUsuarioComponent = () => {
   const ubicacion = useLocation();
   return <CrearHistoriaUsuarioContenido key={ubicacion.state?.reiniciar ?? 'inicio'} />;

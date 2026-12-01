@@ -46,3 +46,26 @@ describe('Paso 3 mientras un agente espera una decisión', () => {
     expect(screen.getByText('Flujo en pausa')).toBeInTheDocument();
   });
 });
+
+describe('Paso 3 con avisos de seguridad y segunda ronda', () => {
+  it('avisa lo que no se incluye en la historia y que el impacto es anterior a las respuestas', () => {
+    mostrar(controlador({
+      workflowResponse: {
+        status: 'interrupted',
+        interrupt: {
+          kind: 'business_answers',
+          payload: {
+            questions: [],
+            ronda: 2,
+            aviso_seguridad: ['Se pidieron secretos de configuración: nunca se incluyen en una HU.'],
+            impacto_negocio: [{ area: 'Expediente', hoy: 'Muestra el promedio.', debe: 'Incluir el reporte.' }],
+          },
+        },
+      },
+    }));
+    expect(screen.getByText('Pedidos que no se incluyen en la historia')).toBeInTheDocument();
+    expect(screen.getByText(/nunca se incluyen en una HU/)).toBeInTheDocument();
+    expect(screen.getByText(/antes de las respuestas de Negocio/)).toBeInTheDocument();
+  });
+});
+

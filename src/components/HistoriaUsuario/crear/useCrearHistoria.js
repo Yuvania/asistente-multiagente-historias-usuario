@@ -4,6 +4,7 @@ import { FIRMANTE_VACIO, TIPOS_SOLICITUD, limpiarLista, normalizarCodigoHu, nume
 import { MAX_AGENT_MESSAGE_CODEPOINTS, buildAnswersMessage, buildRequirementMessage, codepointLength, describeSources, latestAssistantResponse, latestFailedMessage, mapAnalysis, mergeQuestions, questionsToSend, requirementSignature } from '../../../utils/wizardAgent';
 import { SIN_IDENTIFICAR, leerNombreUsuario } from '../../../utils/usuarioActual';
 import { avisarCambioPendientes } from '../../../hooks/usePendientes';
+import { CODIGO_CONTENIDO_BLOQUEADO } from '../../../utils/codigoError';
 import { WorkflowApiError, getWorkflow, resumeWorkflow, retryWorkflow, saveWorkflowDraft, startWorkflow } from '../../../services/workflowApi';
 import { addStory, deleteStory, generateStoryId, getStoredStories, getStoryById, guardarHistoria, updateStory } from '../../../utils/storage';
 import { aplicarRevision } from '../../../utils/revisiones';
@@ -48,6 +49,8 @@ export function useCrearHistoria() {
   const [avanceFlujo, setAvanceFlujo] = useState([]);
   const workflowOperationRef = useRef(false);
   const workflowControllerRef = useRef(null);
+  // Código del último error del flujo, para decidir en la misma función (el estado se actualiza después).
+  const ultimoCodigoErrorRef = useRef(null);
 
   // Agente Analista: la conversación vive mientras dura el wizard.
   const agent = useAsistenteAnalista();
@@ -200,6 +203,7 @@ export function useCrearHistoria() {
     setWorkflowError('');
     setWorkflowErrorStatus(null);
     setWorkflowErrorCode(null);
+    ultimoCodigoErrorRef.current = null;
     setAvanceFlujo([]);
     // Agentes en segundo plano: cada evento de avance se muestra en vivo mientras se espera el resultado.
     const alAvance = (evento) => setAvanceFlujo((previo) => [...previo, { ...evento, recibido: Date.now() }]);
@@ -210,6 +214,7 @@ export function useCrearHistoria() {
       setWorkflowError(cause instanceof WorkflowApiError ? cause.message : 'No se pudo comunicar con el servicio del workflow.');
       setWorkflowErrorStatus(cause?.status || null);
       setWorkflowErrorCode(cause instanceof WorkflowApiError ? cause.code : null);
+      ultimoCodigoErrorRef.current = cause instanceof WorkflowApiError ? cause.code : null;
       return null;
     } finally {
       workflowOperationRef.current = false;
@@ -319,6 +324,9 @@ export function useCrearHistoria() {
       });
       borrarBorrador();
       navigate(`/historias/${id}`);
+    } else if (body.kind === 'fuera_de_alcance' && body.response?.decision === 'cerrar') {
+      // Solicitud cerrada: no habrá historia, el borrador del asistente ya no sirve.
+      borrarBorrador();
     } else if (body.kind === 'baja_confianza' && body.response?.decision === 'manual') {
       // La persona decidió terminar la historia a mano: el flujo de agentes se deja y sigue el modo manual.
       setWorkflowResponse(null);
@@ -410,6 +418,8 @@ export function useCrearHistoria() {
     }
 
     setWorkflowResponse(null);
+    // Un texto bloqueado por seguridad también se bloquearía en el modo manual: hay que corregirlo primero.
+    if (ultimoCodigoErrorRef.current === CODIGO_CONTENIDO_BLOQUEADO) return;
     setWorkflowError((current) => current || 'El servicio de workflow no respondió. Se continuará con el Analista existente en modo manual.');
     // Al reanalizar una historia guardada, las respuestas de Negocio ya registradas viajan con el requerimiento.
     const respuestas = agentResponse ? '' : buildAnswersMessage(questions, sentAnswers);

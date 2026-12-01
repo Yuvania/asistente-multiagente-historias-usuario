@@ -32,7 +32,11 @@ from agentes.conocimiento.similitud import similitud_maxima
 from agentes.analista.core.prompt_loader import load_prompt
 from agentes.equipo.redactor_revisor.redactor_revisor_service import RedactorRevisorService
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import AsesorTecnicoService
+from agentes.analista.core import dato_sensible
+from agentes.seguridad.bitacora_evento import EVENTO_DATO_SENSIBLE, anotar_evento
 from agentes.analista.core.workflow_models import (
+    AlcanceDecision,
+    AlcanceDecisionSubmission,
     BusinessAnswerSubmission,
     ChangeDecision,
     ChangeDecisionSubmission,
@@ -72,6 +76,8 @@ class WorkflowNotFoundError(LookupError):
 
 
 def _siguiente_del_analista(state: Mapping[str, Any]) -> str:
+    if state.get("current_stage") == WorkflowStage.OUT_OF_SCOPE:
+        return "alcance"
     pendiente = bool(state.get("pending_questions"))
     listo = bool(state.get("analyst_ready"))
     if (pendiente or listo) and not state.get("asesor_ejecutado"):
@@ -79,6 +85,12 @@ def _siguiente_del_analista(state: Mapping[str, Any]) -> str:
     if pendiente or state.get("decisiones_pendientes"):
         return "negocio"
     return "redactor" if listo else "vacios"
+
+
+def _ronda_de_negocio(state: Mapping[str, Any]) -> int:
+    """Número de la ronda de preguntas a Negocio: cada turno del Analista que preguntó es una ronda."""
+    lista = (state.get("analyst_response") or {}).get("preguntas", [])
+    return max(1, len({item.get("created_turn_id") for item in lista if item.get("created_turn_id")}))
 
 
 def _siguiente_del_asesor(state: Mapping[str, Any]) -> str:
@@ -619,8 +631,37 @@ def build_workflow_graph(
         envuelto.__name__ = nodo.__name__
         return envuelto
 
+    def _avisos_de_seguridad(state: WorkflowState, response: AgentTurnResponse) -> tuple[AgentTurnResponse, list[str]]:
+        """Lo que se pidió y no puede ir en la HU: lo que vio el Analista más el detector (segunda capa). Lo nuevo
+        se anota en la bitácora de seguridad una sola vez por flujo."""
+        texto = [state.get("requirement_input") or "",
+                 *(item.get("answer", "") for item in state.get("latest_business_answers", []))]
+        lista = list(dict.fromkeys([*response.aviso_seguridad, *dato_sensible.detectar(texto)]))[:10]
+        anotado = list(state.get("aviso_seguridad") or [])
+        nuevo = [item for item in lista if item not in anotado]
+        if nuevo:
+            anotar_evento(EVENTO_DATO_SENSIBLE, f"Flujo {state['workflow_id']}",
+                          "Se pidió incluir en la historia algo que no puede ir en ella: " + " ".join(nuevo))
+        return response.model_copy(update={"aviso_seguridad": lista}), list(dict.fromkeys([*anotado, *lista]))
+
     async def analyst_node(state: WorkflowState) -> dict[str, Any]:
         response = AgentTurnResponse.model_validate(await call_analyst(state))
+        response, aviso_anotado = _avisos_de_seguridad(state, response)
+        if response.fuera_de_alcance and not state.get("alcance_confirmado"):
+            # El requerimiento no corresponde al sistema: no se consulta al Asesor ni se le pregunta a Negocio.
+            _trace_stage(observability, state, stage=WorkflowStage.ANALYST, agent=AgentId.ANALYST)
+            updates = {
+                "analyst_response": response.model_dump(mode="json"),
+                "analyst_ready": False,
+                "pending_questions": [],
+                "aviso_seguridad": aviso_anotado,
+                "current_stage": WorkflowStage.OUT_OF_SCOPE,
+                "active_agent": AgentId.ANALYST,
+                "status": WorkflowStatus.INTERRUPTED,
+                "completion_reason": None,
+            }
+            return await _con_confianza(state, updates, response, nodo="analyst", agente=AgentId.ANALYST,
+                                        etapa=WorkflowStage.ANALYST)
         pending = [question.model_dump(mode="json") for question in response.preguntas
                    if question.estado == QuestionState.PENDING]
         ready = response.listo_para_redactor and not pending
@@ -640,6 +681,7 @@ def build_workflow_graph(
             "analyst_response": response.model_dump(mode="json"),
             "analyst_ready": ready,
             "pending_questions": pending,
+            "aviso_seguridad": aviso_anotado,
             "current_stage": stage,
             "active_agent": agent,
             "status": status,
@@ -647,6 +689,33 @@ def build_workflow_graph(
         }
         return await _con_confianza(state, updates, response, nodo="analyst", agente=AgentId.ANALYST,
                                     etapa=WorkflowStage.ANALYST)
+
+    def scope_review_node(state: WorkflowState) -> dict[str, Any]:
+        """Pausa: el Analista dice que el requerimiento no corresponde al sistema. El PO cierra o sigue."""
+        analista = state.get("analyst_response") or {}
+        raw = interrupt({
+            "kind": "fuera_de_alcance",
+            "motivo_fuera_de_alcance": analista.get("motivo_fuera_de_alcance") or "",
+            "alerta_confianza": state.get("alerta_confianza") or [],
+            "decisions": [item.value for item in AlcanceDecision],
+        })
+        decision = AlcanceDecisionSubmission.model_validate(raw)
+        _trace_stage(observability, state, stage=WorkflowStage.OUT_OF_SCOPE, agent=AgentId.ANALYST)
+        updates: dict[str, Any] = {"decision_alcance": decision.model_dump(mode="json")}
+        if decision.decision == AlcanceDecision.CERRAR:
+            motivo = analista.get("motivo_fuera_de_alcance") or "no corresponde al sistema"
+            updates.update({
+                "current_stage": WorkflowStage.OUT_OF_SCOPE, "active_agent": AgentId.ANALYST,
+                "status": WorkflowStatus.CANCELLED,
+                "completion_reason": f"Solicitud cerrada por el Product Owner: fuera de alcance. Motivo: {motivo}"[:1000],
+            })
+        else:
+            # Sí corresponde: el Analista vuelve a analizar sabiendo que el PO lo confirmó.
+            updates.update({
+                "alcance_confirmado": True, "current_stage": WorkflowStage.ANALYST,
+                "active_agent": AgentId.ANALYST, "status": WorkflowStatus.RUNNING,
+            })
+        return updates
 
     def wait_for_business(state: WorkflowState) -> dict[str, Any]:
         """Una sola ronda para Negocio: las preguntas del Analista y las decisiones del Asesor, juntas."""
@@ -657,6 +726,8 @@ def build_workflow_graph(
             "alerta_confianza": state.get("alerta_confianza") or [],
             "questions": [*lista_analista, *lista_decision],
             "impacto_negocio": (state.get("technical_assessment") or {}).get("impacto_negocio", []),
+            "aviso_seguridad": list(state.get("aviso_seguridad") or []),
+            "ronda": _ronda_de_negocio(state),
             "max_answer_chars": 1000,
             "max_total_chars": 6000,
         }
@@ -1002,7 +1073,7 @@ def build_workflow_graph(
     })
     ruta_analista = (_siguiente_del_analista, {
         "asesor": "technical_advisor", "negocio": "business_wait", "redactor": "writer",
-        "vacios": "hold_for_unresolved_gaps",
+        "vacios": "hold_for_unresolved_gaps", "alcance": "revision_alcance",
     })
     ruta_asesor = (_siguiente_del_asesor, {
         "negocio": "business_wait", "redactor": "writer", "vacios": "hold_for_unresolved_gaps",
@@ -1039,6 +1110,10 @@ def build_workflow_graph(
             "analyst": "analyst", "technical_advisor": "technical_advisor", "business_wait": "business_wait",
             "writer": "writer", "hold_for_unresolved_gaps": "hold_for_unresolved_gaps", "fin": FIN,
         }), "Pausa: un agente tiene baja confianza; la persona decide continuar, repetir el paso o seguir a mano."),
+        Paso("revision_alcance", _limpiar_alerta(scope_review_node), Ruta(
+            lambda state: "analista" if state.get("current_stage") == WorkflowStage.ANALYST else "fin",
+            {"analista": "analyst", "fin": FIN},
+        ), "Pausa: el requerimiento no corresponde al sistema; el Product Owner lo cierra o confirma que sigue."),
         Paso("business_wait", _limpiar_alerta(wait_for_business), Ruta(
             lambda state: "analista" if state.get("current_stage") == WorkflowStage.ANALYST else "redactor",
             {"analista": "analyst", "redactor": "writer"},
@@ -1326,6 +1401,7 @@ class WorkflowRuntime:
         "product_owner_approval": "La historia está lista y espera la aprobación del Product Owner.",
         "change_decision": "La recomendación del Gestor de Cambios está lista para decidir.",
         "baja_confianza": "Un agente tiene baja confianza y espera su decisión antes de continuar.",
+        "fuera_de_alcance": "El Analista indica que el requerimiento no corresponde al sistema: decida si se cierra.",
     }
 
     def avisar_lista(self, workflow_id: UUID) -> None:
@@ -1485,11 +1561,16 @@ class WorkflowRuntime:
             ) + "\nNo vuelvas a preguntar estos temas: si un punto quedó resuelto por una decisión, muévelo a conocida."
         if state.get("po_feedback"):
             message += "\nInstrucción de devolución del Product Owner:\n" + state["po_feedback"]
+        if state.get("alcance_confirmado") and not answers:
+            message += ("\nEl Product Owner confirmó que este requerimiento sí corresponde al sistema: analízalo "
+                        "normalmente y no lo marques fuera de alcance.")
         request = SendMessageRequest(request_id=uuid4(), message=message[:4000])
         return await run_turn(
             self._analyst_store, conversation_id, request, observability=self.observability,
             respondidas={str(item["question_id"]) for item in answers},
             decision_tomada=[item["pregunta"] for item in lista_decision],
+            # Solo cuando el PO lo confirmó (las versiones de prueba de run_turn no reciben este argumento).
+            **({"alcance_confirmado": True} if state.get("alcance_confirmado") else {}),
         )
 
     async def resume(
@@ -1507,6 +1588,8 @@ class WorkflowRuntime:
             submission = POApprovalSubmission.model_validate(answers)
         elif current_stage == WorkflowStage.CONFIDENCE_REVIEW:
             submission = ConfianzaDecisionSubmission.model_validate(answers)
+        elif current_stage == WorkflowStage.OUT_OF_SCOPE:
+            submission = AlcanceDecisionSubmission.model_validate(answers)
         elif current_stage == WorkflowStage.HUMAN_DECISION:
             submission = ChangeDecisionSubmission.model_validate(answers)
         else:

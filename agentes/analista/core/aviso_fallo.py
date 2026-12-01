@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
+from agentes.analista.core.configuracion_modelo import es_contenido_bloqueado
 from agentes.analista.core.reintento import codigo_de
 from agentes.metricas.metricas_service import NOMBRE_AGENTE
 
@@ -33,6 +34,8 @@ MOTIVO_POR_CODIGO = {
     "MCP_UNAVAILABLE": "no pudo consultar sus fuentes de conocimiento",
     "DEPENDENCY_UNAVAILABLE": "no pudo consultar un servicio que necesita",
     "PRESUPUESTO_AGOTADO": "se alcanzó el tope de gasto del modelo; el flujo quedó detenido para que una persona decida",
+    "CONTENIDO_BLOQUEADO": ("el filtro de seguridad de Azure bloqueó el texto porque trae instrucciones que intentan "
+                            "cambiar a los agentes o pedir información interna"),
 }
 _NOMBRE_ERROR = {
     "WriterOutputError": "AGENT_OUTPUT_INVALID",
@@ -73,6 +76,8 @@ def detalle_fallo(exc: BaseException, *, agente: str | None, ahora: datetime | N
     codigo = _NOMBRE_ERROR.get(type(exc).__name__, codigo)
     if isinstance(exc, ValidationError):
         codigo = "AGENT_OUTPUT_INVALID"
+    if es_contenido_bloqueado(exc):
+        codigo = "CONTENIDO_BLOQUEADO"
     nombre = NOMBRE_AGENTE.get(agente or "", "Un agente")
     motivo = MOTIVO_POR_CODIGO.get(codigo, "ocurrió un error inesperado")
     partes = [f"{nombre} no pudo terminar: {motivo}" + ("" if motivo.endswith(".") else ".")]
@@ -82,7 +87,9 @@ def detalle_fallo(exc: BaseException, *, agente: str | None, ahora: datetime | N
     vuelve = getattr(exc, "retry_at", None)
     if codigo == "MODEL_RATE_LIMITED" and isinstance(vuelve, datetime) and vuelve > (ahora or datetime.now(UTC)):
         partes.append(f"La cuota vuelve a las {_hora(vuelve)}.")
-    if codigo == "PRESUPUESTO_AGOTADO":
+    if codigo == "CONTENIDO_BLOQUEADO":
+        partes.append("Quite esas instrucciones del requerimiento o de las respuestas y vuelva a enviarlo.")
+    elif codigo == "PRESUPUESTO_AGOTADO":
         partes.append("El avance quedó guardado: puede terminar la historia en modo manual o pedir a quien "
                       "administra la aplicación que revise el consumo en Mantenimiento › Observabilidad.")
     else:

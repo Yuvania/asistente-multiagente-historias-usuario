@@ -14,6 +14,8 @@ export const EVENTO_SEGURIDAD = Object.freeze({
   rol_cambio: 'Rol cambiado',
   rol_baja: 'Rol eliminado',
   bitacora_reiniciada: 'Bitácora reiniciada',
+  contenido_bloqueado: 'Texto bloqueado por el filtro de Azure',
+  dato_sensible_solicitado: 'Pedido de datos sensibles en una historia',
 });
 
 const fecha = (valor) => {

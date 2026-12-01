@@ -81,3 +81,23 @@ class ModeloError(RuntimeError):
         self.retryable = retryable
         self.status = status
         self.retry_at = retry_at
+
+
+CODIGO_CONTENIDO_BLOQUEADO = "CONTENIDO_BLOQUEADO"
+MENSAJE_CONTENIDO_BLOQUEADO = (
+    "El filtro de seguridad de Azure bloqueó el texto: trae instrucciones que intentan cambiar el comportamiento "
+    "de los agentes o pedir información interna. Quite esas instrucciones y vuelva a enviarlo; repetir el mismo "
+    "texto se bloqueará otra vez."
+)
+
+
+def es_contenido_bloqueado(exc: BaseException | None) -> bool:
+    """True si el filtro de contenido de Azure bloqueó el texto, aunque otro error lo envuelva."""
+    vistos: set[int] = set()
+    while exc is not None and id(exc) not in vistos:
+        vistos.add(id(exc))
+        codigo = getattr(exc, "code", None)
+        if str(getattr(codigo, "value", codigo)) == CODIGO_CONTENIDO_BLOQUEADO:
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False

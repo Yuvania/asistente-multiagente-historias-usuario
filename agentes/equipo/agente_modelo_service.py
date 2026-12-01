@@ -34,7 +34,8 @@ from agentes.equipo import obtener_definicion
 logger = logging.getLogger(__name__)
 
 # Errores que no se arreglan cambiando de modelo: no se escalan al principal.
-CODIGO_SIN_ESCALAR = frozenset({"PRESUPUESTO_AGOTADO", "MODEL_AUTH_FAILED", "TURN_TIMEOUT"})
+# Errores que el modelo principal no arregla: escalar solo repetiría el gasto (el filtro bloquea el mismo texto).
+CODIGO_SIN_ESCALAR = frozenset({"PRESUPUESTO_AGOTADO", "MODEL_AUTH_FAILED", "TURN_TIMEOUT", "CONTENIDO_BLOQUEADO"})
 
 _Salida = TypeVar("_Salida")
 

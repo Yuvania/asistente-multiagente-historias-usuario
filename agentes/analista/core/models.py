@@ -122,6 +122,8 @@ class ErrorCode(StrEnum):
     PERMISO_DENEGADO = "PERMISO_DENEGADO"
     INVALID_INPUT = "INVALID_INPUT"
     PRESUPUESTO_AGOTADO = "PRESUPUESTO_AGOTADO"
+    # El filtro de contenido de Azure bloqueó el texto (por ejemplo, instrucciones para cambiar a los agentes).
+    CONTENIDO_BLOQUEADO = "CONTENIDO_BLOQUEADO"
     # Documentos de la HU (agentes/documentos).
     HU_FIRMADA = "HU_FIRMADA"
     DOCUMENTO_INVALIDO = "DOCUMENTO_INVALIDO"
@@ -241,6 +243,11 @@ class AgentTurnResponse(ContractModel):
     para_asesor: list[str] = Field(default_factory=list, max_length=20)
     # Datos de planificación que no son parte de la HU: no se preguntan, quedan como nota de la HU.
     nota_planificacion: list[str] = Field(default_factory=list, max_length=10)
+    # El requerimiento no corresponde al sistema: no se redacta la HU; el PO decide si se cierra.
+    fuera_de_alcance: bool = False
+    motivo_fuera_de_alcance: str | None = Field(default=None, max_length=500)
+    # Pedidos que no pueden ir en una HU (datos personales reales, secretos): se avisan, no se preguntan.
+    aviso_seguridad: list[str] = Field(default_factory=list, max_length=10)
     # Escalado por baja confianza: lo que declaró el Analista (None si no lo informó).
     confianza: float | None = campo_confianza()
     motivo_confianza: str | None = campo_motivo_confianza()
@@ -274,6 +281,7 @@ class AgentTurnResponse(ContractModel):
             or self.analisis.supuesta
             or self.analisis.ambigua
             or has_open_questions
+            or self.fuera_de_alcance
         )
         if self.listo_para_redactor != expected:
             raise ValueError("listo_para_redactor no coincide con la compuerta conservadora")

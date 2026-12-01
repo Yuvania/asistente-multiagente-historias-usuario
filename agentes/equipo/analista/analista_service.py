@@ -137,6 +137,10 @@ PREFIJO_PREGUNTA_VACIO = "vacio-"
 # nuevo, así que solo se permite una: cada tema se le pregunta a Negocio una sola vez.
 MAXIMO_RONDA_VACIO_CON_SIMILITUD = 2
 MAXIMO_RONDA_VACIO_SIN_SIMILITUD = 1
+# Rondas de preguntas a Negocio en total (las que escribe el Analista y las automáticas). Después, lo que siga
+# abierto lo valida el PO al aprobar: una persona que insiste no deja el flujo dando vueltas (la prueba C2 llegó
+# a 4 rondas y casi duplicó el costo).
+MAXIMO_RONDA_PREGUNTA = 2
 UMBRAL_SIMILITUD_VACIO = float(os.environ.get("ANALISTA_UMBRAL_SIMILITUD_VACIO", "0.9"))
 
 
@@ -150,6 +154,11 @@ def _tema_pregunta(question: Question) -> str:
     if question.question_id.startswith(PREFIJO_PREGUNTA_VACIO) and "«" in question.pregunta and "»" in question.pregunta:
         return question.pregunta.split("«", 1)[1].rsplit("»", 1)[0]
     return question.pregunta
+
+
+def _ronda_previa(questions: list[Question], turn_id: Any) -> int:
+    """Cuántas rondas de preguntas ya se le hicieron a Negocio (sin contar las de este turno)."""
+    return len({item.created_turn_id for item in questions if item.created_turn_id != turn_id})
 
 
 def _resolver_vacio(
@@ -195,9 +204,8 @@ def _resolver_vacio(
             *(texto for texto in decision_tomada if texto.strip()),
         ]
         similitud = _similitud_vacio([texto for _, texto in candidato], referencia)
-        ronda_previa = len({
-            item.created_turn_id for item in questions if item.question_id.startswith(PREFIJO_PREGUNTA_VACIO)
-        })
+        # Toda ronda anterior cuenta, la escriba el Analista o sea automática (antes solo contaban las automáticas).
+        ronda_previa = _ronda_previa(questions, turn_id)
         maximo = MAXIMO_RONDA_VACIO_SIN_SIMILITUD if similitud is None else MAXIMO_RONDA_VACIO_CON_SIMILITUD
         existente = {question_key(item.pregunta) for item in questions}
         for indice, (campo, texto) in enumerate(candidato):
@@ -292,6 +300,7 @@ def _to_response(
     plan: list[dict[str, Any]] | None = None,
     respondidas: Collection[str] | None = None,
     decision_tomada: Collection[str] = (),
+    alcance_confirmado: bool = False,
 ) -> AgentTurnResponse:
     def question_key(value: str) -> str:
         return " ".join(value.casefold().split()).rstrip(".,;:!?¿¡")
@@ -348,6 +357,13 @@ def _to_response(
             continue
         seen.add(key)
         questions.append(previous.model_copy(deep=True))
+    # Tope de rondas: una pregunta nueva después de la última ronda permitida no va a Negocio; la valida el PO.
+    supuesto_por_tope: list[str] = []
+    if _ronda_previa(prior_questions, turn_id) >= MAXIMO_RONDA_PREGUNTA:
+        nueva = [item for item in questions if item.created_turn_id == turn_id and item.estado == QuestionState.PENDING]
+        supuesto_por_tope = [f"Por confirmar: {item.pregunta}"[:1000] for item in nueva]
+        questions = [item for item in questions if item not in nueva]
+    fuera_de_alcance = bool(output.fuera_de_alcance) and not alcance_confirmado
     if len(questions) > 50:
         raise OrchestrationError(
             ErrorCode.AGENT_OUTPUT_INVALID,
@@ -363,15 +379,20 @@ def _to_response(
         output.analisis, [*output.para_asesor, *para_asesor_pregunta], question_key,
     )
     analisis_propio, planificacion_vacio = _separar_planificacion(analisis_propio)
-    analisis, generadas, supuesto_po = _resolver_vacio(
-        analisis_propio, questions, question_key, turn_id, output.vinculos, decision_tomada,
-    )
+    if fuera_de_alcance:
+        # No se pregunta nada: el PO decide primero si el requerimiento corresponde al sistema.
+        analisis, generadas, supuesto_po = analisis_propio, [], []
+    else:
+        analisis, generadas, supuesto_po = _resolver_vacio(
+            analisis_propio, questions, question_key, turn_id, output.vinculos, decision_tomada,
+        )
+    supuesto_po = [*supuesto_po, *supuesto_por_tope][:50]
     nota_planificacion = list(dict.fromkeys(
         texto for texto in (item.strip() for item in [*planificacion, *planificacion_vacio]) if texto
     ))[:MAXIMO_NOTA_PLANIFICACION]
     questions.extend(generadas[:50 - len(questions)])
     ready = not (analisis.faltante or analisis.supuesta or analisis.ambigua)
-    ready = ready and not any(item.estado == QuestionState.PENDING for item in questions)
+    ready = ready and not any(item.estado == QuestionState.PENDING for item in questions) and not fuera_de_alcance
     return AgentTurnResponse(
         conversation_id=conversation_id,
         request_id=request_id,
@@ -385,6 +406,9 @@ def _to_response(
         supuesto_validar_po=supuesto_po,
         para_asesor=para_asesor,
         nota_planificacion=nota_planificacion,
+        fuera_de_alcance=fuera_de_alcance,
+        motivo_fuera_de_alcance=(output.motivo_fuera_de_alcance.strip()[:500] or None) if fuera_de_alcance else None,
+        aviso_seguridad=list(dict.fromkeys(output.aviso_seguridad))[:10],
         beneficios=output.beneficios,
         limitaciones=limitations[:10],
         duracion_ms=duration_ms,
@@ -403,6 +427,7 @@ async def run_turn(
     observability: Observability | None = None,
     respondidas: Collection[str] | None = None,
     decision_tomada: Collection[str] = (),
+    alcance_confirmado: bool = False,
 ) -> AgentTurnResponse:
     """Execute one real turn; every model session is discarded in a finally block.
 
@@ -542,6 +567,7 @@ async def run_turn(
             plan=plan,
             respondidas=respondidas,
             decision_tomada=decision_tomada,
+            alcance_confirmado=alcance_confirmado,
         )
         if asyncio.get_running_loop().time() >= deadline:
             raise OrchestrationError(ErrorCode.TURN_TIMEOUT, "Se agotó el tiempo del turno.", retryable=True)

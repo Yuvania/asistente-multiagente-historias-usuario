@@ -23,11 +23,12 @@ from agentes.analista.api.errors import WorkflowApiError
 from agentes.analista.api.sesion import (
     exigir_accion, requiere_accion, requiere_sesion, seguridad_activa, usuario_actual,
 )
+from agentes.seguridad.bitacora_evento import EVENTO_CONTENIDO_BLOQUEADO, anotar_evento
 from agentes.seguridad.catalogo import ACCION
 from agentes.notificaciones.teams_service import TeamsService
 from agentes.equipo.gestor_cambios.gestor_cambios_service import ChangeManagerError
 from agentes.analista.core.models import AgentTurnResponse, ErrorCode
-from agentes.analista.core.configuracion_modelo import ModeloError
+from agentes.analista.core.configuracion_modelo import MENSAJE_CONTENIDO_BLOQUEADO, ModeloError, es_contenido_bloqueado
 from agentes.equipo.analista.analista_service import OrchestrationError
 from agentes.equipo.redactor_revisor.redactor_revisor_service import WriterOutputError
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import TechnicalAdvisorError, TechnicalAdvisorOutputError
@@ -40,6 +41,7 @@ from agentes.analista.core.workflow_graph import (
     WorkflowRuntime,
 )
 from agentes.analista.core.workflow_models import (
+    AlcanceDecisionSubmission,
     BusinessAnswerSubmission,
     ChangeDecisionSubmission,
     ChangePersistenceResult,
@@ -87,6 +89,14 @@ class ConfianzaResume(BaseModel):
     response: ConfianzaDecisionSubmission
 
 
+class AlcanceResume(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["fuera_de_alcance"]
+    interrupt_id: str = Field(min_length=1, max_length=120)
+    response: AlcanceDecisionSubmission
+
+
 class ChangeDecisionResume(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -96,7 +106,7 @@ class ChangeDecisionResume(BaseModel):
 
 
 ResumeSubmission = Annotated[
-    BusinessAnswersResume | POApprovalResume | ChangeDecisionResume | ConfianzaResume,
+    BusinessAnswersResume | POApprovalResume | ChangeDecisionResume | ConfianzaResume | AlcanceResume,
     Field(discriminator="kind"),
 ]
 
@@ -142,13 +152,20 @@ class WorkflowInterruptPayload(BaseModel):
     lesson_decisions: list[str] | None = None
     # Escalado por baja confianza: qué agente, con qué confianza, contra qué umbral y por qué.
     alerta_confianza: list[AlertaConfianza] | None = None
+    # El requerimiento no corresponde al sistema: por qué lo dice el Analista.
+    motivo_fuera_de_alcance: str | None = None
+    # Lo que se pidió y no puede ir en la HU (se avisa; no se pregunta a Negocio).
+    aviso_seguridad: list[str] | None = None
+    # Ronda de preguntas a Negocio (1 = la primera): desde la segunda, el impacto del Asesor puede ser anterior
+    # a las respuestas y se actualiza al redactar.
+    ronda: int | None = None
 
 
 class WorkflowInterrupt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     interrupt_id: str = Field(min_length=1, max_length=120)
-    kind: Literal["business_answers", "po_approval", "change_decision", "baja_confianza"]
+    kind: Literal["business_answers", "po_approval", "change_decision", "baja_confianza", "fuera_de_alcance"]
     payload: WorkflowInterruptPayload
     response_schema: dict[str, Any]
 
@@ -254,14 +271,35 @@ def _aceptado(workflow_id: UUID) -> JSONResponse:
     })
 
 
+def _autor(request: Request) -> dict[str, Any] | None:
+    """Quién hizo la solicitud, para la bitácora de seguridad (None sin sesión, por ejemplo en modo local)."""
+    try:
+        return usuario_actual(request) if seguridad_activa(request) else None
+    except Exception as exc:  # sin sesión válida la bitácora anota «Sistema»
+        logger.info("bitacora_sin_autor", extra={"event": "bitacora_sin_autor", "error": type(exc).__name__})
+        return None
+
+
+def _anotar_si_bloqueado(exc: BaseException, autor: dict[str, Any] | None, workflow_id: UUID) -> None:
+    """Un texto que bloqueó el filtro de Azure queda en la bitácora de seguridad (sin el texto)."""
+    if es_contenido_bloqueado(exc):
+        anotar_evento(EVENTO_CONTENIDO_BLOQUEADO, f"Flujo {workflow_id}",
+                      "El filtro de seguridad de Azure bloqueó el texto enviado a los agentes "
+                      "(instrucciones para cambiar su comportamiento o pedir información interna).", autor)
+
+
 async def _lanzar(request: Request, runtime: WorkflowRuntime, workflow_id: UUID, operacion: Any,
                   despues: Any = None) -> JSONResponse:
     """Reserva el flujo, lo pone en la cola y responde 202. Al terminar: avisos y, si nadie miraba, «lista»."""
     await _reservar(request, workflow_id)
+    autor = _autor(request)
 
     async def trabajar() -> WorkflowSnapshot:
         try:
             return await operacion()
+        except Exception as exc:
+            _anotar_si_bloqueado(exc, autor, workflow_id)
+            raise
         finally:
             await _liberar(request, workflow_id)
 
@@ -317,6 +355,7 @@ def _interrupt_response(runtime: WorkflowRuntime, workflow_id: UUID) -> Workflow
         "po_approval": POApprovalSubmission,
         "change_decision": ChangeDecisionSubmission,
         "baja_confianza": ConfianzaDecisionSubmission,
+        "fuera_de_alcance": AlcanceDecisionSubmission,
     }
     schema = schema_map.get(kind)
     if schema is None:
@@ -448,6 +487,9 @@ def _translate_runtime_error(exc: Exception) -> WorkflowApiError:
     if isinstance(exc, (ModeloError, OrchestrationError)) and str(getattr(exc.code, "value", exc.code)) == ErrorCode.PRESUPUESTO_AGOTADO.value:
         # Kill-switch financiero: no se reintenta; una persona decide (modo manual o subir el tope).
         return WorkflowApiError(ErrorCode.PRESUPUESTO_AGOTADO, str(exc), status_code=429, retryable=False)
+    if es_contenido_bloqueado(exc):
+        # No es una falla: el filtro de seguridad de Azure frenó el texto. Reintentar con el mismo texto no sirve.
+        return WorkflowApiError(ErrorCode.CONTENIDO_BLOQUEADO, MENSAJE_CONTENIDO_BLOQUEADO, status_code=422, retryable=False)
     if isinstance(exc, ModeloError):
         if exc.code == ErrorCode.TURN_TIMEOUT.value:
             return _translate_runtime_error(TimeoutError())
@@ -528,6 +570,9 @@ def _exigir_permiso_respuesta(body: Any, usuario: dict[str, Any]) -> None:
     elif body.kind == "baja_confianza":
         # Decide quien lleva la historia: quien la crea o, en un cambio, quien decide los cambios.
         exigir_accion(usuario, *ACCION_CONFIANZA)
+    elif body.kind == "fuera_de_alcance":
+        # Cerrar una solicitud equivale a rechazarla: lo decide quien puede rechazar una historia (el PO).
+        exigir_accion(usuario, _ACCION_DECISION_PO[POApprovalDecision.REJECT])
     else:
         exigir_accion(usuario, _ACCION_DECISION_PO[body.response.decision])
 
@@ -594,6 +639,8 @@ def _expected_interrupt_kind(snapshot: WorkflowSnapshot) -> str | None:
         return "change_decision"
     if snapshot.current_stage == WorkflowStage.CONFIDENCE_REVIEW:
         return "baja_confianza"
+    if snapshot.current_stage == WorkflowStage.OUT_OF_SCOPE:
+        return "fuera_de_alcance"
     return None
 
 
@@ -683,6 +730,7 @@ async def create_workflow(
     try:
         snapshot = await runtime.execute(body)
     except Exception as exc:
+        _anotar_si_bloqueado(exc, usuario, body.request_id)
         raise _translate_runtime_error(exc) from exc
     _avisar(request, runtime, snapshot.workflow_id, espera_previa=None, usuario=usuario)
     return _serialize(runtime, snapshot)

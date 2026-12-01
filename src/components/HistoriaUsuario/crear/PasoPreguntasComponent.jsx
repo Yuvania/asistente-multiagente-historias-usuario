@@ -8,6 +8,7 @@ import { TarjetaPreguntaComponent } from '../TarjetaPreguntaComponent';
 import { WorkflowInterruptionForm } from '../../Comun/WorkflowInterruptionForm';
 import { ImpactoNegocioComponent } from '../../Comun/WorkflowResultsPanel';
 import { PASO, ROTULO_ESTADO_WORKFLOW } from './constantesAsistente';
+import { AvisoSeguridadComponent } from '../../Comun/AvisoSeguridadComponent';
 
 // Vista de un paso del asistente. El estado y las acciones vienen del controlador (useCrearHistoria).
 export const PasoPreguntasComponent = () => {
@@ -39,9 +40,15 @@ export const PasoPreguntasComponent = () => {
         title="Paso 3 — Preguntas para Negocio"
         subtitle="El Analista y el Asesor Técnico prepararon juntos las preguntas: lleve todas a Negocio en una sola ronda, registre las respuestas y envíelas."
       >
+        <AvisoSeguridadComponent lista={workflowResponse?.interrupt?.payload?.aviso_seguridad ?? []} />
         {(workflowResponse?.interrupt?.payload?.impacto_negocio?.length ?? 0) > 0 && (
           <div className="workflow-results__card">
             <h3>Lo que encontró el Asesor Técnico</h3>
+            {(workflowResponse.interrupt.payload.ronda ?? 1) > 1 && (
+              <p className="workflow-results__nota">
+                Es lo que encontró antes de las respuestas de Negocio. Al redactar la historia se actualiza con lo que Negocio decidió.
+              </p>
+            )}
             <ImpactoNegocioComponent listaImpacto={workflowResponse.interrupt.payload.impacto_negocio} />
           </div>
         )}

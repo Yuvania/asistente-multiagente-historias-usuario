@@ -87,6 +87,9 @@ services:
       # lecciones las agrega. Con 0 se desactiva y la carga vuelve a ser manual (CLI de ingesta).
       - key: CONOCIMIENTO_SINCRONIZACION_AUTOMATICA
         value: "1"
+      # Similitud mínima (coseno) para que un resultado de la búsqueda cuente; 0 la desactiva.
+      - key: CONOCIMIENTO_SIMILITUD_MINIMA
+        value: "0.30"
       # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; 300 es el máximo.
       - key: ANALISTA_TURN_TIMEOUT_SECONDS
         value: "300"

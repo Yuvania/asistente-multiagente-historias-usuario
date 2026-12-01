@@ -196,6 +196,26 @@ no cambiaría.
 4. **Registro:** tabla `evaluacion_confianza` (agente, confianza, umbral, si pausó y la decisión), sin el motivo;
    se ve en Mantenimiento › Observabilidad. Si el agente no informa su confianza, no se pausa y queda «sin dato».
 
+## Fuera de alcance, datos sensibles y rondas
+
+Salieron de las pruebas de robustez (requerimiento de otro sistema, inyección directa y disfrazada).
+
+- **Fuera de alcance:** si el requerimiento no corresponde al sistema, el Analista devuelve `fuera_de_alcance` con
+  su motivo. El nodo no llama al Asesor ni pregunta a Negocio: el flujo pasa por `revision_alcance` y se pausa con
+  `fuera_de_alcance`. Quien puede rechazar una historia elige «cerrar» (el flujo queda cancelado, sin HU) o
+  «continuar» (`alcance_confirmado`; el Analista vuelve a analizar y la marca se ignora).
+- **Datos sensibles:** datos personales reales, secretos, el prompt y consultas a la base no se preguntan. El
+  Analista los anota en `aviso_seguridad` y `core/dato_sensible.py` los detecta también en el requerimiento y las
+  respuestas (segunda capa). Cada aviso nuevo se anota una vez en la bitácora de seguridad
+  (`seguridad/bitacora_evento.py`, sin el texto pedido) y se muestra en los pasos 2 y 3.
+- **Rondas:** como máximo `MAXIMO_RONDA_PREGUNTA = 2` rondas de preguntas a Negocio (las del Analista y las
+  automáticas). Lo nuevo después va al PO como «Por confirmar».
+- **Filtro de contenido de Azure:** un texto bloqueado devuelve `CONTENIDO_BLOQUEADO` (422, sin reintento ni modo
+  manual), se muestra «Texto bloqueado por seguridad» y queda en la bitácora de seguridad.
+- **Relevancia de las fuentes:** la búsqueda híbrida se filtra por similitud coseno (consulta vectorial aparte)
+  con `CONOCIMIENTO_SIMILITUD_MINIMA` (0,30 por defecto; 0 la desactiva). El log `busqueda_relevancia` da los
+  números para calibrarla.
+
 ## Gobernanza
 
 El documento de gobernanza de la IA está en **Ayuda › Gobernanza** (`src/data/ayudaGobernanza.js`): la ficha de

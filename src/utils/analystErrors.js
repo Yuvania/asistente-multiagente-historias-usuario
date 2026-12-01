@@ -22,6 +22,7 @@ const SAFE_MESSAGES = Object.freeze({
   CONVERSATION_NOT_FOUND: 'La conversación ya no está disponible. Inicia un chat nuevo.',
   CAPACITY_EXCEEDED: 'El servicio alcanzó su capacidad temporal. Inténtalo de nuevo en unos minutos.',
   PRESUPUESTO_AGOTADO: 'Se alcanzó el tope de gasto del modelo. Quien administra la aplicación puede revisarlo en Mantenimiento › Observabilidad.',
+  CONTENIDO_BLOQUEADO: 'El filtro de seguridad bloqueó el texto: trae instrucciones que intentan cambiar a los agentes o pedir información interna. Quítalas y vuelve a enviarlo.',
   INTERNAL_ERROR: 'No fue posible completar el análisis. Puedes volver a intentarlo.',
 });
 

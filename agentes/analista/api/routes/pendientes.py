@@ -25,6 +25,8 @@ _POR_DECIDIR = {
     "change_decision": ((ACCION.CAMBIO_DECIDIR,), "cambio_por_decidir"),
     # Escalado por baja confianza: le llega a quien lleva la historia (basta una de estas acciones).
     "baja_confianza": ((ACCION.HISTORIA_CREAR, ACCION.HISTORIA_APROBAR, ACCION.CAMBIO_DECIDIR), "baja_confianza"),
+    # El requerimiento no corresponde al sistema: lo cierra (o lo confirma) el Product Owner.
+    "fuera_de_alcance": ((ACCION.HISTORIA_RECHAZAR,), "fuera_de_alcance"),
 }
 
 

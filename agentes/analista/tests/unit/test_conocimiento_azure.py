@@ -40,6 +40,8 @@ class AzureFalso:
                 {"name": "namespace"}, {"name": "vector", "dimensions": dimension}]}
         self.documento: dict[str, dict] = {}
         self.solicitud: list[tuple[str, str, dict | None]] = []
+        # Puntaje de la consulta solo vectorial por id de documento (Azure: 1 / (1 + distancia coseno)).
+        self.puntaje_vector: dict[str, float] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         cuerpo = json.loads(request.content) if request.content else None
@@ -92,6 +94,9 @@ class AzureFalso:
         lista.sort(key=lambda item: item["id"])
         inicio = cuerpo.get("skip", 0)
         lista = lista[inicio:inicio + cuerpo.get("top", 50)]
+        if cuerpo.get("vectorQueries") and "search" not in cuerpo:
+            return {"value": [{**item, "@search.score": self.puntaje_vector.get(item["id_documento"], 0.9)}
+                              for item in lista]}
         return {"value": [{**item, "@search.score": 0.03} for item in lista]}
 
 
@@ -147,10 +152,41 @@ def test_guarda_busca_hibrido_y_filtra_por_namespace():
     resultado = servicio.create_vector_store(namespace="glosario").similarity_search_with_score("póliza", k=3)
     assert [documento.metadata["source_id"] for documento, _score in resultado] == ["G-1"]
     documento, score = resultado[0]
-    assert documento.page_content == "Póliza: contrato de seguro" and score == pytest.approx(0.03)
-    busqueda = [cuerpo for _metodo, ruta, cuerpo in falso.solicitud if ruta.endswith("/docs/search")][-1]
+    # El puntaje es la similitud coseno de la consulta vectorial (0,9 en Azure = 0,889 de coseno).
+    assert documento.page_content == "Póliza: contrato de seguro" and score == pytest.approx(1 - 0.1 / 0.9)
+    busqueda = [cuerpo for _metodo, ruta, cuerpo in falso.solicitud
+                if ruta.endswith("/docs/search") and "search" in (cuerpo or {})][-1]
     assert busqueda["search"] == "póliza" and busqueda["vectorQueries"][0]["k"] == 3
     assert busqueda["filter"] == "namespace eq 'glosario'"
+
+
+def test_descarta_los_resultados_que_no_llegan_a_la_similitud_minima(monkeypatch):
+    """Un requerimiento sin relación no recibe resultados solo por ser los «más parecidos»."""
+    monkeypatch.delenv("CONOCIMIENTO_SIMILITUD_MINIMA", raising=False)
+    falso = AzureFalso()
+    servicio = _servicio(falso)
+    servicio.create_vector_store(namespace="glosario").add_documents([
+        _documento("glosario", "G-1", "Matrícula: inscripción de cursos"),
+        _documento("glosario", "G-2", "Retiro: baja de un curso matriculado"),
+    ], ids=["glosario:G-1", "glosario:G-2"])
+    id_relevante = next(item["id_documento"] for item in falso.documento.values() if item["source_id"] == "G-2")
+    id_lejano = next(item["id_documento"] for item in falso.documento.values() if item["source_id"] == "G-1")
+    falso.puntaje_vector = {id_relevante: 0.8, id_lejano: 0.55}  # coseno 0,75 y 0,18
+    resultado = servicio.create_vector_store(namespace="glosario").similarity_search_with_score("retiro", k=5)
+    assert [documento.metadata["source_id"] for documento, _score in resultado] == ["G-2"]
+    assert resultado[0][1] == pytest.approx(0.75)
+
+
+def test_sin_resultado_relevante_devuelve_lista_vacia_y_con_cero_no_filtra(monkeypatch):
+    falso = AzureFalso()
+    servicio = _servicio(falso)
+    servicio.create_vector_store(namespace="glosario").add_documents(
+        [_documento("glosario", "G-1", "Matrícula: inscripción de cursos")], ids=["glosario:G-1"])
+    falso.puntaje_vector = {item["id_documento"]: 0.52 for item in falso.documento.values()}  # coseno 0,08
+    almacen = servicio.create_vector_store(namespace="glosario")
+    assert almacen.similarity_search_with_score("pantalla de cocina", k=5) == []
+    monkeypatch.setenv("CONOCIMIENTO_SIMILITUD_MINIMA", "0")
+    assert len(almacen.similarity_search_with_score("pantalla de cocina", k=5)) == 1
 
 
 def test_la_clave_del_documento_es_valida_para_azure():

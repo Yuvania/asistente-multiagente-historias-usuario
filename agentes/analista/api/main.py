@@ -56,6 +56,7 @@ from agentes.seguridad.entra_service import (
 from agentes.documentos.almacenamiento_service import almacenamiento_desde_entorno
 from agentes.documentos.documento_service import DocumentoService
 from agentes.documentos.repositorio_documento import RepositorioDocumento
+from agentes.seguridad import bitacora_evento
 from agentes.seguridad.repositorio_seguridad import RepositorioSeguridad
 
 
@@ -98,6 +99,8 @@ async def lifespan(app: FastAPI):
             # Funciona, pero la misma clave haría dos trabajos y cambiarla cerraría todas las sesiones.
             logger.warning("sesion_secreto_faltante", extra={"event": "sesion_secreto_faltante"})
         app.state.firma_sesion = FirmaSesion(secreto or credenciales[1])
+    # Los agentes y el filtro de Azure anotan en la bitácora de seguridad los intentos que detectan.
+    bitacora_evento.configurar(app.state.seguridad.anotar if app.state.seguridad is not None else None)
     app.state.entra = None
     if app.state.autenticacion == AUTENTICACION_ENTRA:
         app.state.entra = EntraService(configuracion_entra_desde_entorno())

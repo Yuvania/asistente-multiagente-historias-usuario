@@ -260,7 +260,7 @@ class AzureOpenAIService:
         registro = self._registro_consumo(datos, sesion["modelo"], inicio, fin, exitosa=bool(texto.strip()))
         await self._registrar(registro)
         if finalizacion == "content_filter":
-            raise ModeloError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó la respuesta del modelo.")
+            raise ModeloError("CONTENIDO_BLOQUEADO", "El filtro de contenido de Azure bloqueó la respuesta del modelo.")
         if not texto.strip():
             raise ModeloError("MODEL_INCOMPATIBLE", "El modelo no devolvió texto utilizable.")
         if mensaje.get("tool_calls"):
@@ -325,7 +325,7 @@ class AzureOpenAIService:
             raise ModeloError("MODEL_RATE_LIMITED", "Azure OpenAI limitó las solicitudes; se reintentará.",
                                       retryable=True, status=estado, retry_at=_retry_at(respuesta))
         if estado == 400 and _es_filtro_contenido(respuesta):
-            raise ModeloError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó el mensaje.", status=estado)
+            raise ModeloError("CONTENIDO_BLOQUEADO", "El filtro de contenido de Azure bloqueó el mensaje.", status=estado)
         if estado == 408 or estado == 504:
             raise ModeloError("TURN_TIMEOUT", "Azure OpenAI agotó el tiempo de la solicitud.", retryable=True, status=estado)
         if estado >= 500:

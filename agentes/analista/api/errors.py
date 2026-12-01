@@ -47,7 +47,7 @@ def _status(code: ErrorCode) -> int:
         return 401
     if code == ErrorCode.PERMISO_DENEGADO:
         return 403
-    if code == ErrorCode.CONTRACT_INVALID:
+    if code in {ErrorCode.CONTRACT_INVALID, ErrorCode.CONTENIDO_BLOQUEADO}:
         return 422
     if code in {ErrorCode.CONVERSATION_NOT_FOUND, ErrorCode.REPOSITORY_NOT_FOUND}:
         return 404

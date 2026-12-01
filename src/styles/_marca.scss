@@ -232,3 +232,13 @@ select.select,
 
 // Selector con ícono a la izquierda (filtro de habilidades).
 .skills-toolbar__filter select.select { padding-left: 2.5rem; }
+
+// Avisos de seguridad: lista dentro del aviso, alineada con su texto.
+.aviso-seguridad {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+
+  &__nota { margin: 0.5rem 0 0; font-size: 0.875rem; }
+}

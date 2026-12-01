@@ -139,3 +139,12 @@ describe('agentes en segundo plano', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('texto bloqueado por el filtro de seguridad', () => {
+  it('muestra el mensaje del backend y no el genérico de los campos', () => {
+    const error = new WorkflowApiError(422, { error: { code: 'CONTENIDO_BLOQUEADO', message: 'Quite esas instrucciones.' } });
+    expect(error.message).toBe('Quite esas instrucciones.');
+    expect(error.code).toBe('CONTENIDO_BLOQUEADO');
+    expect(error.retryable).toBe(false);
+  });
+});

@@ -41,6 +41,26 @@ TAMANO_LOTE_DOCUMENTO = 100
 TAMANO_PAGINA_BUSQUEDA = 1000
 CAMPO_FILTRABLE = ("namespace", "source_id", "source_ref", "source_kind", "approval_status")
 _PATRON_NOMBRE_INDICE = re.compile(r"^[a-z0-9][a-z0-9-]{1,126}$")
+# Relevancia mínima (similitud coseno con text-embedding-3-small) para que un resultado cuente. Sin este piso, la
+# búsqueda siempre devuelve los k más parecidos aunque nada tenga que ver (un requerimiento de cafetería recibía
+# 10 resultados de matrícula). 0 lo desactiva. Se calibra con las trazas («busqueda_relevancia»).
+SIMILITUD_MINIMA_PREDETERMINADA = 0.30
+
+
+def similitud_minima() -> float:
+    valor = os.environ.get("CONOCIMIENTO_SIMILITUD_MINIMA", "").strip()
+    try:
+        return min(max(float(valor), 0.0), 1.0) if valor else SIMILITUD_MINIMA_PREDETERMINADA
+    except ValueError:
+        logger.warning("similitud_minima_invalida", extra={"event": "similitud_minima_invalida"})
+        return SIMILITUD_MINIMA_PREDETERMINADA
+
+
+def coseno_desde_puntaje(puntaje: float) -> float:
+    """Azure entrega en una búsqueda vectorial 1 / (1 + distancia coseno); esto devuelve la similitud coseno."""
+    if puntaje <= 0:
+        return -1.0
+    return 1.0 - (1.0 - puntaje) / puntaje
 
 
 class ConocimientoAzureError(RuntimeError):
@@ -387,17 +407,52 @@ class AlmacenAzure:
     def similarity_search_with_score(
         self, query: str, k: int = 5, filter: Mapping[str, Any] | None = None,  # noqa: A002 - mismo nombre que LangChain
     ) -> list[tuple[Document, float]]:
-        """Búsqueda híbrida: texto (BM25) y vector, combinados por Azure (RRF)."""
+        """Búsqueda híbrida: texto (BM25) y vector, combinados por Azure (RRF), solo con resultados relevantes.
+
+        El puntaje híbrido (RRF) solo ordena: no dice si un resultado tiene que ver. Por eso una segunda consulta,
+        solo vectorial, da la similitud coseno de cada documento y se descartan los que no llegan al mínimo. El
+        puntaje que se devuelve es esa similitud. Si la consulta vectorial falla, se devuelve la híbrida tal cual.
+        """
         vector = self._servicio.embedding.vectorizar([query])[0]
+        filtro = filtro_odata(self.namespace, filter)
         lista_resultado = self._servicio.buscar({
             "search": query,
             "searchFields": "contenido",
             "vectorQueries": [{"kind": "vector", "vector": vector, "fields": "vector", "k": k}],
-            "filter": filtro_odata(self.namespace, filter),
+            "filter": filtro,
             "select": "id_documento,contenido,metadatos",
             "top": k,
         })
-        return [(_documento_desde_resultado(resultado), float(resultado.get("@search.score", 0.0))) for resultado in lista_resultado]
+        minimo = similitud_minima()
+        if minimo <= 0 or not lista_resultado:
+            return [(_documento_desde_resultado(resultado), float(resultado.get("@search.score", 0.0)))
+                    for resultado in lista_resultado]
+        try:
+            similitud = self._similitud_vectorial(vector, filtro, max(k * 2, 10))
+        except ConocimientoAzureError as exc:
+            logger.warning("busqueda_relevancia_no_disponible", extra={
+                "event": "busqueda_relevancia_no_disponible", "error_code": exc.code})
+            return [(_documento_desde_resultado(resultado), float(resultado.get("@search.score", 0.0)))
+                    for resultado in lista_resultado]
+        salida = [
+            (_documento_desde_resultado(resultado), similitud[resultado.get("id_documento")])
+            for resultado in lista_resultado
+            if similitud.get(resultado.get("id_documento"), -1.0) >= minimo
+        ]
+        logger.info("busqueda_relevancia", extra={
+            "event": "busqueda_relevancia", "namespace": self.namespace, "minimo": minimo,
+            "recibidos": len(lista_resultado), "relevantes": len(salida),
+            "mejor": round(max(similitud.values(), default=-1.0), 3),
+        })
+        return salida
+
+    def _similitud_vectorial(self, vector: Any, filtro: str, k: int) -> dict[Any, float]:
+        """Similitud coseno de los documentos más cercanos al vector (por id de documento)."""
+        lista = self._servicio.buscar({
+            "vectorQueries": [{"kind": "vector", "vector": vector, "fields": "vector", "k": k}],
+            "filter": filtro, "select": "id_documento", "top": k,
+        })
+        return {item.get("id_documento"): coseno_desde_puntaje(float(item.get("@search.score", 0.0))) for item in lista}
 
 
 class IndiceAzure:

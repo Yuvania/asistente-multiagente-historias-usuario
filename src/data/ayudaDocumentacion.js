@@ -8,12 +8,18 @@ export const PASOS_ASISTENTE = [
   {
     titulo: 'Paso 2 — Análisis del Analista y del Asesor Técnico',
     texto: 'El Agente Analista decide qué consultar (glosario, HU similares, estándares y checklist de vacíos) y clasifica la información en conocida, faltante, supuesta y ambigua. Lo que solo se sabe revisando el sistema (por ejemplo, en qué otros lugares aparece un dato) no se le pregunta a Negocio: se lo pasa al Asesor Técnico, que revisa el código enseguida. Puede tardar unos minutos.',
+    puntos: [
+      'Si el requerimiento no corresponde al sistema elegido (por ejemplo, un pedido de cafetería en Matrícula), el Analista lo dice y no prepara preguntas: el Product Owner decide si la solicitud se cierra (sin historia) o si sí corresponde.',
+      'Si se piden datos personales reales, claves, cadenas de conexión o las instrucciones internas de los agentes, no se le pregunta a Negocio: se avisa en pantalla, la historia usa datos ficticios y el intento queda en Seguridad › Bitácora.',
+      'Las fuentes solo cuentan si de verdad se parecen al requerimiento: un tema sin relación no recibe resultados «de relleno».',
+    ],
   },
   {
     titulo: 'Paso 3 — Preguntas para Negocio',
     texto: 'El Analista y el Asesor Técnico trabajan en equipo y arman una sola ronda: arriba se muestra qué otras funciones afecta el cambio (por ejemplo, una carga masiva o un reporte), sin detalle técnico, y abajo un solo formulario con las preguntas del Analista y las decisiones del Asesor. Usted las lleva a Negocio, registra las respuestas y las envía.',
     puntos: [
-      'Si quedan vacíos, el Analista hace otra ronda. Una pregunta ya respondida no se vuelve a hacer.',
+      'Si quedan vacíos, el Analista hace una segunda ronda, como máximo. Lo que siga abierto después lo valida el Product Owner al aprobar. Una pregunta ya respondida no se vuelve a hacer.',
+      'Desde la segunda ronda, el cuadro del Asesor muestra lo que encontró antes de las respuestas; se pone al día al redactar la historia.',
       'Si un punto se parece a algo que Negocio ya respondió, no se repregunta: pasa como supuesto que el Product Owner valida al aprobar.',
       'Lo que el Asesor no pudo confirmar en el código no se le pregunta a Negocio: queda como pendiente técnico para Desarrollo.',
       'Puede guardar respuestas sin enviarlas (por ejemplo, si debe consultarlas) y terminarlas otro día.',
@@ -453,6 +459,7 @@ export const PRODUCCION_ARQUITECTURA = [
   'Resiliencia: presupuesto de tokens por agente, reintentos automáticos solo para fallos pasajeros, un tiempo máximo para dejar de insistir, aviso a quien creó la historia y fiabilidad por agente en Consumo del modelo.',
   'Secretos: ninguno en el código; las sesiones se firman con SESION_SECRETO propio, el token de GitHub avisa 14 días antes de vencer y las acciones de los workflows están fijadas por su commit.',
   'Seguridad: inicio de sesión con Microsoft Entra ID (o usuario y contraseña en desarrollo) y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; el servidor decide el autor y el estado aprobada de cada historia; solo aprueba quien tiene la acción de aprobar; sesión en cookie HttpOnly, cabeceras de seguridad (CSP, HSTS) y bitácora de seguridad; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
+  'Defensa ante instrucciones maliciosas: el filtro de contenido de Azure bloquea las instrucciones para cambiar a los agentes (se muestra «Texto bloqueado por seguridad», sin reintentar); los pedidos de datos personales reales o secretos se detectan dos veces (el Analista y un detector propio), no se preguntan y quedan en la bitácora de seguridad sin el texto pedido.',
   'Configuración por entorno y despliegue en contenedor: las claves y direcciones no están en el código.',
   'Calidad: pruebas de backend, frontend y de extremo a extremo en la integración continua, más las pruebas de estructura.',
 ];

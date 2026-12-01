@@ -23,6 +23,7 @@ class WorkflowStage(StrEnum):
     WRITER = "redactor"
     REVIEW = "revision"
     CONFIDENCE_REVIEW = "revision_confianza"  # pausa: un agente tiene baja confianza y una persona decide
+    OUT_OF_SCOPE = "fuera_de_alcance"  # pausa: el requerimiento no corresponde al sistema; el PO decide
     TECHNICAL_ADVISOR = "asesor_tecnico"
     IMPACT_WAIT = "espera_impacto"  # ya no se usa: las decisiones del Asesor van en la ronda de Negocio
     PO_APPROVAL = "aprobacion_po"
@@ -39,6 +40,25 @@ class WorkflowStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class AlcanceDecision(StrEnum):
+    """Qué decide el Product Owner cuando el Analista dice que el requerimiento no corresponde al sistema."""
+
+    CERRAR = "cerrar"  # se cierra la solicitud: no se redacta una HU
+    CONTINUAR = "continuar"  # sí corresponde: el Analista vuelve a analizar
+
+
+class AlcanceDecisionSubmission(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    decision: AlcanceDecision
+    nota: str | None = Field(default=None, max_length=500)
+
+    @field_validator("nota")
+    @classmethod
+    def limpiar_nota(cls, valor: str | None) -> str | None:
+        return valor or None
 
 
 class POApprovalDecision(StrEnum):
@@ -510,6 +530,11 @@ class WorkflowState(TypedDict, total=False):
     alerta_confianza: list[dict]
     pausa_confianza: dict | None
     decision_confianza: dict | None
+    # El PO confirmó que el requerimiento sí corresponde al sistema: no se vuelve a pausar por alcance.
+    alcance_confirmado: bool
+    decision_alcance: dict | None
+    # Pedidos que no pueden ir en una HU (datos personales reales, secretos); ya anotados en la bitácora.
+    aviso_seguridad: list[str]
 
 
 class WorkflowSnapshot(BaseModel):

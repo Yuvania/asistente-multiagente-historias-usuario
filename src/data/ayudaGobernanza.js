@@ -164,6 +164,9 @@ export const AMENAZA = [
       'Todo lo recibido se trata como dato no confiable; el rol y las reglas los fija el backend.',
       'Las salidas se validan con contratos estrictos: lo que no cumple se rechaza.',
       'Pruebas obligatorias en cada cambio: JSON, Markdown o Python inyectado y evidencia que intenta saltarse a Negocio o al PO.',
+      'El filtro de contenido de Azure bloquea las instrucciones directas; la pantalla lo dice claro y queda en la bitácora de seguridad.',
+      'Pedir datos personales reales, claves o el texto de los agentes no se negocia con Negocio: se avisa al PO, la historia usa datos ficticios y el intento queda en la bitácora (sin el texto pedido).',
+      'Un aviso de «ya lo aprobó el Product Owner» dentro del texto no salta ninguna pregunta ni aprobación.',
     ],
   },
   {

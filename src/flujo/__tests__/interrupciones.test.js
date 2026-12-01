@@ -3,7 +3,7 @@ import { puedeResponder, registroInterrupcion } from '../interrupciones';
 import { ACCION } from '../../config/acciones';
 
 // Cada tipo de intervención humana que manda el backend tiene su formulario y su respuesta.
-const TIPO_BACKEND = ['business_answers', 'po_approval', 'change_decision', 'baja_confianza'];
+const TIPO_BACKEND = ['business_answers', 'po_approval', 'change_decision', 'baja_confianza', 'fuera_de_alcance'];
 
 describe('registro de intervenciones humanas', () => {
   it('cubre todos los tipos del backend con campos y respuesta', () => {
@@ -33,5 +33,16 @@ describe('registro de intervenciones humanas', () => {
     });
     expect(puedeResponder(tipo, (accion) => [].concat(accion).includes(ACCION.HISTORIA_CREAR))).toBe(true);
     expect(puedeResponder(tipo, (accion) => [].concat(accion).includes(ACCION.HISTORIA_VER))).toBe(false);
+  });
+
+  it('fuera de alcance: lo decide quien puede rechazar una historia y pide confirmación', () => {
+    const tipo = registroInterrupcion.fuera_de_alcance;
+    const vacio = { answers: {}, decision: '', reason: '', lessonDecisions: {} };
+    expect(tipo.construir({}, vacio).error).toMatch(/cierra o sigue/);
+    const cerrar = tipo.construir({}, { ...vacio, decision: 'cerrar' });
+    expect(cerrar.response).toEqual({ decision: 'cerrar' });
+    expect(cerrar.confirmar).toMatch(/Cerrar la solicitud/);
+    expect(puedeResponder(tipo, (accion) => accion === ACCION.HISTORIA_RECHAZAR)).toBe(true);
+    expect(puedeResponder(tipo, (accion) => accion === ACCION.HISTORIA_CREAR)).toBe(false);
   });
 });

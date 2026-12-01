@@ -46,6 +46,12 @@ export const AlertaConfianzaComponent = ({ lista = [], titulo = 'Un agente tiene
   </div>
 ) : null);
 
+// El requerimiento no corresponde al sistema: lo cierra (o confirma que sigue) quien puede rechazar una historia.
+export const OPCION_ALCANCE = [
+  ['cerrar', 'Cerrar la solicitud: no corresponde al sistema', ACCION.HISTORIA_RECHAZAR],
+  ['continuar', 'Sí corresponde: que el Analista lo analice', ACCION.HISTORIA_RECHAZAR],
+];
+
 export const OPCION_CAMBIO = [
   ['aplicar', 'Aceptar recomendación', ACCION.CAMBIO_DECIDIR],
   ['rechazar', 'Rechazar solicitud', ACCION.CAMBIO_DECIDIR],
@@ -128,6 +134,30 @@ const conMotivo = (valor) => (valor.reason.trim() ? { reason: valor.reason.trim(
 const etiquetaDe = (lista, decision) => lista.find(([opcion]) => opcion === decision)?.[1] ?? 'Confirmar decisión';
 
 export const registroInterrupcion = Object.freeze({
+  fuera_de_alcance: {
+    opciones: OPCION_ALCANCE,
+    titulo: 'El requerimiento no corresponde al sistema',
+    descripcion: 'El Analista no redactó preguntas ni una historia: primero hay que decidir si esta solicitud es de este sistema.',
+    Campos: ({ interrupt, valor, cambiar, puede }) => (
+      <>
+        {interrupt.payload?.motivo_fuera_de_alcance && (
+          <div className="workflow-human-form__confianza" role="note" aria-label="Motivo del Analista">
+            <strong>Motivo del Analista</strong>
+            <p>{interrupt.payload.motivo_fuera_de_alcance}</p>
+          </div>
+        )}
+        <AlertaConfianzaComponent lista={interrupt.payload?.alerta_confianza ?? []} />
+        <SelectorDecision id="workflow-alcance-decision" lista={OPCION_ALCANCE} valor={valor} cambiar={cambiar} puede={puede} />
+      </>
+    ),
+    construir: (_interrupt, valor) => {
+      if (!valor.decision) return { error: 'Seleccione si la solicitud se cierra o sigue.' };
+      return {
+        confirmar: `¿Confirma “${etiquetaDe(OPCION_ALCANCE, valor.decision)}”?`,
+        response: { decision: valor.decision },
+      };
+    },
+  },
   baja_confianza: {
     opciones: OPCION_CONFIANZA,
     titulo: 'Un agente no está seguro: decida cómo seguir',
