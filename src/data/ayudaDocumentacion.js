@@ -112,7 +112,7 @@ export const AGENTES = [
       'Explica a Negocio, sin detalle técnico, qué otras funciones cambian y qué reglas debe decidir; lo que no pudo confirmar en el código queda como pendiente técnico.',
       'Guarda para Desarrollo la evidencia técnica (archivos y riesgos), que no se muestra en pantalla.',
     ],
-    fuentes: 'Repositorio de código de solo lectura (de ejemplo: codigo-ejemplo-polizas), estándares y HU similares.',
+    fuentes: 'Repositorio de código de solo lectura (de ejemplo: sistema-matricula-demo), estándares y HU similares.',
   },
   {
     nombre: 'Redactor-Revisor',
@@ -278,7 +278,7 @@ export const TECNOLOGIAS = [
   { titulo: 'Model router', texto: 'Cada agente declara si le basta un modelo liviano (Asesor Técnico, Gestor de Cambios, Agente de Pruebas) o necesita el principal (Analista, Redactor-Revisor). Con OPENCODE_MODELO_LIVIANO_ID configurado, los primeros usan el liviano y, si falla, el turno se repite con el principal.' },
   { titulo: 'Herramientas (MCP)', texto: 'FastMCP: un servidor MCP por agente, con herramientas de solo lectura, conectado con el adaptador MCP de LangChain. El Agente de Pruebas usa además Playwright MCP, limitado a la aplicación de prueba.' },
   { titulo: 'Conocimiento (RAG)', texto: 'Pinecone, índice historias-usuario, con el modelo de embeddings multilingual-e5-large (1024 dimensiones) en 6 espacios: glosario, estándares, checklist, HU aprobadas, lecciones y código. Se carga solo al arrancar y al aprobar una HU; si Pinecone no responde, se usa una copia local. Alternativa preparada: Azure AI Search con embeddings de Azure OpenAI (búsqueda híbrida: palabras y significado), que se elige con la variable BUSCADOR_CONOCIMIENTO.' },
-  { titulo: 'Repositorio de código', texto: 'Un repositorio de GitHub de solo lectura (de ejemplo, codigo-ejemplo-polizas) que el Asesor Técnico revisa. Se copia al arrancar el servicio.' },
+  { titulo: 'Repositorio de código', texto: 'Un repositorio de GitHub de solo lectura (de ejemplo, sistema-matricula-demo) que el Asesor Técnico revisa. Se copia al arrancar el servicio.' },
   { titulo: 'Datos', texto: 'TiDB Cloud (compatible con MySQL) con SQLAlchemy y PyMySQL: historias, Repositorio de HU, cambios, lecciones, flujos en proceso, usuarios, roles y avisos. En local y en pruebas, SQLite.' },
   { titulo: 'Trazabilidad', texto: 'Langfuse o Azure Application Insights (o los dos) para seguir cada paso de los agentes, y registros del servidor que indican la causa cuando un flujo se detiene, sin guardar lo que generó el modelo.' },
   { titulo: 'Observabilidad', texto: 'Latencia por paso (cada agente y cada fuente MCP), alertas con umbrales y el estado de cada traza, en Mantenimiento › Observabilidad. En Langfuse y en Application Insights, cada historia es una sesión con su costo.' },
@@ -369,7 +369,7 @@ export const PRUEBAS_AUTOMATIZADAS = [
 ];
 
 export const REPOSITORIO_PRUEBAS = [
-  'El Asesor Técnico no revisa código real: revisa el repositorio ficticio Yuvania/codigo-ejemplo-polizas, un sistema de pólizas inventado con clientes, cargas masivas, reportes, notificaciones y un mapa de dependencias.',
+  'El Asesor Técnico no revisa código real: revisa el repositorio ficticio Yuvania/sistema-matricula-demo, un sistema de matrícula inventado con estudiantes, materias, cursos, profesores, matrícula, notas y un mapa de dependencias.',
   'Se indica en ASESOR_REPOSITORIO_URL (rama en ASESOR_REPOSITORIO_RAMA). Al arrancar se descarga una copia superficial, se conservan solo .py y .md, se borra el historial y nunca se ejecuta nada.',
   'Si la variable está vacía o el repositorio no responde, se usa la copia incluida en ejemplos/polizas_demo.',
   'Sirve para comprobar que el Asesor encuentra todo lo que afecta un cambio, incluso lo que la historia no menciona. Los escenarios de prueba están en docs/evaluacion-asesor-tecnico.md.',

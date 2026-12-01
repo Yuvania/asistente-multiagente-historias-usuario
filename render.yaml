@@ -150,7 +150,7 @@ services:
       # Repositorio de código que revisa el Asesor Técnico (público, https, sin credenciales en la URL).
       # Vacío: se usa el ejemplo incluido en ejemplos/polizas_demo.
       - key: ASESOR_REPOSITORIO_URL
-        value: https://github.com/Yuvania/codigo-ejemplo-polizas.git
+        value: https://github.com/Yuvania/sistema-matricula-demo.git
       - key: ASESOR_REPOSITORIO_RAMA
         value: main
       # Pestaña Pruebas: token fine-grained de GitHub con «Actions: Read and write» solo sobre este repositorio.
