@@ -1,8 +1,7 @@
-"""Cliente directo a Azure OpenAI para los agentes, sin OpenCode en medio.
+"""Cliente directo a Azure OpenAI: el único camino de los agentes al modelo.
 
-Tiene la misma forma que ``OpenCodeClient`` (crear sesión, enviar el mensaje, esperar la respuesta, cancelar y elegir
-el modelo principal o liviano), así que los agentes, el ciclo Percibir → Pensar → Actuar, el MCP, el RAG, los topes de
-gasto, las métricas y las trazas no cambian. Se elige con ``MOTOR_MODELO=azure`` (ver ``motor_modelo.py``).
+Ofrece lo que necesitan los agentes (crear sesión, enviar el mensaje, esperar la respuesta, cancelar y elegir el modelo
+principal o liviano) y, antes de cada llamada, revisa el tope de gasto; al terminar registra tokens y costo.
 
 - **Modelos:** ``AZURE_OPENAI_MODELO`` (principal) y ``AZURE_OPENAI_MODELO_LIVIANO`` (model router; vacío = el
   principal). Son nombres de *despliegues* del recurso de Azure OpenAI.
@@ -16,7 +15,7 @@ gasto, las métricas y las trazas no cambian. Se elige con ``MOTOR_MODELO=azure`
     identidad asignada por el usuario.
 - **Sesión:** la conversación de un turno se guarda en memoria (mensaje de sistema = prompt del agente) y se descarta
   al terminar. Ningún contenido se registra: solo tokens, costo, duración y códigos de error.
-- **Sin herramientas:** el modelo no recibe herramientas; el MCP lo ejecuta el backend (igual que con OpenCode).
+- **Sin herramientas:** el modelo no recibe herramientas; el MCP lo ejecuta el backend.
 """
 from __future__ import annotations
 
@@ -35,7 +34,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from agentes.analista.core.agent_registry import AgentId, get_agent_spec
-from agentes.analista.core.opencode_client import NIVEL_LIVIANO, OpenCodeClientError, OpenCodeSettings
+from agentes.analista.core.configuracion_modelo import NIVEL_LIVIANO, ModeloError, ConfiguracionAgente
 from agentes.analista.core.prompt_loader import PromptSnapshot, load_prompt
 from agentes.metricas.registro_consumo import (
     PresupuestoAgotadoError,
@@ -73,13 +72,13 @@ class ConfiguracionAzureOpenAI:
 
     def validar(self) -> None:
         if not self.endpoint.startswith("https://") or not urlsplit(self.endpoint).hostname:
-            raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "Falta configurar AZURE_OPENAI_ENDPOINT (https).")
+            raise ModeloError("MODEL_AUTH_FAILED", "Falta configurar AZURE_OPENAI_ENDPOINT (https).")
         if not self.modelo:
-            raise OpenCodeClientError("MODEL_UNAVAILABLE", "Falta configurar AZURE_OPENAI_MODELO (nombre del despliegue).")
+            raise ModeloError("MODEL_UNAVAILABLE", "Falta configurar AZURE_OPENAI_MODELO (nombre del despliegue).")
         if self.autenticacion not in {"clave", "entra", "identidad"}:
-            raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "AZURE_OPENAI_AUTENTICACION debe ser clave, entra o identidad.")
+            raise ModeloError("MODEL_AUTH_FAILED", "AZURE_OPENAI_AUTENTICACION debe ser clave, entra o identidad.")
         if self.autenticacion == "clave" and not self.clave:
-            raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "Falta configurar AZURE_OPENAI_API_KEY.")
+            raise ModeloError("MODEL_AUTH_FAILED", "Falta configurar AZURE_OPENAI_API_KEY.")
 
 
 class _TokenEntra:
@@ -106,7 +105,7 @@ class _TokenEntra:
             client_id = (os.environ.get("ENTRA_CLIENT_ID") or "").strip()
             secreto = (os.environ.get("ENTRA_CLIENT_SECRET") or "").strip()
             if not (tenant and client_id and secreto):
-                raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "Faltan ENTRA_TENANT_ID, ENTRA_CLIENT_ID o ENTRA_CLIENT_SECRET.")
+                raise ModeloError("MODEL_AUTH_FAILED", "Faltan ENTRA_TENANT_ID, ENTRA_CLIENT_ID o ENTRA_CLIENT_SECRET.")
             aplicacion = msal.ConfidentialClientApplication(
                 client_id, authority=f"https://login.microsoftonline.com/{tenant}", client_credential=secreto)
             resultado = aplicacion.acquire_token_for_client(scopes=[AMBITO_TOKEN])
@@ -114,7 +113,7 @@ class _TokenEntra:
         if not token:
             codigo = str(resultado.get("error", "desconocido"))[:40] if isinstance(resultado, Mapping) else "desconocido"
             logger.warning("azure_openai_token_fallido", extra={"event": "azure_openai_token_fallido", "error_code": codigo})
-            raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "Entra ID no entregó un token para Azure OpenAI.")
+            raise ModeloError("MODEL_AUTH_FAILED", "Entra ID no entregó un token para Azure OpenAI.")
         vence = time.time() + float(resultado.get("expires_in", 3600) or 3600)
         return token, vence
 
@@ -147,26 +146,26 @@ def _es_filtro_contenido(respuesta: httpx.Response) -> bool:
 
 
 class AzureOpenAIService:
-    """Misma interfaz que ``OpenCodeClient``; habla directo con Azure OpenAI."""
+    """Cliente de un agente con Azure OpenAI (sesión en memoria, tope de gasto y registro de consumo)."""
 
     motor = PROVEEDOR
 
     def __init__(
         self,
-        settings: OpenCodeSettings | None = None,
+        settings: ConfiguracionAgente | None = None,
         *,
         client: httpx.AsyncClient | None = None,
         prompt: PromptSnapshot | None = None,
         agent_id: AgentId | str = AgentId.ANALYST,
         configuracion: ConfiguracionAzureOpenAI | None = None,
     ) -> None:
-        self.settings = settings or OpenCodeSettings.from_environment()
+        self.settings = settings or ConfiguracionAgente.from_environment()
         self.configuracion = configuracion or ConfiguracionAzureOpenAI.desde_entorno()
         self.configuracion.validar()
         try:
             self.agent_spec = get_agent_spec(agent_id)
         except ValueError as exc:
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "El agente solicitado no está configurado.") from exc
+            raise ModeloError("MODEL_INCOMPATIBLE", "El agente solicitado no está configurado.") from exc
         self.agent_id = self.agent_spec.agent_id.value
         self.prompt = prompt or load_prompt(self.agent_spec.prompt_path)
         self._client = client
@@ -195,21 +194,21 @@ class AzureOpenAIService:
     def set_deadline(self, deadline: float) -> None:
         self._deadline = deadline
 
-    # --- Compatibilidad con OpenCodeClient -----------------------------------------------------------------
+    # --- Interfaz de los agentes ----------------------------------------------------------------------------
     async def server_info(self) -> dict[str, Any]:
         return {"version": None, "motor": PROVEEDOR, "endpoint": urlsplit(self.configuracion.endpoint).hostname}
 
     def _selected_agent(self, agent_id: AgentId | str | None) -> str:
         requested = self.agent_id if agent_id is None else str(agent_id)
         if requested != self.agent_id:
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La invocación solicitó un agente distinto al configurado en este cliente.")
+            raise ModeloError("MODEL_INCOMPATIBLE", "La invocación solicitó un agente distinto al configurado en este cliente.")
         return self.agent_id
 
     async def verify_agent(self, agent_id: AgentId | str | None = None) -> dict[str, Any]:
         """El prompt se lee del archivo local del agente: no hay un servidor que tenga que haberlo cargado."""
         selected = self._selected_agent(agent_id)
         if not getattr(self.prompt, "text", None):
-            raise OpenCodeClientError("PROMPT_INVALID", "No se pudo cargar el prompt del agente.")
+            raise ModeloError("PROMPT_INVALID", "No se pudo cargar el prompt del agente.")
         return {"id": selected, "permission": [], "model": None}
 
     @property
@@ -235,7 +234,7 @@ class AzureOpenAIService:
         try:
             await verificar_presupuesto()
         except PresupuestoAgotadoError as exc:
-            raise OpenCodeClientError("PRESUPUESTO_AGOTADO", str(exc)) from exc
+            raise ModeloError("PRESUPUESTO_AGOTADO", str(exc)) from exc
         sesion = self._buscar(session_id)
         sesion["mensaje"].append({"role": "user", "content": text})
         sesion["pendiente"] = True
@@ -246,10 +245,10 @@ class AzureOpenAIService:
         del after
         sesion = self._buscar(session_id)
         if not sesion["pendiente"]:
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "No hay un mensaje pendiente de respuesta.")
+            raise ModeloError("MODEL_INCOMPATIBLE", "No hay un mensaje pendiente de respuesta.")
         restante = deadline - asyncio.get_running_loop().time()
         if restante <= 0:
-            raise OpenCodeClientError("TURN_TIMEOUT", "Se agotó el tiempo del turno.", retryable=True)
+            raise ModeloError("TURN_TIMEOUT", "Se agotó el tiempo del turno.", retryable=True)
         inicio = int(time.time() * 1000)
         datos = await self._completar(sesion, timeout=restante)
         fin = int(time.time() * 1000)
@@ -261,11 +260,11 @@ class AzureOpenAIService:
         registro = self._registro_consumo(datos, sesion["modelo"], inicio, fin, exitosa=bool(texto.strip()))
         await self._registrar(registro)
         if finalizacion == "content_filter":
-            raise OpenCodeClientError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó la respuesta del modelo.")
+            raise ModeloError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó la respuesta del modelo.")
         if not texto.strip():
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "El modelo no devolvió texto utilizable.")
+            raise ModeloError("MODEL_INCOMPATIBLE", "El modelo no devolvió texto utilizable.")
         if mensaje.get("tool_calls"):
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La respuesta incluyó una llamada a herramienta no permitida.")
+            raise ModeloError("MODEL_INCOMPATIBLE", "La respuesta incluyó una llamada a herramienta no permitida.")
         sesion["mensaje"].append({"role": "assistant", "content": texto})
         return {"text": texto, "finish": "stop" if finalizacion in (None, "stop") else finalizacion,
                 "model": registro["model"], "tokens": registro["tokens"], "cost": None}
@@ -293,7 +292,7 @@ class AzureOpenAIService:
     def _buscar(self, session_id: str) -> dict[str, Any]:
         sesion = self._sesion.get(session_id)
         if sesion is None:
-            raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La sesión del modelo no existe.")
+            raise ModeloError("MODEL_INCOMPATIBLE", "La sesión del modelo no existe.")
         return sesion
 
     async def _encabezado(self) -> dict[str, str]:
@@ -308,34 +307,34 @@ class AzureOpenAIService:
             respuesta = await self.http.post(url, json=cuerpo, headers=await self._encabezado(),
                                              timeout=min(timeout, self.settings.turn_timeout_seconds))
         except httpx.TimeoutException as exc:
-            raise OpenCodeClientError("TURN_TIMEOUT", "Azure OpenAI tardó demasiado en responder.", retryable=True) from exc
+            raise ModeloError("TURN_TIMEOUT", "Azure OpenAI tardó demasiado en responder.", retryable=True) from exc
         except httpx.HTTPError as exc:
-            raise OpenCodeClientError("OPENCODE_UNAVAILABLE", "No se pudo conectar con Azure OpenAI.", retryable=True) from exc
+            raise ModeloError("MODEL_SERVICE_UNAVAILABLE", "No se pudo conectar con Azure OpenAI.", retryable=True) from exc
         estado = respuesta.status_code
         if estado == 200:
             try:
                 return respuesta.json()
             except ValueError as exc:
-                raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "Azure OpenAI devolvió una respuesta no JSON.") from exc
+                raise ModeloError("MODEL_INCOMPATIBLE", "Azure OpenAI devolvió una respuesta no JSON.") from exc
         logger.warning("azure_openai_rechazo", extra={"event": "azure_openai_rechazo", "error_code": f"AZURE_OPENAI_HTTP_{estado}"})
         if estado in (401, 403):
-            raise OpenCodeClientError("OPENCODE_AUTH_FAILED", "Azure OpenAI rechazó la autenticación.", status=estado)
+            raise ModeloError("MODEL_AUTH_FAILED", "Azure OpenAI rechazó la autenticación.", status=estado)
         if estado == 404:
-            raise OpenCodeClientError("MODEL_UNAVAILABLE", "El despliegue del modelo no existe en Azure OpenAI.", status=estado)
+            raise ModeloError("MODEL_UNAVAILABLE", "El despliegue del modelo no existe en Azure OpenAI.", status=estado)
         if estado == 429:
-            raise OpenCodeClientError("OPENCODE_RATE_LIMITED", "Azure OpenAI limitó las solicitudes; se reintentará.",
+            raise ModeloError("MODEL_RATE_LIMITED", "Azure OpenAI limitó las solicitudes; se reintentará.",
                                       retryable=True, status=estado, retry_at=_retry_at(respuesta))
         if estado == 400 and _es_filtro_contenido(respuesta):
-            raise OpenCodeClientError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó el mensaje.", status=estado)
+            raise ModeloError("AGENT_OUTPUT_INVALID", "El filtro de contenido de Azure bloqueó el mensaje.", status=estado)
         if estado == 408 or estado == 504:
-            raise OpenCodeClientError("TURN_TIMEOUT", "Azure OpenAI agotó el tiempo de la solicitud.", retryable=True, status=estado)
+            raise ModeloError("TURN_TIMEOUT", "Azure OpenAI agotó el tiempo de la solicitud.", retryable=True, status=estado)
         if estado >= 500:
-            raise OpenCodeClientError("OPENCODE_UNAVAILABLE", "Azure OpenAI no está disponible.", retryable=True, status=estado)
-        raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "Azure OpenAI rechazó la solicitud.", status=estado)
+            raise ModeloError("MODEL_SERVICE_UNAVAILABLE", "Azure OpenAI no está disponible.", retryable=True, status=estado)
+        raise ModeloError("MODEL_INCOMPATIBLE", "Azure OpenAI rechazó la solicitud.", status=estado)
 
     @staticmethod
     def _registro_consumo(datos: Mapping[str, Any], modelo: str, inicio: int, fin: int, *, exitosa: bool) -> dict[str, Any]:
-        """Lo que devuelve Azure, con la forma de un mensaje de OpenCode, para reutilizar el registro de consumo.
+        """Lo que devuelve Azure, con la forma que espera el registro de consumo (tokens, modelo y tiempos).
 
         Azure cuenta los tokens en caché dentro de ``prompt_tokens`` y el razonamiento dentro de ``completion_tokens``;
         aquí se separan para no cobrarlos dos veces.
@@ -358,6 +357,7 @@ class AzureOpenAIService:
         }
 
     async def _registrar(self, registro: Mapping[str, Any]) -> None:
-        uso = uso_desde_mensaje(registro, precio=precio_configurado(registro["model"]["id"]), agente=self.agent_id)
+        uso = uso_desde_mensaje(registro, precio=precio_configurado(registro["model"]["id"]), agente=self.agent_id,
+                                precio_oficial=True)
         if uso is not None:
             await registrar_uso(uso)

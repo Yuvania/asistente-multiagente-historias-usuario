@@ -19,7 +19,7 @@ from agentes.analista.core.models import (
     QuestionState,
 )
 from agentes.analista.core.observability import Observability
-from agentes.analista.core.opencode_client import OpenCodeClientError
+from agentes.analista.core.configuracion_modelo import ModeloError
 from agentes.analista.core.workflow_graph import WorkflowRuntime
 from agentes.analista.core.workflow_models import FlowMode, WorkflowCreateRequest
 
@@ -406,7 +406,7 @@ def test_api_sanitizes_timeout_and_dependency_failures():
         assert "secret timeout" not in timeout.text
 
     dependency_runtime, _repository, _opencode, _mcp = _runtime(
-        analyst_error=OpenCodeClientError("OPENCODE_UNAVAILABLE", "private credential detail", retryable=True)
+        analyst_error=ModeloError("MODEL_SERVICE_UNAVAILABLE", "private credential detail", retryable=True)
     )
     with _client(dependency_runtime) as client:
         unavailable = _start_pre(client)
@@ -415,7 +415,7 @@ def test_api_sanitizes_timeout_and_dependency_failures():
         assert "private credential" not in unavailable.text
 
     opencode_timeout_runtime, _repository, _opencode, _mcp = _runtime(
-        analyst_error=OpenCodeClientError("TURN_TIMEOUT", "private timeout detail", retryable=True)
+        analyst_error=ModeloError("TURN_TIMEOUT", "private timeout detail", retryable=True)
     )
     with _client(opencode_timeout_runtime) as client:
         opencode_timeout = _start_pre(client)

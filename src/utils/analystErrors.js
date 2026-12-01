@@ -2,11 +2,11 @@ import { QUOTA_RECOVERY_UNKNOWN, quotaRecoveryMessage } from './quotaRecovery.js
 
 const SAFE_MESSAGES = Object.freeze({
   NETWORK_ERROR: 'No hay conexión con el backend local. Revisa el estado del servicio e inténtalo de nuevo.',
-  OPENCODE_UNAVAILABLE: 'No hay conexión con OpenCode Server. Revisa su estado e inténtalo de nuevo.',
-  OPENCODE_AUTH_FAILED: 'La autenticación local del agente falló. Revisa la configuración del servicio.',
-  OPENCODE_RATE_LIMITED: QUOTA_RECOVERY_UNKNOWN,
-  OPENCODE_INCOMPATIBLE: 'La configuración o versión del agente no coincide con la esperada.',
-  MODEL_UNAVAILABLE: 'El modelo no está disponible o no tiene costo cero verificable en OpenCode. Revisa OPENCODE_MODEL_ID o el modelo predeterminado.',
+  MODEL_SERVICE_UNAVAILABLE: 'No hay conexión con el modelo de Azure OpenAI. Inténtalo de nuevo en unos minutos.',
+  MODEL_AUTH_FAILED: 'La autenticación local del agente falló. Revisa la configuración del servicio.',
+  MODEL_RATE_LIMITED: QUOTA_RECOVERY_UNKNOWN,
+  MODEL_INCOMPATIBLE: 'La configuración o versión del agente no coincide con la esperada.',
+  MODEL_UNAVAILABLE: 'El modelo no está disponible. Revisa AZURE_OPENAI_MODELO y el despliegue en Azure OpenAI.',
   PROMPT_INVALID: 'El prompt del agente no está disponible. Revisa la configuración local.',
   PROMPT_RESTART_REQUIRED: 'El prompt cambió. Reinicia el backend para continuar.',
   MCP_UNAVAILABLE: 'No fue posible consultar las fuentes autorizadas. Inténtalo de nuevo.',
@@ -27,6 +27,6 @@ const SAFE_MESSAGES = Object.freeze({
 
 export function analystErrorMessage(error) {
   if (error?.name === 'AbortError') return 'La solicitud se canceló.';
-  if (error?.code === 'OPENCODE_RATE_LIMITED') return quotaRecoveryMessage(error.retryAt);
+  if (error?.code === 'MODEL_RATE_LIMITED') return quotaRecoveryMessage(error.retryAt);
   return SAFE_MESSAGES[error?.code] || 'No fue posible completar la solicitud. Revisa el estado e inténtalo de nuevo.';
 }

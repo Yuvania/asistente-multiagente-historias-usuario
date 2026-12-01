@@ -100,9 +100,9 @@ export const PREGUNTAS_AYUDA = [
     texto: 'Cada uno de los 4 agentes tiene su propio servidor MCP. En pocas palabras:',
     pasos: [
       'La aplicación envía el requerimiento y LangGraph decide qué agente actúa.',
-      'El agente se conecta a su MCP: las herramientas le dicen qué busca cada una y en qué espacio de Pinecone.',
-      'El MCP busca en Pinecone (glosario, estándares, checklist, HU aprobadas, lecciones o código) y devuelve los resultados.',
-      'El agente se los pasa a OpenCode, que con el modelo escribe la respuesta.',
+      'El agente se conecta a su MCP: las herramientas le dicen qué busca cada una y en qué espacio del conocimiento.',
+      'El MCP busca en Azure AI Search (glosario, estándares, checklist, HU aprobadas, lecciones o código) y devuelve los resultados.',
+      'El agente se los pasa al modelo de Azure OpenAI, que escribe la respuesta.',
       'LangGraph pasa el resultado al siguiente agente y, al final, regresa a la aplicación.',
     ],
   },

@@ -1,8 +1,8 @@
-"""Carga automática del conocimiento en Pinecone, sin pasos manuales.
+"""Carga automática del conocimiento en Azure AI Search, sin pasos manuales.
 
-- Al arrancar (en segundo plano): descarga el repositorio del Asesor y, si hay clave de
-  Pinecone, crea el índice si falta y carga solo las fuentes que cambiaron o que están
-  vacías en el índice.
+- Al arrancar (en segundo plano): descarga el repositorio del Asesor y, si Azure AI Search
+  está configurado, crea el índice si falta y carga solo las fuentes que cambiaron o que
+  están vacías en el índice.
 - Al aprobar, editar o eliminar una HU, o al aprobar una lección: recarga la fuente
   ``repositorio`` para que el agente la encuentre enseguida.
 
@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from .proveedor import conocimiento_configurado, crear_cliente_conocimiento, nombre_visible, proveedor_conocimiento
+from .proveedor import NOMBRE_VISIBLE, conocimiento_configurado, crear_cliente_conocimiento
 from .estado_carga import marcar_carga_inicial
 from .repositorio_codigo import PROJECT_ROOT, es_archivo_codigo, origen_repositorio, raiz_codigo_relativa, sincronizar_desde_entorno
 
@@ -44,8 +44,8 @@ ContadorNamespace = Callable[[], Mapping[str, int]]
 
 
 def sincronizacion_habilitada() -> bool:
-    """Requiere las claves del proveedor elegido; se puede apagar con PINECONE_SINCRONIZACION_AUTOMATICA=0."""
-    apagada = os.environ.get("PINECONE_SINCRONIZACION_AUTOMATICA", "1").strip().casefold() in {"0", "false", "no"}
+    """Requiere Azure AI Search configurado; se puede apagar con CONOCIMIENTO_SINCRONIZACION_AUTOMATICA=0."""
+    apagada = os.environ.get("CONOCIMIENTO_SINCRONIZACION_AUTOMATICA", "1").strip().casefold() in {"0", "false", "no"}
     return not apagada and conocimiento_configurado()
 
 
@@ -62,8 +62,8 @@ def _conteo_desde_estadistica(estadistica: Any) -> dict[str, int]:
     return salida
 
 
-def _contar_en_pinecone() -> dict[str, int]:
-    """Documentos por namespace en el almacén del proveedor elegido (Pinecone o Azure)."""
+def _contar_en_indice() -> dict[str, int]:
+    """Documentos por namespace en Azure AI Search."""
     cliente = crear_cliente_conocimiento()
     cliente.create_index_if_missing()
     return _conteo_desde_estadistica(cliente.get_vector_index().describe_index_stats())
@@ -88,7 +88,7 @@ class SincronizadorConocimiento:
     ) -> None:
         self._repositorio = repositorio
         self._ingestar = ingestar or self._ingestar_con_cli
-        self._contar_namespace = contar_namespace or _contar_en_pinecone
+        self._contar_namespace = contar_namespace or _contar_en_indice
         self._preparar_codigo = preparar_codigo or sincronizar_desde_entorno
         self._habilitado = habilitado or sincronizacion_habilitada
         self._root = (project_root or PROJECT_ROOT).resolve()
@@ -146,7 +146,7 @@ class SincronizadorConocimiento:
         try:
             conteo = dict(self._contar_namespace())
         except Exception as exc:
-            logger.warning("pinecone_no_disponible_para_carga", extra={"event": "pinecone_no_disponible_para_carga", "error": type(exc).__name__})
+            logger.warning("indice_no_disponible_para_carga", extra={"event": "indice_no_disponible_para_carga", "error": type(exc).__name__})
             return {fuente: "fallida" for fuente in lista_fuente}
         for fuente in lista_fuente:
             try:
@@ -154,10 +154,10 @@ class SincronizadorConocimiento:
             except (OSError, ValueError) as exc:
                 logger.warning("huella_no_calculada", extra={"event": "huella_no_calculada", "fuente": fuente, "error": type(exc).__name__})
                 huella = None
-            if huella is not None and proveedor_conocimiento() != "pinecone":
-                # La huella incluye el proveedor: al pasar a otro almacén vacío, todo se vuelve a cargar. Se resume
-                # con SHA-256 para que quepa en la columna (64 caracteres).
-                huella = hashlib.sha256(f"{proveedor_conocimiento()}:{huella}".encode("utf-8")).hexdigest()
+            if huella is not None:
+                # La huella incluye el almacén («azure»), como cuando se pasó de Pinecone a Azure: así no cambia y no
+                # se recarga todo. Se resume con SHA-256 para que quepa en la columna (64 caracteres).
+                huella = hashlib.sha256(f"azure:{huella}".encode("utf-8")).hexdigest()
             namespace = NAMESPACE_PROPIO.get(fuente)
             vacio = namespace is not None and conteo.get(namespace, 0) == 0
             if huella is not None and huella == self._huella_guardada(fuente) and not vacio:
@@ -179,7 +179,7 @@ class SincronizadorConocimiento:
                 resultado[fuente] = "fallida"
         self.ultimo_resultado.update(resultado)
         logger.info("carga_conocimiento", extra={"event": "carga_conocimiento", "resultado": resultado})
-        print(f"Conocimiento ({nombre_visible()}): {resultado}", flush=True)
+        print(f"Conocimiento ({NOMBRE_VISIBLE}): {resultado}", flush=True)
         return resultado
 
     def _arranque(self) -> None:

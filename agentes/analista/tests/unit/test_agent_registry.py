@@ -1,5 +1,3 @@
-import json
-from pathlib import Path
 
 import pytest
 
@@ -25,14 +23,11 @@ def test_unknown_agent_is_rejected_without_fallback():
         get_agent_spec("unknown-agent")
 
 
-def test_opencode_config_registers_all_agents_with_external_prompts_and_deny_all():
-    root = Path(__file__).resolve().parents[4]
-    config = json.loads((root / "opencode.jsonc").read_text(encoding="utf-8"))
-    assert set(config["agents"]) == {agent.value for agent in AgentId}
-    for agent_id, spec in ((agent_id, get_agent_spec(agent_id)) for agent_id in AgentId):
-        agent = config["agents"][agent_id.value]
-        assert agent["system"].endswith(spec.prompt_path.name + "}")
-        assert {"action": "*", "resource": "*", "effect": "deny"} in agent["permissions"]
+def test_every_agent_has_its_external_prompt_file():
+    for agent_id in AgentId:
+        spec = get_agent_spec(agent_id)
+        assert spec.prompt_path.is_file(), f"Falta el prompt de {agent_id.value}."
+        assert spec.prompt_path.parent.name == agent_id.value
 
 
 @pytest.mark.parametrize(

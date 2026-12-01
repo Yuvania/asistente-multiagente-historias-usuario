@@ -1,4 +1,4 @@
-"""Cliente directo a Azure OpenAI con un servidor falso: misma interfaz que OpenCode, consumo, topes y errores."""
+"""Cliente directo a Azure OpenAI con un servidor falso: interfaz de los agentes, consumo, topes y errores."""
 from __future__ import annotations
 
 import asyncio
@@ -7,10 +7,9 @@ import json
 import httpx
 import pytest
 
-from agentes.analista.core import motor_modelo
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.azure_openai_service import AzureOpenAIService, ConfiguracionAzureOpenAI, _TokenEntra
-from agentes.analista.core.opencode_client import NIVEL_LIVIANO, OpenCodeClient, OpenCodeClientError
+from agentes.analista.core.configuracion_modelo import NIVEL_LIVIANO, ModeloError
 from agentes.metricas.registro_consumo import AcumuladorConsumo, agregar_registrador, quitar_registrador
 
 ENDPOINT = "https://historias-usuario-openai.openai.azure.com"
@@ -83,7 +82,7 @@ def test_un_turno_completo_con_el_prompt_del_agente_como_sistema(consumo, monkey
     assert uso.proveedor == "azure" and uso.modelo == "gpt-5-mini" and uso.agente == "analista"
     # 1000 × 0,25 + (200 + 100) × 2,0 + 200 × 0,025, por millón de tokens.
     assert uso.costo_usd == pytest.approx((1000 * 0.25 + 300 * 2.0 + 200 * 0.025) / 1_000_000)
-    assert uso.costo_origen == "estimado"
+    assert uso.costo_origen == "exacto"  # tokens exactos por el precio oficial de MODELO_PRECIO_USD
 
 
 def test_el_modelo_liviano_se_usa_cuando_el_agente_lo_pide():
@@ -119,21 +118,21 @@ def test_el_tope_de_gasto_detiene_antes_de_llamar_al_modelo(monkeypatch):
 
     monkeypatch.setattr("agentes.analista.core.azure_openai_service.verificar_presupuesto", agotado)
     falso = AzureFalso()
-    with pytest.raises(OpenCodeClientError) as error:
+    with pytest.raises(ModeloError) as error:
         asyncio.run(_turno(_cliente(falso)))
     assert error.value.code == "PRESUPUESTO_AGOTADO" and not falso.solicitud
 
 
 @pytest.mark.parametrize(("estado", "cuerpo", "codigo"), [
-    (401, None, "OPENCODE_AUTH_FAILED"),
+    (401, None, "MODEL_AUTH_FAILED"),
     (404, None, "MODEL_UNAVAILABLE"),
-    (429, None, "OPENCODE_RATE_LIMITED"),
+    (429, None, "MODEL_RATE_LIMITED"),
     (400, {"error": {"code": "content_filter", "message": "texto del usuario"}}, "AGENT_OUTPUT_INVALID"),
-    (500, None, "OPENCODE_UNAVAILABLE"),
+    (500, None, "MODEL_SERVICE_UNAVAILABLE"),
 ])
-def test_errores_de_azure_con_los_mismos_codigos_que_opencode(estado, cuerpo, codigo):
+def test_errores_de_azure_con_codigos_publicos(estado, cuerpo, codigo):
     falso = AzureFalso(estado=estado, cuerpo=cuerpo, encabezado={"retry-after": "7"})
-    with pytest.raises(OpenCodeClientError) as error:
+    with pytest.raises(ModeloError) as error:
         asyncio.run(_turno(_cliente(falso)))
     assert error.value.code == codigo
     assert "texto del usuario" not in str(error.value)
@@ -144,7 +143,7 @@ def test_errores_de_azure_con_los_mismos_codigos_que_opencode(estado, cuerpo, co
 def test_respuesta_filtrada_por_contenido():
     falso = AzureFalso(cuerpo={"id": "c", "choices": [{"finish_reason": "content_filter", "message": {"content": "x"}}],
                                "usage": {"prompt_tokens": 10, "completion_tokens": 1}})
-    with pytest.raises(OpenCodeClientError) as error:
+    with pytest.raises(ModeloError) as error:
         asyncio.run(_turno(_cliente(falso)))
     assert error.value.code == "AGENT_OUTPUT_INVALID"
 
@@ -161,7 +160,7 @@ def test_autenticacion_con_entra_sin_clave_de_api(monkeypatch):
 @pytest.mark.parametrize("cambio", [{"endpoint": "http://inseguro"}, {"modelo": ""}, {"clave": None},
                                     {"autenticacion": "otra"}])
 def test_configuracion_incompleta_no_construye_el_cliente(cambio):
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         AzureOpenAIService(configuracion=_configuracion(**cambio))
 
 
@@ -169,25 +168,16 @@ def test_la_configuracion_no_muestra_la_clave():
     assert "clave-azure" not in repr(_configuracion())
 
 
-def test_seleccion_del_motor(monkeypatch):
-    monkeypatch.delenv("MOTOR_MODELO", raising=False)
-    assert motor_modelo.cliente_modelo(OpenCodeClient) is OpenCodeClient
-    monkeypatch.setenv("MOTOR_MODELO", "azure")
-    assert motor_modelo.cliente_modelo(OpenCodeClient) is AzureOpenAIService
-    monkeypatch.setenv("MOTOR_MODELO", "otro")
-    assert motor_modelo.motor_modelo() == "opencode"
-
-
-def test_la_salud_con_motor_azure_no_llama_al_modelo(monkeypatch):
+def test_la_salud_no_llama_al_modelo(monkeypatch):
     from agentes.analista.api.routes.health import _revision_azure_openai
-    from agentes.analista.core.opencode_client import OpenCodeSettings
+    from agentes.analista.core.configuracion_modelo import ConfiguracionAgente
 
     monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", ENDPOINT)
     monkeypatch.setenv("AZURE_OPENAI_MODELO", "gpt-5-mini")
     monkeypatch.setenv("AZURE_OPENAI_API_KEY", "clave-azure")
     monkeypatch.delenv("MODELO_PRECIO_USD", raising=False)
-    revision = _revision_azure_openai(OpenCodeSettings(), None)
+    revision = _revision_azure_openai(ConfiguracionAgente(), None)
     assert revision.status.value == "ok" and revision.selected_model_id == "gpt-5-mini"
     assert "MODELO_PRECIO_USD" in (revision.rejection_reason or "")
     monkeypatch.delenv("AZURE_OPENAI_API_KEY")
-    assert _revision_azure_openai(OpenCodeSettings(), None).status.value == "unavailable"
+    assert _revision_azure_openai(ConfiguracionAgente(), None).status.value == "unavailable"

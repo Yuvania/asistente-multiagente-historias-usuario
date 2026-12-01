@@ -15,7 +15,7 @@ const STATUS_MESSAGES = Object.freeze({
 export class WorkflowApiError extends Error {
   constructor(status, payload = {}, { path = '', method = 'GET' } = {}) {
     const detail = payload?.error ?? {};
-    const cuotaAgotada = detail.code === 'OPENCODE_RATE_LIMITED';
+    const cuotaAgotada = detail.code === 'MODEL_RATE_LIMITED';
     // Kill-switch financiero: el backend ya explica qué tope se alcanzó y qué hacer.
     const topeGasto = detail.code === 'PRESUPUESTO_AGOTADO' && typeof detail.message === 'string';
     const safeMessage = status === 404 && method === 'POST' && path === ''

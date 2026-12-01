@@ -188,7 +188,7 @@ def test_mock_ingest_keeps_namespaces_isolated():
     assert not adapter.data["glosario"]
 
 
-def test_mock_partial_failure_is_sanitized_and_never_uses_pinecone():
+def test_mock_partial_failure_is_sanitized_and_never_uses_the_index():
     adapter = MockVectorAdapter()
     adapter.fail_after_first = True
     batch = prepare_batches([_source("fragmento " * 150)], token_counter=lambda value: len(value.split()))[0]

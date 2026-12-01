@@ -221,7 +221,7 @@ async def test_writer_review_loop_allows_two_corrections_then_stops_for_po(monke
                 return {"text": '{"razonamiento":"Sin consultas adicionales.","consultas":[]}', "finish": "stop"}
             return {"text": simulated_outputs.pop(0), "finish": "stop"}
 
-    monkeypatch.setattr(redactor_revisor, "OpenCodeClient", SimulatedOpenCode)
+    monkeypatch.setattr(redactor_revisor, "AzureOpenAIService", SimulatedOpenCode)
     writer = redactor_revisor.RedactorRevisorService()
 
     async def analyst(_state):

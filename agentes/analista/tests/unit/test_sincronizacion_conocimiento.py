@@ -1,4 +1,4 @@
-"""Carga automática de Pinecone: solo lo que cambió o está vacío, sin pasos manuales."""
+"""Carga automática del conocimiento en Azure AI Search: solo lo que cambió o está vacío, sin pasos manuales."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -83,7 +83,7 @@ def test_approving_a_story_reloads_only_the_repository_source(tmp_path):
     assert sincronizador.sincronizar()["repositorio"] == "sin_cambios"
 
 
-def test_without_pinecone_key_it_only_prepares_the_code_repository(tmp_path):
+def test_without_azure_search_it_only_prepares_the_code_repository(tmp_path):
     preparado = []
     sincronizador, _repositorio, llamada = _sincronizador(tmp_path, habilitado=False)
     sincronizador._preparar_codigo = lambda: preparado.append(True)
@@ -94,20 +94,20 @@ def test_without_pinecone_key_it_only_prepares_the_code_repository(tmp_path):
 
     assert preparado == [True]
     assert llamada == []
-    assert estado_carga.pinecone_disponible()
+    assert estado_carga.indice_disponible()
 
 
 def test_retriever_uses_local_copy_while_the_initial_load_is_running():
     from agentes.analista.core.agent_registry import AgentId
     from agentes.conocimiento.retrieval import KnowledgeRetriever
 
-    class NeverPinecone:
+    class NuncaIndice:
         def __call__(self):
-            raise AssertionError("No debe consultar Pinecone durante la carga inicial.")
+            raise AssertionError("No debe consultar el índice durante la carga inicial.")
 
     estado_carga.marcar_carga_inicial(True)
     try:
-        resultado = KnowledgeRetriever(client_factory=NeverPinecone()).search(
+        resultado = KnowledgeRetriever(client_factory=NuncaIndice()).search(
             agent_role=AgentId.ANALYST, query="vigencia de póliza", namespace="glosario", limit=3,
         )
     finally:

@@ -7,6 +7,7 @@ export const EVENTO_SEGURIDAD = Object.freeze({
   usuario_alta: 'Usuario creado',
   usuario_roles: 'Roles cambiados',
   usuario_estado: 'Usuario activado o desactivado',
+  usuario_baja: 'Usuario eliminado',
   usuario_clave: 'Contraseña cambiada',
   usuario_nombre: 'Nombre cambiado',
   rol_alta: 'Rol creado',

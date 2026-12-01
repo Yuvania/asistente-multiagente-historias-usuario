@@ -24,13 +24,26 @@ Orquestación (LangGraph)     agentes/analista/core/workflow_graph.py (flujo com
                              agentes/analista/core/flujo.py (arma y valida el grafo)
         │
 Equipo de agentes            agentes/equipo/<agente>/
-  └─ clase base              agentes/equipo/agente_opencode_service.py
+  └─ clase base              agentes/equipo/agente_modelo_service.py (modelo: Azure OpenAI)
         │ MCP (solo lectura)
 Herramientas                 agentes/analista/mcp/
         │
-Conocimiento y datos         agentes/conocimiento/ (RAG: Pinecone o Azure AI Search, según BUSCADOR_CONOCIMIENTO)
+Conocimiento y datos         agentes/conocimiento/ (RAG: Azure AI Search)
                              agentes/analista/memory/ (base de datos)
 ```
+
+## Antes y ahora (paso a Azure)
+
+| Para qué | Antes | Ahora | Dónde está en el código |
+|---|---|---|---|
+| Conocimiento (RAG) | Pinecone | Azure AI Search, búsqueda híbrida con embeddings de Azure OpenAI | `agentes/conocimiento/azure_service.py` |
+| Documentos de la HU | Backblaze B2 (API S3) | Azure Blob Storage | `agentes/documentos/almacenamiento_azure_service.py` |
+| Trazas | Langfuse | Azure Application Insights | `agentes/analista/core/app_insights_service.py` |
+| Modelo de lenguaje | OpenCode Server con OpenCode Go (GLM) | Azure OpenAI directo (API v1) | `agentes/analista/core/azure_openai_service.py` |
+| Inicio de sesión | Usuario y contraseña de la aplicación | Microsoft Entra ID | `agentes/seguridad/entra_service.py` |
+
+Los interruptores de transición (`MOTOR_MODELO`, `BUSCADOR_CONOCIMIENTO`, `ALMACENAMIENTO_PROVEEDOR`) y el código de
+los servicios anteriores se quitaron: Azure es el único camino.
 
 ## Backend: el equipo de agentes
 
@@ -38,7 +51,7 @@ Conocimiento y datos         agentes/conocimiento/ (RAG: Pinecone o Azure AI Sea
 agentes/equipo/
   contrato.py                     DefinicionAgente: la declaración de un agente
   __init__.py                     descubre las carpetas del equipo (no se edita)
-  agente_opencode_service.py      clase base con el ciclo OpenCode + MCP + corrección (Template Method)
+  agente_modelo_service.py        clase base con el ciclo modelo + MCP + corrección (Template Method)
   <agente>/
     definicion.py                 DEFINICION = DefinicionAgente(...)
     prompt.md                     instrucciones del agente, con «**Versión editorial:** X.Y.Z»
@@ -46,9 +59,9 @@ agentes/equipo/
     <agente>_service.py           implementación: clase <Nombre>Service
 ```
 
-De la definición salen solos: el identificador `AgentId`, las herramientas MCP permitidas, los namespaces y tipos de fuente que puede leer, las rondas de consulta, si puede consultar al Asesor, su servidor MCP y la verificación de `opencode.jsonc`.
+De la definición salen solos: el identificador `AgentId`, las herramientas MCP permitidas, los namespaces y tipos de fuente que puede leer, las rondas de consulta, si puede consultar al Asesor y su servidor MCP.
 
-La clase base `AgenteOpenCodeService` hace el ciclo común: abre el cliente del modelo (`MOTOR_MODELO`: `AzureOpenAIService` directo a Azure OpenAI, u `OpenCodeClient` con OpenCode de intermediario; misma interfaz, ver `core/motor_modelo.py`), verifica versión y agente, planifica y consulta por MCP, envía el mensaje final, interpreta la salida y pide una corrección si no cumple el contrato. Cada servicio solo aporta su tarea, su contexto, cómo armar el mensaje y cómo interpretar la salida.
+La clase base `AgenteModeloService` hace el ciclo común: abre el cliente del modelo (`AzureOpenAIService`, directo a Azure OpenAI; el modelo no recibe herramientas), verifica el agente, planifica y consulta por MCP, envía el mensaje final, interpreta la salida y pide una corrección si no cumple el contrato. Cada servicio solo aporta su tarea, su contexto, cómo armar el mensaje y cómo interpretar la salida.
 
 **Agente de Pruebas (`probador`).** No está en el flujo de HU: diagnostica las pruebas de Playwright que fallan, dentro de GitHub Actions (`agentes/pruebas/diagnosticar.py`). Hereda de la misma clase base, pero en vez de la base de conocimiento usa un navegador por Playwright MCP (`consulta_propia`): su servidor MCP propio no tiene herramientas y la lista de herramientas del navegador permitidas, con la dirección de la aplicación de prueba, la controla `agentes/pruebas/navegador_playwright_service.py`. Ver `docs/pruebas-automatizadas.md`.
 
@@ -94,7 +107,7 @@ Esta regla vale para cualquier persona o herramienta de IA que cambie el proyect
 | Cambio | Qué se toca |
 |---|---|
 | Pantalla nueva | Su componente + una entrada en `src/config/rutas.jsx` (con `menu` si va en el menú), sin pasar de 2 niveles de menú. |
-| Agente nuevo | Carpeta `agentes/equipo/<id>/` con sus cuatro archivos, entrada en `opencode.jsonc`, su `Paso` en la tabla del flujo (`workflow_graph.py`), su descripción en la Ayuda y su ficha en Ayuda › Gobernanza. Si pide una decisión humana, una entrada en `src/flujo/interrupciones.jsx`. |
+| Agente nuevo | Carpeta `agentes/equipo/<id>/` con sus cuatro archivos, su `Paso` en la tabla del flujo (`workflow_graph.py`), su descripción en la Ayuda y su ficha en Ayuda › Gobernanza. Si pide una decisión humana, una entrada en `src/flujo/interrupciones.jsx`. |
 | Paso nuevo en el asistente | Su vista `Paso<Nombre>Component.jsx` en `crear/`, una entrada en `pasosAsistente.js` y su valor en `PASO`; la lógica va en `useCrearHistoria.js`. |
 | Herramienta MCP para un agente existente | Agregarla a `herramienta` (y su namespace a `fuente`) en la definición del agente. |
 | Cambiar lo que dice un agente | Su `prompt.md`, subiendo la versión editorial. |
@@ -112,20 +125,20 @@ Las listas paso a paso están en las skills `agregar-agente` y `agregar-ruta`.
   aprobados (historia que cuesta más de 2 veces el promedio de 30 días, paso de más de 3 minutos, agente con más de
   10 % de fallos en 24 h con mínimo 5 turnos, error de cuota en la última hora, costo estimado o sin precio, tope de
   gasto), latencia p50/p95/máxima por agente y por herramienta MCP (tabla `llamada_herramienta`) y el estado de cada
-  traza. En Langfuse, todas las llamadas de un flujo van a una traza y las de una HU a una sesión; con `APPLICATIONINSIGHTS_CONNECTION_STRING`, lo mismo en Azure Application Insights (`agentes/analista/core/app_insights_service.py`: turnos como *requests*, pasos y llamadas al modelo como *dependencies*, misma operación por flujo y sesión por HU). Registros
+  traza. Con `APPLICATIONINSIGHTS_CONNECTION_STRING`, todo va a Azure Application Insights (`agentes/analista/core/app_insights_service.py`: turnos como *requests*, pasos y llamadas al modelo como *dependencies*, misma operación por flujo y sesión por HU). Registros
   estructurados sin contenido del modelo ni datos personales. Ver `docs/metricas.md`.
 - **Tope de gasto (kill-switch financiero):** `PresupuestoService` revisa, antes de cada llamada al modelo
-  (`OpenCodeClient.submit_prompt`), lo gastado por el flujo (`PRESUPUESTO_HISTORIA_USD`, 0,50) y por el mes
-  (`PRESUPUESTO_MENSUAL_USD`, 60). Si se pasó, la llamada no se hace: `PRESUPUESTO_AGOTADO`, sin reintentos, aviso
+  (`AzureOpenAIService.submit_prompt`), lo gastado por el flujo (`PRESUPUESTO_HISTORIA_USD`) y por el mes
+  (`PRESUPUESTO_MENSUAL_USD`). Si se pasó, la llamada no se hace: `PRESUPUESTO_AGOTADO`, sin reintentos, aviso
   «Falló un agente» y la persona termina la historia en modo manual (supervisión humana por excepción).
 - **Model router:** cada agente declara `nivel_modelo` en su `definicion.py` (`liviano` o `principal`). Con
-  `OPENCODE_MODELO_LIVIANO_ID` configurado, los livianos usan ese modelo y, si fallan (salida inválida, modelo no
+  `AZURE_OPENAI_MODELO_LIVIANO` configurado, los livianos usan ese modelo y, si fallan (salida inválida, modelo no
   disponible, cuota de ese modelo), el turno se repite una vez con el principal. El tope de gasto, la clave inválida
   y el tiempo agotado no se escalan.
-- **Métricas de consumo:** `OpenCodeClient` registra los tokens y el costo de cada respuesta; `WorkflowRuntime` abre un contexto (flujo, HU, creación o cambio) que heredan todos los agentes, así que un agente nuevo queda medido sin escribir nada. Tabla `consumo_modelo`, pantalla Mantenimiento › Consumo del modelo y generaciones en Langfuse. Ver `docs/metricas.md`.
-- **Documentos de la HU** (`agentes/documentos/`): la HU firmada y sus adendas, en Backblaze B2 (API S3, variables `ALMACENAMIENTO_*`) o en Azure Blob Storage (`ALMACENAMIENTO_PROVEEDOR=azure`, variables `AZURE_STORAGE_*`; B2 queda como respaldo de lectura). `DocumentoService` aplica las reglas: la firmada solo sobre una HU aprobada; una HU firmada queda cerrada (el servidor rechaza con `HU_FIRMADA` editarla, revisarla, pedirle un cambio, iniciar un flujo de cambio o eliminarla); la adenda solo sobre una firmada y con su lección aprendida obligatoria, que se registra como cambio «adenda» y entra aprobada al conocimiento de los agentes. Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB, revisando el contenido real del archivo; cada documento guarda su SHA-256, quién lo subió y, si se elimina, quién y cuándo. El navegador nunca habla con el almacenamiento: subir y descargar pasa por el backend, que valida la acción (`historia.documento_adjuntar`, `historia.documento_eliminar`). En pantalla, Detalle › Documentos.
+- **Métricas de consumo:** `AzureOpenAIService` registra los tokens y el costo de cada respuesta (con el precio de `MODELO_PRECIO_USD`); `WorkflowRuntime` abre un contexto (flujo, HU, creación o cambio) que heredan todos los agentes, así que un agente nuevo queda medido sin escribir nada. Tabla `consumo_modelo`, pantalla Mantenimiento › Consumo del modelo y dependencias «LLM» en Application Insights. Ver `docs/metricas.md`.
+- **Documentos de la HU** (`agentes/documentos/`): la HU firmada y sus adendas, en Azure Blob Storage (variables `AZURE_STORAGE_*`, contenedor privado). `DocumentoService` aplica las reglas: la firmada solo sobre una HU aprobada; una HU firmada queda cerrada (el servidor rechaza con `HU_FIRMADA` editarla, revisarla, pedirle un cambio, iniciar un flujo de cambio o eliminarla); la adenda solo sobre una firmada y con su lección aprendida obligatoria, que se registra como cambio «adenda» y entra aprobada al conocimiento de los agentes. Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB, revisando el contenido real del archivo; cada documento guarda su SHA-256, quién lo subió y, si se elimina, quién y cuándo. El navegador nunca habla con el almacenamiento: subir y descargar pasa por el backend, que valida la acción (`historia.documento_adjuntar`, `historia.documento_eliminar`). En pantalla, Detalle › Documentos.
 - **Sistemas** (`agentes/sistemas/`): los sistemas que reciben HU (Mantenimiento › Sistemas, tablas `sistema` y `fuente_sistema`). Al registrar un sistema se descarga su repositorio en `repositorio_sistema/<id>` (solo lectura, mismo filtro que el Asesor) y `extraccion.py` propone fuentes con evidencia `archivo · símbolo`: constantes como reglas (con su valor), tipos del dominio como glosario y las filas de `mapa_dependencias.md` (o pantallas y servicios) como mapa de módulos. El Product Owner aprueba, edita o descarta (`sistema.fuente_aprobar`) y publica; solo los sistemas publicados se ofrecen en el campo «Sistema» de una HU (`GET /sistemas/activos`). «Revisar el código» vuelve a leerlo: lo nuevo queda por revisar y una regla aprobada cuyo valor cambió queda «cambió en el código» hasta que alguien decida. En una base nueva se registra Matrícula Demo con las fuentes de `agentes/analista/fuentes/`. **Pendiente (fase 2):** que los agentes filtren el conocimiento por el sistema de la HU y que un modelo redacte las propuestas en lenguaje de negocio.
-- **Seguridad:** identidad con Microsoft Entra ID (`AUTENTICACION=entra`, `agentes/seguridad/entra_service.py`) o usuario y contraseña locales (desarrollo y CI); usuarios con roles y roles con acciones (menú Seguridad), validados en cada ruta de la API. La sesión es una cookie `HttpOnly`/`Secure`/`SameSite=Lax` (con Microsoft) o un token firmado (local) que lleva la versión de sesión de la persona: cerrar sesión o cambiar la contraseña invalida los tokens anteriores. Con la cookie, lo que cambia datos exige el encabezado `X-Historias-Solicitud` (CSRF). El servidor decide el autor, las fechas y el estado «aprobada» de cada historia (`agentes/historias/campos_servidor.py`); quien inicia una historia no la aprueba (`exigir_separacion_de_funciones`). Cabeceras de seguridad y CSP con la huella del único script en línea (`api/cabeceras.py`). Cada cambio en usuarios, roles y acciones queda en la tabla `bitacora_seguridad` (Seguridad › Bitácora). Agentes sin permisos en OpenCode, herramientas MCP de solo lectura por rol, entradas tratadas como no confiables y aprobación siempre humana.
+- **Seguridad:** identidad con Microsoft Entra ID (`AUTENTICACION=entra`, `agentes/seguridad/entra_service.py`) o usuario y contraseña locales (desarrollo y CI); usuarios con roles y roles con acciones (menú Seguridad), validados en cada ruta de la API. La sesión es una cookie `HttpOnly`/`Secure`/`SameSite=Lax` (con Microsoft) o un token firmado (local) que lleva la versión de sesión de la persona: cerrar sesión o cambiar la contraseña invalida los tokens anteriores. Con la cookie, lo que cambia datos exige el encabezado `X-Historias-Solicitud` (CSRF). El servidor decide el autor, las fechas y el estado «aprobada» de cada historia (`agentes/historias/campos_servidor.py`); quien inicia una historia no la aprueba (`exigir_separacion_de_funciones`). Cabeceras de seguridad y CSP con la huella del único script en línea (`api/cabeceras.py`). Cada cambio en usuarios, roles y acciones queda en la tabla `bitacora_seguridad` (Seguridad › Bitácora). El modelo no recibe herramientas; herramientas MCP de solo lectura por rol, entradas tratadas como no confiables y aprobación siempre humana.
 - **Configuración por entorno:** claves y URLs por variables de entorno; despliegue en contenedor (ver `DESPLIEGUE.md`).
 - **Diseño:** marca «Ciruela corporativa» documentada en `docs/marca.md`; colores solo como variables de tema, dos familias tipográficas y una estructura que se adapta a web, tablet y móvil. Pruebas de estructura la protegen.
 - **Calidad:** pruebas de backend, frontend y extremo a extremo en la integración continua, más las pruebas de estructura. Mantenimiento › Pruebas automatizadas ejecuta las de Playwright (web, tablet y móvil) en GitHub Actions a pedido, con evidencias en GitHub.
@@ -158,8 +171,8 @@ no cambiaría.
   defecto): antes de enviar la evidencia al modelo se quitan los repetidos, se recorta parejo lo menos relevante y
   se marca lo recortado. Un fragmento de código largo se recorta, no se descarta.
 - **Reintentos automáticos** (`core/reintento.py`): cada llamada del flujo a un agente pasa por `con_reintento`.
-  Fallos pasajeros (`TURN_TIMEOUT`, `OPENCODE_UNAVAILABLE`): hasta 3 reintentos a los 2, 4 y 8 s, más un poco de
-  azar. Cuota agotada: solo si vuelve en ≤ 60 s; si no, la API responde `OPENCODE_RATE_LIMITED` con `retry_at` y la
+  Fallos pasajeros (`TURN_TIMEOUT`, `MODEL_SERVICE_UNAVAILABLE`): hasta 3 reintentos a los 2, 4 y 8 s, más un poco de
+  azar. Cuota agotada: solo si vuelve en ≤ 60 s; si no, la API responde `MODEL_RATE_LIMITED` con `retry_at` y la
   pantalla dice a qué hora vuelve. Lo permanente (clave, modelo, formato) no se reintenta. No se empieza un
   reintento pasado `REINTENTO_TIEMPO_MAXIMO_SEGUNDOS` (240).
 - **Aviso de fallo** (`core/aviso_fallo.py`): si el agente no termina, quien creó la historia recibe en

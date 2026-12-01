@@ -247,12 +247,12 @@ class ConversationStore:
                 raise StoreError(ErrorCode.INTERNAL_ERROR, "La misma herramienta no puede registrarse dos veces.")
             turn.tool_results.append(execution)
 
-    async def set_opencode_session(
+    async def set_sesion_modelo(
         self, conversation_id: UUID, turn_id: UUID, generation: int, session_id: str
     ) -> None:
         async with self._guard(conversation_id) as record:
             turn = self._get_active_turn(record, turn_id, generation)
-            turn.opencode_session_id = session_id
+            turn.sesion_modelo_id = session_id
 
     async def restaurar(self, conversation_id: UUID, mensaje: str, respuesta: AgentTurnResponse) -> None:
         """Siembra una conversación nueva con el último turno de un flujo retomado.

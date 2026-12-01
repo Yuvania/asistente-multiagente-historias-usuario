@@ -21,17 +21,17 @@ def test_similitud_maxima_compara_cada_punto_contra_todas_las_referencias_en_una
     assert resultado[0] > 0.99 and resultado[1] == 0.0
 
 
-def test_similitud_sin_referencias_no_llama_a_pinecone():
+def test_similitud_sin_referencias_no_llama_a_los_embeddings():
     assert similitud.similitud_maxima(["vigencia"], [], vectorizador=lambda texto: 1 / 0) == [0.0]
 
 
 def test_similitud_no_disponible_sin_clave(monkeypatch):
-    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+    monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
 
     assert similitud.similitud_maxima(["vigencia"], ["teléfono"]) is None
 
 
-def test_similitud_no_disponible_si_pinecone_falla_o_tarda():
+def test_similitud_no_disponible_si_los_embeddings_fallan_o_tardan():
     def fallar(lista_texto):
         raise RuntimeError("sin red")
 

@@ -125,10 +125,10 @@ describe('agentes en segundo plano', () => {
     const vuelve = new Date(Date.now() + 25 * 60000).toISOString();
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(json(EN_CURSO, 202))
-      .mockResolvedValueOnce(sse([{ tipo: 'fin', estado: 'error', error: { code: 'OPENCODE_RATE_LIMITED', status: 503, message: 'x', retryable: true, retry_at: vuelve } }])));
+      .mockResolvedValueOnce(sse([{ tipo: 'fin', estado: 'error', error: { code: 'MODEL_RATE_LIMITED', status: 503, message: 'x', retryable: true, retry_at: vuelve } }])));
     const error = await resumeWorkflow('wf-9', { kind: 'business_answers' }).catch((fallo) => fallo);
     expect(error).toBeInstanceOf(WorkflowApiError);
-    expect(error.code).toBe('OPENCODE_RATE_LIMITED');
+    expect(error.code).toBe('MODEL_RATE_LIMITED');
     expect(error.message).toMatch(/Se agotó la cuota del modelo\. Vuelve a las .+ \(en 25 minutos\)/);
   });
 

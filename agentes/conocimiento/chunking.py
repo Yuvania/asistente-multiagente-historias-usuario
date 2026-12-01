@@ -1,4 +1,4 @@
-"""Fragmentación determinista con límite de entrada del embedding Pinecone configurado."""
+"""Fragmentación determinista con un límite de entrada conservador para el modelo de embeddings."""
 from __future__ import annotations
 
 import json
@@ -11,10 +11,10 @@ from .documents import MAX_STRUCTURED_PAYLOAD_BYTES, validate_document_metadata
 from .ids import stable_document_id
 
 
-# Pinecone documenta 507 tokens máximos para multilingual-e5-large. El conteo
-# local usa bytes UTF-8 como cota superior conservadora para SentencePiece: cada
-# pieza consume al menos un byte del texto. Se reservan dos posiciones para los
-# tokens especiales de inicio y fin que agrega el tokenizer del modelo.
+# Límite conservador heredado del primer modelo de embeddings (507 tokens). Los embeddings
+# de Azure OpenAI aceptan mucho más, pero fragmentos cortos dan resultados más precisos.
+# El conteo local usa bytes UTF-8 como cota superior conservadora: cada token consume al
+# menos un byte del texto. Se reservan dos posiciones para tokens especiales.
 MAX_EMBEDDING_INPUT_TOKENS = 507
 RESERVED_SPECIAL_TOKENS = 2
 DEFAULT_CHUNK_CHAR_LIMIT = 480

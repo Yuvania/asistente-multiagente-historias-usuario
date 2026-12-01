@@ -82,11 +82,18 @@ describe('página de Ayuda', () => {
     expect(within(menu).getByText(/Pruebas automatizadas/)).toBeInTheDocument();
 
     const consulta = within(panel).getByText('Cómo viaja una consulta entre los agentes').closest('.card');
-    ['Agente y su MCP', 'Pinecone', 'OpenCode'].forEach((quien) => {
+    ['Agente y su MCP', 'Azure AI Search', 'Azure OpenAI'].forEach((quien) => {
       expect(within(consulta).getByText(quien)).toBeInTheDocument();
     });
     expect(within(consulta).getAllByText('LangGraph')).toHaveLength(2);
     expect(within(consulta).getByText(/índice historias-usuario/)).toBeInTheDocument();
+
+    // Antes y ahora: cada servicio reemplazado con el de Azure que lo sustituye.
+    const migracion = within(panel).getByRole('table', { name: 'Servicios antes y ahora' });
+    [['Pinecone', /Azure AI Search/], ['Langfuse', /Application Insights/], [/Backblaze B2/, /Azure Blob Storage/]].forEach(([antes, ahora]) => {
+      const fila = within(migracion).getByText(antes).closest('tr');
+      expect(within(fila).getByText(ahora)).toBeInTheDocument();
+    });
 
     const pruebas = within(panel).getByText('Cómo funcionan las pruebas automatizadas').closest('.card');
     ['Conexión con GitHub', 'GitHub Actions', 'Playwright', 'Playwright MCP y Agente de Pruebas'].forEach((quien) => {

@@ -2,7 +2,7 @@
 
 Mientras la carga inicial está en curso, el índice puede estar vacío o a medias: el
 recuperador usa la copia local y lo marca como ``degraded``, en lugar de devolver
-resultados incompletos de Pinecone como si fueran correctos.
+resultados incompletos de Azure AI Search como si fueran correctos.
 """
 from __future__ import annotations
 
@@ -18,6 +18,6 @@ def marcar_carga_inicial(en_curso: bool) -> None:
         _carga_inicial_en_curso = en_curso
 
 
-def pinecone_disponible() -> bool:
+def indice_disponible() -> bool:
     with _lock:
         return not _carga_inicial_en_curso

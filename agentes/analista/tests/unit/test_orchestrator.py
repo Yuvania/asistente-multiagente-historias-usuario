@@ -160,7 +160,7 @@ async def test_run_turn_composes_context_parser_and_opencode_adapter_in_isolatio
             return {"text": assistant_texts.pop(0), "finish": "stop"}
 
     monkeypatch.setattr(orchestrator, "_ejecutar_ciclo", isolated_tools)
-    monkeypatch.setattr(orchestrator, "OpenCodeClient", IsolatedOpenCodeClient)
+    monkeypatch.setattr(orchestrator, "AzureOpenAIService", IsolatedOpenCodeClient)
     store = ConversationStore(prompt_version="1.0.0", prompt_hash="a" * 64)
     conversation = await store.create()
     request = SendMessageRequest(request_id=uuid4(), message="Analizar requerimiento")

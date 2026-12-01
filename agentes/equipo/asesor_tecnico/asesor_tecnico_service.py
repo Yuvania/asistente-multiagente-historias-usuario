@@ -7,7 +7,7 @@ Propiedades de agente:
 - Memoria: contexto de la HU consultada y Repositorio de HU (buscar_hu_similares).
 Solo puede citar fuentes que consultó en este mismo turno.
 
-El ciclo con OpenCode y MCP lo pone la clase base; aquí va lo propio: las fuentes citables y su validación.
+El ciclo con el modelo y MCP lo pone la clase base; aquí va lo propio: las fuentes citables y su validación.
 """
 from __future__ import annotations
 
@@ -25,8 +25,7 @@ from agentes.analista.core.presupuesto_evidencia import ajustar_fuente, estimar_
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.models import campo_confianza, campo_motivo_confianza
 from agentes.analista.core.ciclo_agente import ResultadoCiclo, ejecutar_ciclo
-from agentes.analista.core.motor_modelo import cliente_modelo
-from agentes.analista.core.opencode_client import OpenCodeClient
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
 from agentes.analista.core.workflow_models import (
     ImpactoNegocio,
     EvidenceReference,
@@ -34,7 +33,7 @@ from agentes.analista.core.workflow_models import (
     TechnicalAssessment,
 )
 from agentes.conocimiento.repositorio_codigo import origen_repositorio
-from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, SalidaAgenteInvalidaError, Turno
+from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 
 logger = logging.getLogger(__name__)
 STANDARD_SOURCE_PATH = "agentes/analista/fuentes/estandares.json"
@@ -99,7 +98,7 @@ class TechnicalAdvisorError(RuntimeError):
 
 
 class TechnicalAdvisorOutputError(SalidaAgenteInvalidaError):
-    """OpenCode returned invalid data or cited a source not consulted this turn."""
+    """The model returned invalid data or cited a source not consulted this turn."""
 
 
 SourceProvider = Callable[[str], Awaitable[tuple[list[dict[str, Any]], list[dict[str, Any]]]]]
@@ -160,7 +159,7 @@ def fuentes_desde_ciclo(ciclo: ResultadoCiclo) -> tuple[list[dict[str, Any]], li
     return list(codigo.values()), list(estandar.values()), memoria
 
 
-class AsesorTecnicoService(AgenteOpenCodeService[TechnicalAssessment]):
+class AsesorTecnicoService(AgenteModeloService[TechnicalAssessment]):
     """Consulta la evidencia permitida (código y estándares) y pide la evaluación al agente del Asesor."""
 
     agente = AgentId.TECHNICAL_ADVISOR
@@ -175,8 +174,8 @@ class AsesorTecnicoService(AgenteOpenCodeService[TechnicalAssessment]):
         sesion_mcp_factory: Any | None = None,
     ) -> None:
         # source_provider: costura de pruebas que entrega fuentes ya recuperadas (sin ciclo MCP).
-        # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
+        # AzureOpenAIService se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
+        super().__init__(client_factory or AzureOpenAIService, sesion_mcp_factory=sesion_mcp_factory)
         self._source_provider = source_provider
 
     async def consultar(self, pregunta: str, contexto: str) -> dict[str, Any]:
@@ -191,7 +190,7 @@ class AsesorTecnicoService(AgenteOpenCodeService[TechnicalAssessment]):
         fuente_previa: tuple[list[dict[str, Any]], list[dict[str, Any]]] | None = None
         if self._source_provider is not None:
             fuente_previa = await self._source_provider(query)
-            self._catalog([*fuente_previa[0], *fuente_previa[1]])  # valida antes de abrir OpenCode
+            self._catalog([*fuente_previa[0], *fuente_previa[1]])  # valida antes de abrir la sesión del modelo
         try:
             parser = PydanticOutputParser(pydantic_object=_TechnicalAdviceDraft)
         except (ValueError, TypeError) as exc:
@@ -268,7 +267,7 @@ class AsesorTecnicoService(AgenteOpenCodeService[TechnicalAssessment]):
         try:
             raw_text = generated.get("text")
             if not isinstance(raw_text, str) or generated.get("finish") == "length":
-                raise ValueError("OpenCode devolvió una respuesta incompleta.")
+                raise ValueError("El modelo devolvió una respuesta incompleta.")
             draft = parser.parse(raw_text)
             self._validate_citations(draft, source_catalog)
             if (

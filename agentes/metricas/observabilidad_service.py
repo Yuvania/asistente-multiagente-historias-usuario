@@ -35,7 +35,7 @@ UMBRAL = {
     "fallo_turno_minimo": 5,
     "cuota_horas": 1,
 }
-CODIGO_CUOTA = "OPENCODE_RATE_LIMITED"
+CODIGO_CUOTA = "MODEL_RATE_LIMITED"
 CODIGO_PRESUPUESTO = "PRESUPUESTO_AGOTADO"
 NIVEL_CRITICA = "critica"
 NIVEL_ADVERTENCIA = "advertencia"
@@ -186,7 +186,7 @@ class ObservabilidadService:
         cuota = [turno for turno in lista_turno if turno["codigo_error"] == CODIGO_CUOTA and turno["creado_en"] >= hace_hora]
         if cuota:
             lista.append({"id": "cuota", "nivel": NIVEL_CRITICA, "titulo": "Se agotó la cuota del modelo en la última hora",
-                          "detalle": f"{len(cuota)} paso(s) no pudieron terminar. Revise el uso del plan en la consola de OpenCode."})
+                          "detalle": f"{len(cuota)} paso(s) no pudieron terminar. Revise la cuota del despliegue en Azure OpenAI."})
 
         # 3. Tasa de fallo por agente en 24 h.
         hace_dia = _hace(hours=UMBRAL["fallo_horas"])
@@ -228,7 +228,7 @@ class ObservabilidadService:
         if inexacto:
             lista.append({"id": "costo_inexacto", "nivel": NIVEL_ADVERTENCIA,
                           "titulo": f"{inexacto} llamada(s) con costo estimado o sin precio",
-                          "detalle": "OpenCode no informó el costo; el tope de gasto puede quedarse corto. Los tokens sí son exactos."})
+                          "detalle": "Falta el precio del modelo en MODELO_PRECIO_USD; el tope de gasto puede quedarse corto. Los tokens sí son exactos."})
         return sorted(lista, key=lambda alerta: alerta["nivel"] != NIVEL_CRITICA)
 
     # --- Escalado por baja confianza -----------------------------------------------------------------

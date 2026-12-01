@@ -4,7 +4,6 @@ Si una persona o una herramienta de IA agrega un agente y olvida una pieza, esta
 que dice qué falta. No se relajan para que pasen: se completa lo que falta.
 """
 import ast
-import json
 import re
 from pathlib import Path
 
@@ -41,17 +40,6 @@ def test_las_herramientas_del_agente_existen_y_leen_solo_sus_namespaces(definici
     for herramienta in definicion.herramienta:
         assert _TOOL_NAMESPACE[herramienta].value in definicion.fuente, \
             f"{definicion.id} usa {herramienta} pero no declara el namespace {_TOOL_NAMESPACE[herramienta].value}."
-
-
-def test_opencode_jsonc_coincide_con_el_registro():
-    config = json.loads((RAIZ / "opencode.jsonc").read_text(encoding="utf-8"))
-    assert set(config["agents"]) == {definicion.id for definicion in DEFINICION}
-    for definicion in DEFINICION:
-        agente = config["agents"][definicion.id]
-        ruta = definicion.ruta_prompt.relative_to(RAIZ).as_posix()
-        assert agente["system"] == f"{{file:./{ruta}}}"
-        assert agente["mode"] == definicion.modo_opencode
-        assert {"action": "*", "resource": "*", "effect": "deny"} in agente["permissions"]
 
 
 @pytest.mark.parametrize("definicion", DEFINICION, ids=lambda definicion: definicion.id)

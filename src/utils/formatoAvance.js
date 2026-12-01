@@ -22,8 +22,8 @@ export const NOMBRE_HERRAMIENTA = Object.freeze({
 const MOTIVO_REINTENTO = Object.freeze({
   TURN_TIMEOUT: 'El agente tardó más de lo permitido.',
   WORKFLOW_TIMEOUT: 'El agente tardó más de lo permitido.',
-  OPENCODE_UNAVAILABLE: 'El proveedor del modelo no respondió.',
-  OPENCODE_RATE_LIMITED: 'Se agotó la cuota del modelo; vuelve en menos de un minuto.',
+  MODEL_SERVICE_UNAVAILABLE: 'El proveedor del modelo no respondió.',
+  MODEL_RATE_LIMITED: 'Se agotó la cuota del modelo; vuelve en menos de un minuto.',
 });
 
 // «el glosario, HU similares y los estándares».

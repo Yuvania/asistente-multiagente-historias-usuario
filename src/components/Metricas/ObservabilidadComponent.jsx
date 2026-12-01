@@ -182,7 +182,7 @@ const Traza = ({ traza }) => {
           ))}
         </ol>
       )}
-      <p className="metricas__nota">Traza en Langfuse: busque la sesión o el flujo <code>{traza.workflow_id}</code>.</p>
+      <p className="metricas__nota">Traza en Application Insights: busque la operación del flujo <code>{traza.workflow_id}</code> (Transaction search).</p>
     </li>
   );
 };

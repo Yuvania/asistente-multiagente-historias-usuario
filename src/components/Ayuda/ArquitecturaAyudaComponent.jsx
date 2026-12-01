@@ -5,7 +5,7 @@ import { AgenteAyudaComponent } from './AgenteAyudaComponent';
 import { FlujoAyudaComponent } from './FlujoAyudaComponent';
 import {
   CAMBIO_ARQUITECTURA, CAPA_ARQUITECTURA, DISPOSITIVO_DISENO, FLUJO_CONSULTA, FLUJO_PRUEBAS, IA_ARQUITECTURA,
-  NOTA_FLUJO_CONSULTA, NOTA_FLUJO_PRUEBAS, OPCION_MENU, PALETA_COLOR, PRINCIPIO_ARQUITECTURA, PRODUCCION_ARQUITECTURA,
+  MIGRACION_AZURE, NOTA_FLUJO_CONSULTA, NOTA_FLUJO_PRUEBAS, OPCION_MENU, PALETA_COLOR, PRINCIPIO_ARQUITECTURA, PRODUCCION_ARQUITECTURA,
   REPOSITORIO_PRUEBAS, RESUMEN_ARQUITECTURA, TECNOLOGIAS, TIPOGRAFIA_DISENO,
 } from '../../data/ayudaDocumentacion';
 
@@ -30,6 +30,28 @@ const PaletaComponent = () => (
         </li>
       ))}
     </ul>
+  </TarjetaComponent>
+);
+
+// Antes y ahora: qué servicio reemplazó a cuál al pasar a Azure. En móvil cada fila es una tarjeta.
+const MigracionComponent = () => (
+  <TarjetaComponent title="Antes y ahora" subtitle="Qué servicio reemplazó a cuál al pasar el prototipo a Azure">
+    <div className="ayuda-migracion">
+      <table className="ayuda-migracion__tabla" aria-label="Servicios antes y ahora">
+        <thead>
+          <tr><th scope="col">Para qué</th><th scope="col">Antes</th><th scope="col">Ahora</th></tr>
+        </thead>
+        <tbody>
+          {MIGRACION_AZURE.map(({ tema, antes, ahora }) => (
+            <tr key={tema}>
+              <th scope="row" data-etiqueta="Para qué">{tema}</th>
+              <td data-etiqueta="Antes" className="ayuda-migracion__antes">{antes}</td>
+              <td data-etiqueta="Ahora">{ahora}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   </TarjetaComponent>
 );
 
@@ -72,6 +94,7 @@ const LISTA_GRUPO = [
     contenido: (
       <>
         <TarjetaItemsAyudaComponent title="Con qué está hecha la aplicación" subtitle="Tecnologías y para qué se usa cada una" items={TECNOLOGIAS} />
+        <MigracionComponent />
         <TarjetaComponent title="Repositorio de pruebas del Asesor Técnico" subtitle="El código que el Asesor revisa para encontrar el impacto de un cambio">
           <ListaPunto lista={REPOSITORIO_PRUEBAS} />
         </TarjetaComponent>

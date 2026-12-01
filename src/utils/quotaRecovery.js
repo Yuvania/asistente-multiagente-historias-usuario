@@ -1,5 +1,5 @@
-export const QUOTA_RECOVERY_UNKNOWN = 'Cuota agotada. OpenCode no informó cuándo se restablecerá. Inténtalo nuevamente más tarde.';
-export const QUOTA_RECOVERY_ELAPSED = 'Cuota agotada. El tiempo de recuperación informado por OpenCode ya se cumplió. Puedes reintentar manualmente.';
+export const QUOTA_RECOVERY_UNKNOWN = 'Cuota agotada. El proveedor no informó cuándo se restablecerá. Inténtalo nuevamente más tarde.';
+export const QUOTA_RECOVERY_ELAPSED = 'Cuota agotada. El tiempo de recuperación informado por el proveedor ya se cumplió. Puedes reintentar manualmente.';
 
 export function quotaRemainingSeconds(retryAt, now = Date.now()) {
   if (typeof retryAt !== 'string'
@@ -36,7 +36,7 @@ export function formatQuotaDuration(seconds) {
 export function quotaRecoveryWorkflowMessage(retryAt, now = Date.now()) {
   const seconds = quotaRemainingSeconds(retryAt, now);
   const guardado = 'El avance quedó guardado.';
-  if (seconds === null) return `Se agotó la cuota del modelo y OpenCode no informó cuándo vuelve. ${guardado} Reintente más tarde.`;
+  if (seconds === null) return `Se agotó la cuota del modelo y el proveedor no informó cuándo vuelve. ${guardado} Reintente más tarde.`;
   if (seconds === 0) return `Se agotó la cuota del modelo, pero ya debería haber vuelto. ${guardado} Puede reintentar.`;
   const hora = new Date(Date.parse(retryAt)).toLocaleTimeString('es-CR', { hour: 'numeric', minute: '2-digit' });
   return `Se agotó la cuota del modelo. Vuelve a las ${hora} (en ${formatQuotaDuration(seconds)}). ${guardado}`;
@@ -46,5 +46,5 @@ export function quotaRecoveryMessage(retryAt, now = Date.now()) {
   const seconds = quotaRemainingSeconds(retryAt, now);
   if (seconds === null) return QUOTA_RECOVERY_UNKNOWN;
   if (seconds === 0) return QUOTA_RECOVERY_ELAPSED;
-  return `Cuota agotada. OpenCode informó que podrás volver a intentar la consulta dentro de ${formatQuotaDuration(seconds)}.`;
+  return `Cuota agotada. El proveedor informó que podrás volver a intentar la consulta dentro de ${formatQuotaDuration(seconds)}.`;
 }

@@ -28,7 +28,7 @@ const PANEL = {
     { agente: 'asesor_tecnico', nombre: 'Asesor Técnico', turnos: 4, fallidos: 1, con_reintento: 2, reintentos: 5, tasa_fallo: 25, duracion_promedio_ms: 95000, duracion_maxima_ms: 180000 },
     { agente: 'analista', nombre: 'Agente Analista', turnos: 6, fallidos: 0, con_reintento: 0, reintentos: 0, tasa_fallo: 0, duracion_promedio_ms: 40000, duracion_maxima_ms: 61000 },
   ],
-  por_modelo: [{ proveedor: 'opencode', modelo: 'glm-5.3-flash', tokens_total: 40000, costo_usd: 0.0456, estimadas: 0, sin_precio: 0 }],
+  por_modelo: [{ proveedor: 'azure', modelo: 'gpt-5.4-mini', tokens_total: 40000, costo_usd: 0.0456, estimadas: 0, sin_precio: 0 }],
   por_dia: [{ dia: '2026-11-27', costo_usd: 0.02, tokens_total: 18000 }, { dia: '2026-11-28', costo_usd: 0.0256, tokens_total: 22000 }],
   por_flujo: [{
     workflow_id: 'w1', historia_id: 'w1', titulo: 'Consulta de saldos', modo: 'creacion', inicio: '2026-11-28T10:00:00.000+00:00',

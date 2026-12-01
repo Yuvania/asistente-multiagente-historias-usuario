@@ -29,7 +29,7 @@ class WorkflowApiError(Exception):
         self.message = message[:500]
         self.status_code = status_code
         self.retryable = retryable
-        self.retry_at = retry_at  # cuándo vuelve la cuota del modelo, si OpenCode lo informó
+        self.retry_at = retry_at  # cuándo vuelve la cuota del modelo, si el proveedor lo informó
 
 
 def _status(code: ErrorCode) -> int:
@@ -39,7 +39,7 @@ def _status(code: ErrorCode) -> int:
         return 409
     if code in {ErrorCode.WORKFLOW_TIMEOUT, ErrorCode.TURN_TIMEOUT}:
         return 504
-    if code in {ErrorCode.DEPENDENCY_UNAVAILABLE, ErrorCode.OPENCODE_UNAVAILABLE, ErrorCode.MCP_UNAVAILABLE}:
+    if code in {ErrorCode.DEPENDENCY_UNAVAILABLE, ErrorCode.MODEL_SERVICE_UNAVAILABLE, ErrorCode.MCP_UNAVAILABLE}:
         return 503
     if code == ErrorCode.INVALID_INPUT:
         return 400
@@ -69,10 +69,10 @@ def _status(code: ErrorCode) -> int:
         return 404
     if code in {ErrorCode.ALMACENAMIENTO_NO_CONFIGURADO, ErrorCode.ALMACENAMIENTO_NO_DISPONIBLE}:
         return 503
-    if code in {ErrorCode.OPENCODE_RATE_LIMITED, ErrorCode.MODEL_UNAVAILABLE}:
+    if code in {ErrorCode.MODEL_RATE_LIMITED, ErrorCode.MODEL_UNAVAILABLE}:
         return 503
     if code in {
-        ErrorCode.OPENCODE_UNAVAILABLE, ErrorCode.OPENCODE_AUTH_FAILED,
+        ErrorCode.MODEL_SERVICE_UNAVAILABLE, ErrorCode.MODEL_AUTH_FAILED,
         ErrorCode.MCP_UNAVAILABLE, ErrorCode.PROMPT_INVALID,
         ErrorCode.PROMPT_RESTART_REQUIRED, ErrorCode.CAPACITY_EXCEEDED,
     }:

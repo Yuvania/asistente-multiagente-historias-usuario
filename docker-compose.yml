@@ -24,9 +24,6 @@ services:
     env_file:
       - path: .env.docker
         required: false
-    environment:
-      # OpenCode solo escucha dentro del contenedor (127.0.0.1); esta clave no sale de él.
-      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-solo-dentro-del-contenedor}
     volumes:
       - datos:/var/data
     healthcheck:

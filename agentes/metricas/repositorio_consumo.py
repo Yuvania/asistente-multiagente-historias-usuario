@@ -1,6 +1,6 @@
-"""Tabla del consumo del modelo: una fila por respuesta de OpenCode, con sus tokens y su costo.
+"""Tabla del consumo del modelo: una fila por respuesta del modelo, con sus tokens y su costo.
 
-La clave de idempotencia es el id del mensaje de OpenCode: si la misma respuesta se registra dos veces,
+La clave de idempotencia es el id de la respuesta: si la misma respuesta se registra dos veces,
 cuenta una sola. No se guarda contenido (ni la consulta ni la respuesta), solo cantidades.
 """
 from __future__ import annotations
@@ -230,7 +230,7 @@ class RepositorioConsumo:
             select(
                 _C.workflow_id, func.max(_C.titulo).label("titulo"), func.max(_C.historia_id).label("historia_id"),
                 func.coalesce(func.sum(_C.costo_usd), 0).label("costo_usd"),
-                func.coalesce(func.sum(case((_C.costo_origen != "opencode", 1), else_=0)), 0).label("costo_inexacto"),
+                func.coalesce(func.sum(case((_C.costo_origen.in_((ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO)), 1), else_=0)), 0).label("costo_inexacto"),
             ).where(_C.workflow_id.is_not(None)),
             desde,
         ).group_by(_C.workflow_id)

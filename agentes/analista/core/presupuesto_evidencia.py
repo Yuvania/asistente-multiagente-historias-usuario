@@ -12,7 +12,7 @@ del modelo, un paso que falla). Antes de enviarle la evidencia al modelo se apli
 3. Si un solo texto es enorme, se recorta su contenido y queda la marca «recortado por presupuesto».
 
 Lo recortado queda marcado en la evidencia (``recortado`` y ``omitidos``) para que el agente sepa que hay más.
-Los tokens se estiman en 4 caracteres por token (suficiente para un tope; el costo real lo informa OpenCode).
+Los tokens se estiman en 4 caracteres por token (suficiente para un tope; el costo real sale de los tokens que informa el modelo).
 
 El presupuesto se ajusta con ``PRESUPUESTO_EVIDENCIA_TOKENS`` (12 000 por defecto).
 """

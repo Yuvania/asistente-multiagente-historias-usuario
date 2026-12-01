@@ -7,7 +7,6 @@ DEFINICION = DefinicionAgente(
     nombre="Redactor-Revisor",
     orden=30,
     descripcion="Redacción y revisión acotada de historias de usuario; nunca aprueba.",
-    modo_opencode="subagent",
     propiedad=PropiedadAgente(
         autonomia="Decide qué estándares y HU similares consultar y si la historia requiere corrección.",
         razonamiento="Evalúa la historia contra los estándares y el checklist de calidad.",

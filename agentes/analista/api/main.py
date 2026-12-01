@@ -22,6 +22,7 @@ from agentes.analista.api.routes.pruebas import router as pruebas_router
 from agentes.analista.api.routes.metricas import router as metricas_router
 from agentes.analista.api.routes.documentos import router as documentos_router
 from agentes.analista.api.routes.sistemas import router as sistemas_router
+from agentes.analista.memory.reinicio_datos import aplicar_reinicio
 from agentes.sistemas.repositorio_sistema import RepositorioSistema
 from agentes.sistemas.sistema_service import SistemaService
 from agentes.notificaciones.teams_service import TeamsService
@@ -29,7 +30,7 @@ from agentes.analista.api.routes.workflows import router as workflows_router
 from agentes.analista.core.conversation_store import ConversationStore
 from agentes.analista.core.logging_config import configure_logging
 from agentes.analista.core.models import ErrorCode, ErrorDetail
-from agentes.analista.core.opencode_client import OpenCodeSettings
+from agentes.analista.core.configuracion_modelo import ConfiguracionAgente
 from agentes.analista.core.observability import Observability
 from agentes.analista.core.prompt_loader import PromptLoadError, load_prompt
 from agentes.analista.core.segundo_plano import SegundoPlanoService
@@ -63,44 +64,51 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    settings = OpenCodeSettings.from_environment()
+    settings = ConfiguracionAgente.from_environment()
     try:
         prompt = load_prompt()
     except PromptLoadError as exc:
         raise RuntimeError("El prompt del agente no se puede cargar; el servicio no iniciará.") from exc
     app.state.settings = settings
-    app.state.observability = Observability.from_settings(settings)
+    app.state.observability = Observability.from_environment()
     app.state.prompt_snapshot = prompt
     app.state.restart_required = False
     app.state.repositorio = RepositorioHU()
     # Aviso por Teams al Product Owner (con TEAMS_WEBHOOK_URL; sin ella no envía nada).
     app.state.teams = TeamsService()
-    # Seguridad por usuario: activa cuando el servicio tiene ACCESO_USUARIO y ACCESO_CLAVE (el administrador
-    # inicial). Sin ellas (desarrollo local) se atiende como usuario local con todas las acciones.
+    # Identidad: «local» (usuario y contraseña de la aplicación) o «entra» (Microsoft Entra ID). Con Microsoft,
+    # Entra dice quién es la persona y la aplicación sigue decidiendo sus roles y acciones.
+    app.state.autenticacion = modo_autenticacion()
+    # Seguridad por usuario: siempre con Entra; con contraseñas locales, cuando hay ACCESO_USUARIO y ACCESO_CLAVE
+    # (el administrador inicial). Sin nada (desarrollo local) se atiende como usuario local con todas las acciones.
     credenciales = credenciales_desde_entorno()
     app.state.seguridad = None
-    if credenciales:
+    secreto = os.environ.get("SESION_SECRETO", "").strip()
+    if app.state.autenticacion == AUTENTICACION_ENTRA:
+        if not secreto:
+            raise RuntimeError("AUTENTICACION=entra necesita SESION_SECRETO para firmar las sesiones.")
+        app.state.seguridad = RepositorioSeguridad(app.state.repositorio.motor)
+        # Con Entra no se crea un administrador con contraseña: el primero sale de ENTRA_ADMIN_INICIAL_OID.
+        app.state.seguridad.inicializar()
+        app.state.firma_sesion = FirmaSesion(secreto)
+    elif credenciales:
         app.state.seguridad = RepositorioSeguridad(app.state.repositorio.motor)
         app.state.seguridad.inicializar(*credenciales)
-        secreto = os.environ.get("SESION_SECRETO", "").strip()
         if not secreto:
             # Funciona, pero la misma clave haría dos trabajos y cambiarla cerraría todas las sesiones.
             logger.warning("sesion_secreto_faltante", extra={"event": "sesion_secreto_faltante"})
         app.state.firma_sesion = FirmaSesion(secreto or credenciales[1])
-    # Identidad: «local» (usuario y contraseña de la aplicación) o «entra» (Microsoft Entra ID). Con Microsoft,
-    # Entra dice quién es la persona y la aplicación sigue decidiendo sus roles y acciones.
-    app.state.autenticacion = modo_autenticacion()
     app.state.entra = None
     if app.state.autenticacion == AUTENTICACION_ENTRA:
-        if app.state.seguridad is None:
-            raise RuntimeError("AUTENTICACION=entra necesita la seguridad activa (ACCESO_USUARIO y ACCESO_CLAVE).")
         app.state.entra = EntraService(configuracion_entra_desde_entorno())
         logger.info("autenticacion_entra", extra={"event": "autenticacion_entra"})
     # Pruebas automatizadas: corren en GitHub Actions; aquí solo se piden, se siguen y se guarda el resumen.
     app.state.pruebas = PruebasService(RepositorioPrueba(app.state.repositorio.motor))
-    # Documentos de la HU (firmada y adendas): sin las variables ALMACENAMIENTO_* la pantalla explica qué falta.
+    # Documentos de la HU (firmada y adendas): en Azure Blob Storage; sin las variables AZURE_STORAGE_* la pantalla explica qué falta.
     app.state.documentos = DocumentoService(app.state.repositorio, RepositorioDocumento(app.state.repositorio.motor),
                                             almacenamiento_desde_entorno())
+    # Reinicio de los datos de prueba (REINICIO_DATOS): una sola vez por texto, antes de cargar el conocimiento.
+    aplicar_reinicio(app.state.repositorio.motor, almacenamiento=app.state.documentos.almacenamiento)
     # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo con sus fuentes ya revisadas.
     app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
     app.state.sistemas.sembrar_matricula()
@@ -119,7 +127,7 @@ async def lifespan(app: FastAPI):
     agregar_guardian(app.state.presupuesto)
     # Observabilidad: latencia por paso, alertas y estado de cada traza (pantalla aparte del consumo).
     app.state.observabilidad = ObservabilidadService(repositorio_consumo, app.state.presupuesto)
-    # Repositorio del Asesor y carga del conocimiento en Pinecone, en segundo plano y sin pasos manuales.
+    # Repositorio del Asesor y carga del conocimiento en Azure AI Search, en segundo plano y sin pasos manuales.
     app.state.sincronizador = SincronizadorConocimiento(repositorio=app.state.repositorio)
     app.state.repositorio.al_cambiar_conocimiento = app.state.sincronizador.programar_repositorio
     app.state.sincronizador.iniciar_en_segundo_plano()

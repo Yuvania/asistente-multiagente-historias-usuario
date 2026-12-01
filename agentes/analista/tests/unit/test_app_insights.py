@@ -58,7 +58,7 @@ def test_duracion_en_formato_de_application_insights():
 
 def test_turno_y_operacion_hija_quedan_correlacionados_en_la_historia():
     ingesta = IngestaFalsa()
-    observabilidad = Observability(insights=_servicio(ingesta))
+    observabilidad = Observability(_servicio(ingesta))
     with contexto_consumo(workflow_id="flujo-1", historia_id="hu-9", modo="creacion"):
         turno = observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
         paso = turno.operation(kind="tool", name="buscar_glosario", metadata={"agent_id": "analista"})
@@ -80,7 +80,7 @@ def test_turno_y_operacion_hija_quedan_correlacionados_en_la_historia():
 
 def test_un_error_queda_como_fallo_con_su_codigo():
     ingesta = IngestaFalsa()
-    observabilidad = Observability(insights=_servicio(ingesta))
+    observabilidad = Observability(_servicio(ingesta))
     turno = observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
     turno.finish(status="error", error_code="AGENT_TIMEOUT")
     observabilidad.insights.enviar_pendiente()
@@ -90,7 +90,7 @@ def test_un_error_queda_como_fallo_con_su_codigo():
 
 def test_el_consumo_del_modelo_va_con_tokens_y_costo_sin_contenido():
     ingesta = IngestaFalsa()
-    observabilidad = Observability(insights=_servicio(ingesta))
+    observabilidad = Observability(_servicio(ingesta))
 
     class Repositorio:
         def guardar(self, uso, contexto):
@@ -113,20 +113,18 @@ def test_el_consumo_del_modelo_va_con_tokens_y_costo_sin_contenido():
 def test_un_fallo_de_envio_marca_degradado_y_no_lanza():
     ingesta = IngestaFalsa(estado=400)
     servicio = _servicio(ingesta)
-    observabilidad = Observability(insights=servicio)
+    observabilidad = Observability(servicio)
     observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t").finish(status="ready")
     assert servicio.enviar_pendiente() == 0
-    assert observabilidad.app_insights_status == "degraded" and observabilidad.health_status == "degraded"
+    assert observabilidad.health_status == "degraded"
 
 
 def test_estado_de_salud_combinado():
     assert Observability().health_status == "disabled"
-    assert Observability(insights=_servicio(IngestaFalsa())).health_status == "ok"
-    assert Observability(insights=_servicio(IngestaFalsa())).langfuse_status == "disabled"
+    assert Observability(_servicio(IngestaFalsa())).health_status == "ok"
 
 
 def test_precio_configurado_para_un_despliegue_de_azure(monkeypatch):
-    from agentes.analista.core.opencode_client import _tiene_precio
     from agentes.metricas.registro_consumo import estimar_costo, precio_configurado
 
     monkeypatch.setenv("MODELO_PRECIO_USD", '{"gpt-5-mini": {"input": 0.25, "output": 2.0, "cache": {"read": 0.025}}}')
@@ -134,6 +132,5 @@ def test_precio_configurado_para_un_despliegue_de_azure(monkeypatch):
     assert precio["input"] == 0.25 and precio_configurado("otro") is None
     tokens = {"entrada": 1_000_000, "salida": 100_000, "razonamiento": 0, "cache_lectura": 0, "cache_escritura": 0}
     assert estimar_costo(tokens, precio) == pytest.approx(0.45)
-    assert _tiene_precio(precio) and not _tiene_precio({"input": 0, "output": 0}) and not _tiene_precio(None)
     monkeypatch.setenv("MODELO_PRECIO_USD", "no es json")
     assert precio_configurado("gpt-5-mini") is None

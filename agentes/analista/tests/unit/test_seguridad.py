@@ -200,3 +200,10 @@ def test_la_bitacora_registra_quien_cambio_que_en_usuarios_y_roles(repositorio):
     marta = _entrar(cliente, "marta", "clave-marta-1")
     assert marta_creada.status_code == 201
     assert cliente.get("/api/analista/seguridad/bitacora", headers=marta).status_code == 403
+
+
+def test_con_entra_se_crean_los_roles_pero_ningun_usuario_con_clave(tmp_path):
+    repositorio_entra = RepositorioSeguridad(crear_motor(tmp_path / "entra.db"))
+    repositorio_entra.inicializar()
+    assert {r["nombre"] for r in repositorio_entra.listar_rol()} == {n for n, _, _ in LISTA_ROL_INICIAL}
+    assert repositorio_entra.listar_usuario() == []

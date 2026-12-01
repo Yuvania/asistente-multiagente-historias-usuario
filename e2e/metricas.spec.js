@@ -21,7 +21,7 @@ const PANEL = {
     { agente: 'asesor_tecnico', nombre: 'Asesor Técnico', turnos: 3, fallidos: 1, con_reintento: 1, reintentos: 3, tasa_fallo: 33.3, duracion_promedio_ms: 80000, duracion_maxima_ms: 150000 },
     { agente: 'analista', nombre: 'Agente Analista', turnos: 6, fallidos: 0, con_reintento: 1, reintentos: 1, tasa_fallo: 0, duracion_promedio_ms: 42000, duracion_maxima_ms: 70000 },
   ],
-  por_modelo: [{ proveedor: 'opencode', modelo: 'glm-5.3-flash', tokens_total: 64000, costo_usd: 0.0612, estimadas: 0, sin_precio: 0 }],
+  por_modelo: [{ proveedor: 'azure', modelo: 'gpt-5.4-mini', tokens_total: 64000, costo_usd: 0.0612, estimadas: 0, sin_precio: 0 }],
   por_dia: [
     { dia: '2030-01-01', costo_usd: 0.021, tokens_total: 20000 },
     { dia: '2030-01-02', costo_usd: 0.0402, tokens_total: 44000 },

@@ -57,7 +57,7 @@ def _seguridad(request: Request):
     if repositorio is None:
         raise WorkflowApiError(
             ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "La seguridad no está activa en este ambiente (falta ACCESO_USUARIO y ACCESO_CLAVE).",
+            "La seguridad no está activa en este ambiente (falta AUTENTICACION=entra, o ACCESO_USUARIO y ACCESO_CLAVE).",
             status_code=503,
         )
     return repositorio

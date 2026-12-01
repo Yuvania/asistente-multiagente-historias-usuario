@@ -7,7 +7,6 @@ DEFINICION = DefinicionAgente(
     nombre="Agente Analista",
     orden=10,
     descripcion="Análisis de vacíos de requerimientos; conserva el contrato actual del Analista.",
-    modo_opencode="primary",
     propiedad=PropiedadAgente(
         autonomia="Decide qué fuentes consultar y qué preguntar a Negocio.",
         razonamiento="Clasifica la información en conocida, faltante, supuesta y ambigua.",

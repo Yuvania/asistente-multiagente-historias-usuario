@@ -6,7 +6,7 @@ Esta guía distingue el servicio desplegado desde `main` de la implementación e
 
 - Node.js 22 o superior y npm.
 - Python 3.12 para FastAPI y pruebas.
-- OpenCode Server local en `127.0.0.1:4096` para pruebas manuales con modelos.
+- Un recurso de Azure OpenAI (endpoint, clave y despliegue) en el `.env` para pruebas manuales con modelos.
 - `.env` local configurado desde `agentes\analista\.env.example`. No imprimas ni copies credenciales en logs o documentación.
 
 ## Instalar y arrancar la UI
@@ -22,9 +22,9 @@ if (-not (Test-Path .\.env)) { Copy-Item .\agentes\analista\.env.example .\.env 
 
 Completa `.env` localmente según `.env.example`. No copies secretos al navegador; la UI usa same-origin y conserva la autenticación Basic existente.
 
-La feature 003 de esta rama usa el índice denso convencional de Pinecone `historias-usuario`: 1024 dimensiones, métrica `cosine`, modelo `multilingual-e5-large`, serverless en AWS `us-east-1`. Los seis namespaces allowlisted son `glosario`, `estandares`, `checklist`, `hu_aprobadas`, `lecciones` y `codigo`. `PINECONE_API_KEY` se entrega al backend mediante el entorno; no la guardes en el repositorio, el navegador ni los logs. En Render se declara con `sync: false`.
+El conocimiento usa el índice `historias-usuario` de Azure AI Search, con embeddings de Azure OpenAI (`text-embedding-3-small`, 1024 dimensiones) y búsqueda híbrida. Los seis namespaces allowlisted son `glosario`, `estandares`, `checklist`, `hu_aprobadas`, `lecciones` y `codigo`. `AZURE_SEARCH_API_KEY` se entrega al backend mediante el entorno; no la guardes en el repositorio, el navegador ni los logs. En Render se declara con `sync: false`.
 
-Antes de cualquier ingesta remota, prepara y valida las fuentes localmente, sin llamadas a Pinecone:
+Antes de cualquier ingesta remota, prepara y valida las fuentes localmente, sin llamadas a Azure:
 
 ```powershell
 python -m agentes.conocimiento.ingesta --fuente todas --dry-run
@@ -32,7 +32,7 @@ python -m agentes.conocimiento.ingesta --fuente todas --dry-run
 
 Activa primero el entorno virtual del proyecto, o sustituye `python` por `& .\agentes\analista\.venv\Scripts\python.exe`.
 
-La ingesta real, cuando se autorice y se configure `PINECONE_API_KEY` en el entorno, se ejecuta con:
+La ingesta real (normalmente la hace sola la carga automática al arrancar), con `AZURE_SEARCH_*` en el entorno:
 
 ```powershell
 python -m agentes.conocimiento.ingesta --fuente todas
@@ -44,9 +44,9 @@ Si el índice todavía no existe, `--crear-indice` permite crear el índice con 
 python -m agentes.conocimiento.ingesta --fuente todas --crear-indice
 ```
 
-El modo `--dry-run` no construye el cliente Pinecone ni realiza upserts. `--fuente todas` también lee el RepositorioHU: si `DATABASE_URL` está configurada, esa lectura puede consultar TiDB. Para ejecutar el dry-run sin red, asegúrate de que `DATABASE_URL` no esté definida y usa el SQLite local. Si la base SQLite falta, la lectura puede crear un archivo vacío; si una fuente local falta o no cumple el esquema, el CLI reporta `partial_failure` con errores sanitizados. Esta tarea no ejecutó la ingesta real ni creó un índice.
+El modo `--dry-run` no construye el cliente del índice ni escribe nada. `--fuente todas` también lee el RepositorioHU: si `DATABASE_URL` está configurada, esa lectura puede consultar TiDB. Para ejecutar el dry-run sin red, asegúrate de que `DATABASE_URL` no esté definida y usa el SQLite local. Si la base SQLite falta, la lectura puede crear un archivo vacío; si una fuente local falta o no cumple el esquema, el CLI reporta `partial_failure` con errores sanitizados. Esta tarea no ejecutó la ingesta real ni creó un índice.
 
-Inicia OpenCode, FastAPI y Vite con el script existente:
+Inicia FastAPI y Vite con el script existente:
 
 ```powershell
 npm run iniciar
@@ -80,7 +80,7 @@ $credencial = Get-Credential
 Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/analista/health' -Credential $credencial | ConvertTo-Json -Depth 8
 ```
 
-`/api/analista/health` comprueba el Analista, OpenCode y MCP. No demuestra la identidad individual del PO: la autenticación Basic compartida no distingue qué persona tomó la decisión.
+`/api/analista/health` comprueba el Analista, la configuración del modelo y MCP. No demuestra la identidad individual del PO: la autenticación Basic compartida no distingue qué persona tomó la decisión.
 
 Las rutas HTTP de workflow son `POST /api/workflows`, `GET /api/workflows/{workflow_id}` y `POST /api/workflows/{workflow_id}/resume`. El cuerpo de reanudación usa el `interrupt_id`, `kind` y esquema que devolvió FastAPI; consulta `specs\003-sistema-multiagente-rag\contracts\workflow-api.md` antes de un smoke test manual. `POST` ejecuta agentes y puede persistir únicamente tras una decisión humana explícita, así que las pruebas automatizadas usan mocks.
 
@@ -92,7 +92,7 @@ npm run build
 & .\agentes\analista\.venv\Scripts\python.exe -m pytest .\agentes\analista\tests -q
 ```
 
-Vitest y pytest usan dobles para APIs/modelos y no contactan OpenCode, MCP, TiDB ni Pinecone. El build produce `dist`; Vite puede avisar de tamaño de bundle y Sass deprecation.
+Vitest y pytest usan dobles para APIs/modelos y no contactan Azure OpenAI, MCP, TiDB ni Azure AI Search. El build produce `dist`; Vite puede avisar de tamaño de bundle y Sass deprecation.
 
 ## Estado experimental de feature 003
 
@@ -102,11 +102,11 @@ Vitest y pytest usan dobles para APIs/modelos y no contactan OpenCode, MCP, TiDB
 | T027/T028: UI React y manejo de interrupciones/checkpoint | Implementados experimentalmente; endpoints simulados por Vitest. |
 | T029: documentación local y PowerShell | Actualizada para el flujo local de UI y pruebas. |
 | Evidencia técnica | Procede de fixtures ficticios de ejemplo. |
-| RAG/Pinecone | Recuperación backend experimental integrada en esta rama; la ingesta real no se ha ejecutado en esta tarea. |
+| RAG (Azure AI Search) | Recuperación por rol con copia local de respaldo y carga automática al arrancar. |
 | T001/T002 | Pendientes de ratificación formal. |
 | Render/main | Sin cambios ni despliegue por esta tarea. |
 
-Las fuentes de demostración son ficticias. En una respuesta de recuperación, `status=degraded` indica que Pinecone no estuvo disponible y se intentó fallback local; `backend=local` identifica una búsqueda local y `backend=none` indica que tampoco hubo resultado local. Ninguno de esos resultados debe describirse como búsqueda de Pinecone. Solo `backend=pinecone` identifica resultados obtenidos del backend Pinecone.
+Las fuentes de demostración son ficticias. En una respuesta de recuperación, `status=degraded` indica que Azure AI Search no estuvo disponible y se intentó fallback local; `backend=local` identifica una búsqueda local y `backend=none` indica que tampoco hubo resultado local. Ninguno de esos resultados debe describirse como búsqueda de Pinecone. Solo `backend=pinecone` identifica resultados obtenidos del backend Pinecone.
 
 ## Docker local (opcional)
 

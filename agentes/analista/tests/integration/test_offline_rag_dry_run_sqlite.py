@@ -26,8 +26,8 @@ def _create_lesson(repo: RepositorioHU, suffix: str) -> str:
     return result["leccion_id"]
 
 
-def test_offline_dry_run_uses_valid_sqlite_schema_and_lists_sources_without_pinecone(tmp_path, monkeypatch):
-    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+def test_offline_dry_run_uses_valid_sqlite_schema_and_lists_sources_without_the_index(tmp_path, monkeypatch):
+    monkeypatch.delenv("AZURE_SEARCH_API_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     database_url = f"sqlite:///{(tmp_path / 'repositorio-valido.sqlite').as_posix()}"
     repo = RepositorioHU(database_url, crear_esquema=True)
@@ -40,14 +40,14 @@ def test_offline_dry_run_uses_valid_sqlite_schema_and_lists_sources_without_pine
     before_hu = repo.listar_hu()
     before_lessons = repo.listar_lecciones()
 
-    def forbidden_pinecone_client():
-        raise AssertionError("El dry-run no debe construir ni llamar el cliente Pinecone.")
+    def forbidden_index_client():
+        raise AssertionError("El dry-run no debe construir ni llamar el cliente del índice.")
 
     result = run_ingestion(
         fuente="todas",
         dry_run=True,
         loader=None,
-        client_factory=forbidden_pinecone_client,
+        client_factory=forbidden_index_client,
         repository_factory=lambda: RepositorioHU(database_url, crear_esquema=False),
     )
 

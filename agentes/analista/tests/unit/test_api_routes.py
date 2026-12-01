@@ -110,7 +110,7 @@ async def test_quota_recovery_instant_is_propagated_in_public_error_envelope(api
 
     async def quota_error(*_args, **_kwargs):
         raise OrchestrationError(
-            ErrorCode.OPENCODE_RATE_LIMITED,
+            ErrorCode.MODEL_RATE_LIMITED,
             "OpenCode agotó la cuota disponible del proveedor.",
             retryable=True,
             retry_at=retry_at,
@@ -123,7 +123,7 @@ async def test_quota_recovery_instant_is_propagated_in_public_error_envelope(api
     )
 
     assert response.status_code == 503
-    assert response.json()["error"]["code"] == "OPENCODE_RATE_LIMITED"
+    assert response.json()["error"]["code"] == "MODEL_RATE_LIMITED"
     assert response.json()["error"]["retryable"] is True
     assert datetime.fromisoformat(response.json()["error"]["retry_at"]) == retry_at
 
@@ -155,7 +155,7 @@ async def test_cancel_route_invalidates_active_turn_and_stops_its_session(api_cl
     conversation_id = conversation["conversation_id"]
     request_id = uuid4()
     start = await app.state.store.begin_turn(uuid4_from(conversation_id), request_id, "cancelar")
-    await app.state.store.set_opencode_session(
+    await app.state.store.set_sesion_modelo(
         uuid4_from(conversation_id), start.turn.turn_id, start.generation, "opaque-session-id"
     )
     stopped: list[str | None] = []
@@ -183,122 +183,38 @@ def uuid4_from(value: str):
     return UUID(value)
 
 
-@pytest.mark.parametrize("version", ["2.0.27", "2.1.2"])
 @pytest.mark.asyncio
-async def test_health_reports_degraded_without_langfuse_and_checks_contracts(api_client, monkeypatch, version):
+async def test_health_reports_degraded_without_app_insights_and_checks_contracts(api_client, monkeypatch):
     client, _app = api_client
-
-    class FakeOpenCode:
-        def __init__(self, *, settings=None, prompt=None):
-            self.prompt = prompt
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-        async def server_info(self):
-            return {"version": version}
-
-        async def verify_agent(self, _agent):
-            return {"id": "analista"}
-
-        async def select_model(self, _agent):
-            return {"providerID": "opencode-go", "id": "glm-5.3-flash"}
-
-    monkeypatch.setattr(health, "OpenCodeClient", FakeOpenCode)
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://historias-usuario-openai.openai.azure.com")
+    monkeypatch.setenv("AZURE_OPENAI_MODELO", "gpt-5.4-mini")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "clave-solo-de-prueba")
+    monkeypatch.setenv("AZURE_OPENAI_AUTENTICACION", "clave")
     response = await client.get("/api/analista/health")
 
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "degraded"
     assert body["timeout_seconds"] == 75
-    assert body["checks"]["opencode"]["version"] == version
-    assert body["checks"]["opencode"]["configured_provider_id"] == "opencode"
-    assert body["checks"]["opencode"]["configured_model_id"] is None
-    assert body["checks"]["opencode"]["selected_provider_id"] == "opencode-go"
-    assert body["checks"]["opencode"]["selected_model_id"] == "glm-5.3-flash"
-    assert body["checks"]["opencode"]["rejection_reason"] is None
+    modelo = body["checks"]["modelo"]
+    assert (modelo["status"], modelo["agent"], modelo["configured_provider_id"]) == ("ok", "analista", "azure")
+    assert modelo["selected_model_id"] == "gpt-5.4-mini"
     assert body["checks"]["mcp"]["status"] == "ok"
-    assert body["checks"]["langfuse"]["status"] == "disabled"
-    # Sin las variables ALMACENAMIENTO_* los documentos quedan desactivados; no se consulta al proveedor.
+    assert body["checks"]["app_insights"]["status"] == "disabled"
+    # Sin las variables AZURE_STORAGE_* los documentos quedan desactivados; no se consulta al proveedor.
     assert body["checks"]["almacenamiento"]["status"] == "disabled"
+    assert "clave-solo-de-prueba" not in response.text
 
 
 @pytest.mark.asyncio
-async def test_health_degrades_for_unsupported_opencode_version(api_client, monkeypatch):
+async def test_health_is_unavailable_without_the_model_configuration(api_client, monkeypatch):
     client, _app = api_client
-
-    class FakeOpenCode:
-        def __init__(self, *, settings=None, prompt=None):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-        async def server_info(self):
-            return {"version": "2.1.3"}
-
-        async def verify_agent(self, _agent):
-            pytest.fail("No debe verificar el agente en una versión incompatible")
-
-    monkeypatch.setattr(health, "OpenCodeClient", FakeOpenCode)
+    for nombre in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_MODELO", "AZURE_OPENAI_API_KEY"):
+        monkeypatch.delenv(nombre, raising=False)
     response = await client.get("/api/analista/health")
 
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "unavailable"
-    assert body["checks"]["opencode"]["status"] == "unavailable"
-    assert body["checks"]["opencode"]["version"] == "2.1.3"
-    assert body["checks"]["opencode"]["agent"] is None
-    assert body["checks"]["opencode"]["rejection_code"] == "OPENCODE_INCOMPATIBLE"
-    assert body["checks"]["opencode"]["rejection_reason"] == "La versión de OpenCode no es compatible."
-    assert body["checks"]["mcp"]["status"] == "ok"
-
-
-@pytest.mark.asyncio
-async def test_health_exposes_configured_model_and_exact_selection_rejection(api_client, monkeypatch):
-    client, app = api_client
-    app.state.settings.opencode_provider_id = "opencode-go"
-    app.state.settings.opencode_model_id = "glm-5.3-flash"
-
-    class FakeOpenCode:
-        def __init__(self, *, settings=None, prompt=None):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-        async def server_info(self):
-            return {"version": "2.1.2"}
-
-        async def verify_agent(self, _agent):
-            return {"id": "analista"}
-
-        async def select_model(self, _agent):
-            raise health.OpenCodeClientError(
-                "MODEL_UNAVAILABLE",
-                "OpenCode no anuncia el modelo 'opencode-go/glm-5.3-flash'.",
-            )
-
-    monkeypatch.setattr(health, "OpenCodeClient", FakeOpenCode)
-    response = await client.get("/api/analista/health")
-
-    assert response.status_code == 200
-    check = response.json()["checks"]["opencode"]
-    assert check["version"] == "2.1.2"
-    assert check["agent"] == "analista"
-    assert check["configured_provider_id"] == "opencode-go"
-    assert check["configured_model_id"] == "glm-5.3-flash"
-    assert check["selected_provider_id"] is None
-    assert check["selected_model_id"] is None
-    assert check["rejection_code"] == "MODEL_UNAVAILABLE"
-    assert check["rejection_reason"] == "OpenCode no anuncia el modelo 'opencode-go/glm-5.3-flash'."
-    assert "password" not in response.text.lower()
+    assert body["checks"]["modelo"]["status"] == "unavailable"
+    assert body["checks"]["modelo"]["rejection_code"]

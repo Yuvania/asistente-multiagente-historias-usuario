@@ -10,7 +10,7 @@ from agentes.analista.api.routes.workflows import _translate_runtime_error
 from agentes.analista.core import reintento
 from agentes.analista.core.aviso_fallo import detalle_fallo, es_fallo_de_agente
 from agentes.analista.core.models import AgentTurnResponse, Analysis, ErrorCode
-from agentes.analista.core.opencode_client import OpenCodeClientError
+from agentes.analista.core.configuracion_modelo import ModeloError
 from agentes.analista.core.workflow_graph import WorkflowRuntime
 from agentes.analista.core.workflow_models import FlowMode, WorkflowCreateRequest
 from agentes.analista.memory.repositorio import RepositorioHU
@@ -21,8 +21,8 @@ from agentes.metricas.registro_consumo import (
 from agentes.metricas.repositorio_consumo import RepositorioConsumo
 
 
-def _caido() -> OpenCodeClientError:
-    return OpenCodeClientError("OPENCODE_UNAVAILABLE", "detalle privado", retryable=True)
+def _caido() -> ModeloError:
+    return ModeloError("MODEL_SERVICE_UNAVAILABLE", "detalle privado", retryable=True)
 
 
 @pytest.fixture()
@@ -70,24 +70,24 @@ async def test_se_rinde_tras_tres_reintentos_y_deja_marcado_el_agente(esperas, t
     async def agente():
         raise _caido()
 
-    with pytest.raises(OpenCodeClientError) as error:
+    with pytest.raises(ModeloError) as error:
         await reintento.con_reintento("asesor_tecnico", agente)
     assert esperas == [2.0, 4.0, 8.0]
     assert (error.value.agente_fallido, error.value.intentos_agente) == ("asesor_tecnico", 4)
     turno = turnos[0][0]
-    assert (turno.exitoso, turno.intentos, turno.codigo_error) == (False, 4, "OPENCODE_UNAVAILABLE")
+    assert (turno.exitoso, turno.intentos, turno.codigo_error) == (False, 4, "MODEL_SERVICE_UNAVAILABLE")
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("codigo", ["OPENCODE_AUTH_FAILED", "MODEL_UNAVAILABLE", "AGENT_OUTPUT_INVALID"])
+@pytest.mark.parametrize("codigo", ["MODEL_AUTH_FAILED", "MODEL_UNAVAILABLE", "AGENT_OUTPUT_INVALID"])
 async def test_lo_que_no_se_arregla_solo_no_se_reintenta(esperas, codigo):
     llamadas = []
 
     async def agente():
         llamadas.append(1)
-        raise OpenCodeClientError(codigo, "x", retryable=True)
+        raise ModeloError(codigo, "x", retryable=True)
 
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         await reintento.con_reintento("analista", agente)
     assert llamadas == [1] and esperas == []
 
@@ -95,8 +95,8 @@ async def test_lo_que_no_se_arregla_solo_no_se_reintenta(esperas, codigo):
 def test_cuota_solo_se_espera_si_vuelve_en_un_minuto_o_menos(monkeypatch):
     monkeypatch.setattr(reintento, "_azar", lambda a, _b: a)
     ahora = datetime(2030, 1, 1, 12, 0, tzinfo=UTC)
-    pronto = OpenCodeClientError("OPENCODE_RATE_LIMITED", "x", retryable=True, retry_at=ahora + timedelta(seconds=40))
-    tarde = OpenCodeClientError("OPENCODE_RATE_LIMITED", "x", retryable=True, retry_at=ahora + timedelta(minutes=25))
+    pronto = ModeloError("MODEL_RATE_LIMITED", "x", retryable=True, retry_at=ahora + timedelta(seconds=40))
+    tarde = ModeloError("MODEL_RATE_LIMITED", "x", retryable=True, retry_at=ahora + timedelta(minutes=25))
     decision = reintento.decidir(pronto, 0, ahora=ahora)
     assert decision.reintentar and decision.espera == pytest.approx(41.0)
     assert reintento.decidir(tarde, 0, ahora=ahora).reintentar is False
@@ -111,15 +111,15 @@ async def test_no_empieza_un_reintento_que_pasa_el_tiempo_maximo(esperas, monkey
     async def agente():
         raise _caido()
 
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         await reintento.con_reintento("analista", agente)
     assert esperas == []
 
 
 def test_la_api_devuelve_cuando_vuelve_la_cuota():
     vuelve = datetime(2030, 1, 1, 12, 25, tzinfo=UTC)
-    error = _translate_runtime_error(OpenCodeClientError("OPENCODE_RATE_LIMITED", "privado", retryable=True, retry_at=vuelve))
-    assert (error.code, error.status_code, error.retry_at) == (ErrorCode.OPENCODE_RATE_LIMITED, 503, vuelve)
+    error = _translate_runtime_error(ModeloError("MODEL_RATE_LIMITED", "privado", retryable=True, retry_at=vuelve))
+    assert (error.code, error.status_code, error.retry_at) == (ErrorCode.MODEL_RATE_LIMITED, 503, vuelve)
     assert "privado" not in error.message
 
 
@@ -134,9 +134,9 @@ def test_el_aviso_dice_que_agente_fallo_por_que_y_cuando_vuelve_la_cuota(monkeyp
     assert "privado" not in texto
 
     ahora = datetime(2030, 1, 1, 21, 0, tzinfo=UTC)
-    cuota = OpenCodeClientError("OPENCODE_RATE_LIMITED", "x", retry_at=ahora + timedelta(minutes=40))
+    cuota = ModeloError("MODEL_RATE_LIMITED", "x", retry_at=ahora + timedelta(minutes=40))
     assert "La cuota vuelve a las 3:40 p. m." in detalle_fallo(cuota, agente="analista", ahora=ahora)
-    assert "Avise a quien administra" in detalle_fallo(OpenCodeClientError("OPENCODE_AUTH_FAILED", "x"), agente="analista")
+    assert "Avise a quien administra" in detalle_fallo(ModeloError("MODEL_AUTH_FAILED", "x"), agente="analista")
 
 
 def test_una_respuesta_equivocada_de_la_persona_no_es_un_fallo_del_agente():
@@ -169,14 +169,14 @@ async def test_el_creador_recibe_un_solo_aviso_y_se_cierra_cuando_el_flujo_vuelv
     runtime = WorkflowRuntime(analyst=analista, advisor=asesor, persistencia=repositorio)
     pedido = WorkflowCreateRequest(mode=FlowMode.PRE_GROOMING, requirement="Consultar saldos", titulo="Consulta de saldos",
                                    creado_por="Ana", creado_por_usuario="u-ana")
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         await runtime.execute(pedido)
     [aviso] = repositorio.listar_aviso("u-ana")
     assert (aviso["tipo"], aviso["titulo"], aviso["leido"]) == ("fallo", "Consulta de saldos", False)
     assert aviso["detalle"].startswith("Agente Analista no pudo terminar")
     flujo = aviso["workflow_id"]
 
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         await runtime.reintentar(flujo)
     assert len(repositorio.listar_aviso("u-ana")) == 1  # no se repite mientras no lo lea
 
@@ -193,7 +193,7 @@ async def test_fiabilidad_por_agente_en_el_panel(tmp_path):
     contexto = ContextoConsumo(workflow_id="w1", historia_id="w1", modo="creacion")
     for turno in (
         TurnoAgente("analista", True, 1, 30_000), TurnoAgente("analista", True, 2, 50_000),
-        TurnoAgente("analista", False, 4, 120_000, "OPENCODE_UNAVAILABLE"), TurnoAgente("redactor_revisor", True, 1, 20_000),
+        TurnoAgente("analista", False, 4, 120_000, "MODEL_SERVICE_UNAVAILABLE"), TurnoAgente("redactor_revisor", True, 1, 20_000),
     ):
         await servicio.registrar_turno(turno, contexto)
     fiabilidad = {item["agente"]: item for item in servicio.panel("todo")["fiabilidad"]}

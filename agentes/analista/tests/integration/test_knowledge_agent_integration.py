@@ -127,7 +127,7 @@ async def test_redactor_plans_and_gets_its_evidence_only_through_its_mcp_server(
         json.dumps({"consultas": [{"herramienta": "consultar_estandares", "consulta": "criterios observables"}]}),
         json.dumps({"requires_correction": False, "observations": []}),
     ]
-    monkeypatch.setattr(redactor_revisor, "OpenCodeClient", _fake_opencode(AgentId.WRITER_REVIEWER, queue, prompts))
+    monkeypatch.setattr(redactor_revisor, "AzureOpenAIService", _fake_opencode(AgentId.WRITER_REVIEWER, queue, prompts))
     retriever = RetrieverSpy()
 
     async def analyst(_state):
@@ -185,7 +185,7 @@ async def test_change_manager_reads_only_approved_namespaces_through_its_mcp_ser
         ], "consultar_asesor": False}),
         json.dumps(_RECOMMENDATION),
     ]
-    monkeypatch.setattr(change_manager, "OpenCodeClient", _fake_opencode(AgentId.CHANGE_MANAGER, queue, prompts))
+    monkeypatch.setattr(change_manager, "AzureOpenAIService", _fake_opencode(AgentId.CHANGE_MANAGER, queue, prompts))
     retriever = RetrieverSpy()
     runtime = WorkflowRuntime(repository=_approved_repository(), knowledge_retriever=retriever)
     result = await runtime.execute(WorkflowCreateRequest(
@@ -219,7 +219,7 @@ async def test_change_manager_decides_to_consult_the_technical_advisor(monkeypat
                     "consultar_asesor": True, "pregunta_asesor": "¿Qué módulos toca mostrar movimientos?"}),
         json.dumps(_RECOMMENDATION),
     ]
-    monkeypatch.setattr(change_manager, "OpenCodeClient", _fake_opencode(AgentId.CHANGE_MANAGER, queue, prompts))
+    monkeypatch.setattr(change_manager, "AzureOpenAIService", _fake_opencode(AgentId.CHANGE_MANAGER, queue, prompts))
     manager = change_manager.GestorCambiosService(consultor_asesor=advisor)
 
     recommendation = await manager.evaluate(

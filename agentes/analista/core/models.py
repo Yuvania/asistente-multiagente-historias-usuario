@@ -8,7 +8,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator, model_validator
 
-from agentes.analista.core.opencode_compat import is_supported_opencode_version
 
 
 # Escalado por baja confianza (ver agentes/analista/core/confianza.py): lo que se le pide a cada agente.
@@ -104,10 +103,10 @@ class ErrorCode(StrEnum):
     TURN_INVALIDATED = "TURN_INVALIDATED"
     REQUEST_ID_CONFLICT = "REQUEST_ID_CONFLICT"
     AGENT_OUTPUT_INVALID = "AGENT_OUTPUT_INVALID"
-    OPENCODE_UNAVAILABLE = "OPENCODE_UNAVAILABLE"
-    OPENCODE_AUTH_FAILED = "OPENCODE_AUTH_FAILED"
-    OPENCODE_RATE_LIMITED = "OPENCODE_RATE_LIMITED"
-    OPENCODE_INCOMPATIBLE = "OPENCODE_INCOMPATIBLE"
+    MODEL_SERVICE_UNAVAILABLE = "MODEL_SERVICE_UNAVAILABLE"
+    MODEL_AUTH_FAILED = "MODEL_AUTH_FAILED"
+    MODEL_RATE_LIMITED = "MODEL_RATE_LIMITED"
+    MODEL_INCOMPATIBLE = "MODEL_INCOMPATIBLE"
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MCP_UNAVAILABLE = "MCP_UNAVAILABLE"
     PROMPT_INVALID = "PROMPT_INVALID"
@@ -334,11 +333,13 @@ class ErrorResponse(ContractModel):
     error: ErrorDetail
 
 
-class OpenCodeCheck(ContractModel):
+class ModeloCheck(ContractModel):
+    """Azure OpenAI: configuración del modelo (no se llama al modelo en cada consulta de salud)."""
+
     status: CheckStatus
     version: str | None = Field(default=None, max_length=40)
     agent: str | None = Field(default=None, max_length=80)
-    configured_provider_id: str = Field(default="opencode", max_length=80)
+    configured_provider_id: str = Field(default="azure", max_length=80)
     configured_model_id: str | None = Field(default=None, max_length=160)
     selected_provider_id: str | None = Field(default=None, max_length=80)
     selected_model_id: str | None = Field(default=None, max_length=160)
@@ -361,22 +362,23 @@ class McpCheck(ContractModel):
         return self
 
 
-class LangfuseCheck(ContractModel):
+class ObservabilidadCheck(ContractModel):
+    """Trazas en Application Insights: «disabled» sin APPLICATIONINSIGHTS_CONNECTION_STRING."""
+
     status: CheckStatus
 
 
 class AlmacenamientoCheck(ContractModel):
-    """Documentos de la HU: «disabled» si faltan las variables ALMACENAMIENTO_*. No se consulta al proveedor:
-    cada consulta de salud gastaría una transacción del plan gratuito."""
+    """Documentos de la HU: «disabled» si faltan las variables AZURE_STORAGE_*. No se consulta al proveedor:
+    cada consulta de salud costaría una transacción."""
 
     status: CheckStatus
 
 
 class HealthChecks(ContractModel):
-    opencode: OpenCodeCheck
+    modelo: ModeloCheck
     mcp: McpCheck
-    langfuse: LangfuseCheck
-    app_insights: LangfuseCheck = LangfuseCheck(status=CheckStatus.DISABLED)
+    app_insights: ObservabilidadCheck = ObservabilidadCheck(status=CheckStatus.DISABLED)
     almacenamiento: AlmacenamientoCheck = AlmacenamientoCheck(status=CheckStatus.DISABLED)
 
 
@@ -394,15 +396,14 @@ class HealthResponse(ContractModel):
     @model_validator(mode="after")
     def validate_ready_state(self) -> "HealthResponse":
         if self.status == HealthStatus.READY and (
-            self.checks.opencode.status != CheckStatus.OK
-            or not is_supported_opencode_version(self.checks.opencode.version)
-            or self.checks.opencode.agent != "analista"
+            self.checks.modelo.status != CheckStatus.OK
+            or self.checks.modelo.agent != "analista"
         ):
-            raise ValueError("Health ready requiere una versión compatible de OpenCode/API v2 y el agente analista")
+            raise ValueError("Health ready requiere el modelo configurado y el agente analista")
         if self.status == HealthStatus.READY and self.checks.mcp.status != CheckStatus.OK:
             raise ValueError("Health ready requiere MCP verificado")
-        if self.status == HealthStatus.READY and self.checks.langfuse.status != CheckStatus.OK:
-            raise ValueError("Health ready requiere Langfuse verificado")
+        if self.status == HealthStatus.READY and self.checks.app_insights.status != CheckStatus.OK:
+            raise ValueError("Health ready requiere Application Insights verificado")
         if self.status == HealthStatus.READY and self.restart_required:
             raise ValueError("Health ready no puede requerir reinicio")
         return self
@@ -465,7 +466,7 @@ class TurnRecord(ContractModel):
     started_at: datetime | None = None
     completed_at: datetime | None = None
     duration_ms: int | None = Field(default=None, ge=0)
-    opencode_session_id: str | None = Field(default=None, repr=False)
+    sesion_modelo_id: str | None = Field(default=None, repr=False)
     trace_id: str | None = Field(default=None, repr=False)
     tool_results: list[ToolExecution] = Field(default_factory=list, max_length=4)
     analysis: Analysis | None = None

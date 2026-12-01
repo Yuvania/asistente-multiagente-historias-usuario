@@ -7,7 +7,6 @@ DEFINICION = DefinicionAgente(
     nombre="Asesor Técnico",
     orden=20,
     descripcion="Análisis técnico basado en evidencia recuperada de fuentes permitidas.",
-    modo_opencode="subagent",
     propiedad=PropiedadAgente(
         autonomia="Decide qué buscar en el repositorio de código y qué archivos abrir (hasta tres rondas).",
         razonamiento="Identifica módulos, dependencias y riesgos, y los explica en lenguaje de negocio.",

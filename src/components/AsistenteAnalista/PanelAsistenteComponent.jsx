@@ -126,11 +126,11 @@ export function PanelAsistenteComponent({
   const characters = codepointLength(draft);
   const healthStatus = typeof health === 'string' ? health : health?.status;
   const backendStatus = backendConnection || (health ? 'connected' : 'checking');
-  const opencodeStatus = typeof health === 'object' ? health?.checks?.opencode?.status : null;
+  const modeloStatus = typeof health === 'object' ? health?.checks?.modelo?.status : null;
   const serviceUnavailable = backendStatus === 'disconnected'
     || !healthStatus
     || healthStatus === 'unavailable'
-    || opencodeStatus === 'unavailable';
+    || modeloStatus === 'unavailable';
   const generationLabel = {
     unverified: 'Generación del modelo sin verificar',
     available: 'Generación confirmada en el último envío',
@@ -208,8 +208,8 @@ export function PanelAsistenteComponent({
           <p className={`analyst-chat-panel__health analyst-chat-panel__health--${backendStatus}`} role="status">
             {backendStatus === 'connected' ? 'Backend conectado' : backendStatus === 'disconnected' ? 'Backend desconectado' : 'Comprobando backend…'}
           </p>
-          <p className={`analyst-chat-panel__health analyst-chat-panel__health--${opencodeStatus === 'ok' ? 'connected' : opencodeStatus === 'unavailable' ? 'unavailable' : 'checking'}`}>
-            {opencodeStatus === 'ok' ? 'OpenCode Server conectado' : opencodeStatus === 'unavailable' ? 'OpenCode Server desconectado' : 'OpenCode Server sin verificar'}
+          <p className={`analyst-chat-panel__health analyst-chat-panel__health--${modeloStatus === 'ok' ? 'connected' : modeloStatus === 'unavailable' ? 'unavailable' : 'checking'}`}>
+            {modeloStatus === 'ok' ? 'Modelo conectado' : modeloStatus === 'unavailable' ? 'Modelo desconectado' : 'Modelo sin verificar'}
           </p>
           <p className={`analyst-chat-panel__health analyst-chat-panel__health--${generationStatus}`}>
             {generationLabel}
@@ -264,7 +264,7 @@ export function PanelAsistenteComponent({
               </div>
               {message.status === 'failed' && (
                 <div className="analyst-chat-message__failure">
-                  {message.errorCode === 'OPENCODE_RATE_LIMITED'
+                  {message.errorCode === 'MODEL_RATE_LIMITED'
                     ? <QuotaRecoveryNotice retryAt={message.retryAt} />
                     : <p role="status">No se obtuvo respuesta: {message.error}</p>}
                   <button type="button" onClick={() => onRetry?.(message.id)} disabled={isProcessing || backendStatus === 'disconnected'}>
@@ -321,7 +321,7 @@ export function PanelAsistenteComponent({
         </div>
         {serviceUnavailable && (
           <div className="analyst-chat-composer__hint">
-            <span>{backendStatus === 'disconnected' ? 'No se puede conectar con FastAPI.' : opencodeStatus === 'unavailable' ? 'OpenCode Server no está conectado.' : 'El servicio del agente no está listo.'} Comprueba su estado antes de enviar.</span>
+            <span>{backendStatus === 'disconnected' ? 'No se puede conectar con FastAPI.' : modeloStatus === 'unavailable' ? 'El modelo no está disponible.' : 'El servicio del agente no está listo.'} Comprueba su estado antes de enviar.</span>
             <button type="button" onClick={onRefreshHealth}>Reintentar conexión</button>
           </div>
         )}

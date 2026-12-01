@@ -123,13 +123,13 @@ async def test_failure_is_cached_but_never_added_to_context():
     conversation = await state.create()
     request_id = uuid4()
     start = await state.begin_turn(conversation.conversation_id, request_id, "falla")
-    error = ErrorDetail(code=ErrorCode.OPENCODE_UNAVAILABLE, message="Servicio no disponible.", retryable=True)
+    error = ErrorDetail(code=ErrorCode.MODEL_SERVICE_UNAVAILABLE, message="Servicio no disponible.", retryable=True)
     await state.fail_turn(conversation.conversation_id, start.turn.turn_id, start.generation, error)
 
     replay = await state.begin_turn(conversation.conversation_id, request_id, "falla")
     current = await state.get(conversation.conversation_id)
     assert replay.replayed is True
-    assert replay.error is not None and replay.error.code == ErrorCode.OPENCODE_UNAVAILABLE
+    assert replay.error is not None and replay.error.code == ErrorCode.MODEL_SERVICE_UNAVAILABLE
     assert current.context_turns == []
 
 

@@ -292,7 +292,7 @@ describe('AnalystChat shell', () => {
     const user = userEvent.setup();
     analystApi.sendMessage
       .mockRejectedValueOnce({
-        code: 'OPENCODE_RATE_LIMITED',
+        code: 'MODEL_RATE_LIMITED',
         status: 429,
         retryable: true,
         retryAt: new Date(Date.now() + 60_000).toISOString(),
@@ -347,26 +347,26 @@ describe('AnalystChat shell', () => {
     analystApi.getHealth.mockResolvedValue({
       status: 'ready',
       timeout_seconds: 90,
-      checks: { opencode: { status: 'ok' }, mcp: { status: 'ok' }, langfuse: { status: 'ok' } },
+      checks: { modelo: { status: 'ok' }, mcp: { status: 'ok' }, app_insights: { status: 'ok' } },
     });
     renderAt('/');
 
     await user.click(await screen.findByRole('button', { name: /abrir chat del agente analista/i }));
     expect(await screen.findByText('Backend conectado')).toBeInTheDocument();
-    expect(screen.getByText('OpenCode Server conectado')).toBeInTheDocument();
+    expect(screen.getByText('Modelo conectado')).toBeInTheDocument();
     expect(screen.getByText('Generación del modelo sin verificar')).toBeInTheDocument();
   });
 
-  it('distinguishes an OpenCode server outage from a connected backend', () => {
+  it('distinguishes a model outage from a connected backend', () => {
     render(<PanelAsistenteComponent
       open
       messages={[]}
       draft="Consulta"
       backendConnection="connected"
-      health={{ status: 'unavailable', checks: { opencode: { status: 'unavailable' } } }}
+      health={{ status: 'unavailable', checks: { modelo: { status: 'unavailable' } } }}
     />);
     expect(screen.getByText('Backend conectado')).toBeInTheDocument();
-    expect(screen.getByText('OpenCode Server desconectado')).toBeInTheDocument();
+    expect(screen.getByText('Modelo desconectado')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /escribe tu requerimiento/i })).toBeDisabled();
   });
 
@@ -378,7 +378,7 @@ describe('AnalystChat shell', () => {
     render(<PanelAsistenteComponent
       open
       messages={[]}
-      health={{ status: 'ready', timeout_seconds: 90, checks: { opencode: { status: 'ok' } } }}
+      health={{ status: 'ready', timeout_seconds: 90, checks: { modelo: { status: 'ok' } } }}
       backendConnection="connected"
       generationStatus={generationStatus}
     />);

@@ -7,7 +7,6 @@ DEFINICION = DefinicionAgente(
     nombre="Agente de Pruebas",
     orden=50,
     descripcion="Diagnostica las pruebas de Playwright que fallan, con un navegador por Playwright MCP; no cambia nada.",
-    modo_opencode="subagent",
     propiedad=PropiedadAgente(
         autonomia="Decide qué pantallas abrir y qué revisar (página, consola y llamadas a la API) para confirmar la causa.",
         razonamiento="Compara lo que la prueba esperaba con lo que ve en la aplicación y clasifica el fallo.",

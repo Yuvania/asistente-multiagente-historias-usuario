@@ -132,7 +132,7 @@ def test_json_markdown_and_python_injection_are_untrusted_data_and_never_execute
     assert glossary.sources[0].content_untrusted is True
     assert [item.text for item in code.sources] == [python_payload, MALICIOUS_MARKDOWN]
     assert all(item.content_untrusted is True for item in code.sources)
-    assert all(item.backend == "pinecone" for item in [*glossary.sources, *code.sources])
+    assert all(item.backend == "azure" for item in [*glossary.sources, *code.sources])
     assert not marker.exists()
 
 

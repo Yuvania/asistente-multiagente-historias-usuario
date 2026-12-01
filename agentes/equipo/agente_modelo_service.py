@@ -1,14 +1,14 @@
-"""Clase base de los agentes que responden con OpenCode (patrón Template Method).
+"""Clase base de los agentes que responden con el modelo de Azure OpenAI (patrón Template Method).
 
 El ciclo es el mismo para todos y se escribe una sola vez aquí:
 
-1. cargar el prompt del agente y abrir el cliente de OpenCode con su plazo;
-2. verificar la versión de OpenCode, el agente configurado y elegir el modelo;
+1. cargar el prompt del agente y abrir el cliente del modelo con su plazo;
+2. verificar el agente configurado y elegir el modelo;
 3. abrir una sesión y ejecutar el ciclo planificar → consultar por MCP (evidencia del agente);
 4. armar el mensaje final, enviarlo y esperar la respuesta;
 5. interpretar la salida y, si no cumple el contrato, pedir una corrección en la misma sesión (una vez).
 
-Model router: si el agente declara ``nivel_modelo="liviano"`` y está configurado ``OPENCODE_MODELO_LIVIANO_ID``,
+Model router: si el agente declara ``nivel_modelo="liviano"`` y está configurado ``AZURE_OPENAI_MODELO_LIVIANO``,
 el turno corre con el modelo liviano; si falla (salida inválida, modelo no disponible, cuota de ese modelo), se
 repite una vez con el principal. El tope de gasto, la clave inválida y el tiempo agotado no se escalan.
 
@@ -26,16 +26,15 @@ from typing import Any, ClassVar, Generic, TypeVar
 from agentes.analista.core.agent_registry import AgentId, get_agent_spec
 from agentes.analista.core.ciclo_agente import ConsultorAsesor, ResultadoCiclo, ejecutar_ciclo, pedir_reparacion
 from agentes.analista.core.ejecutor_mcp import SesionMCP
-from agentes.analista.core.motor_modelo import cliente_modelo, es_motor_azure
-from agentes.analista.core.opencode_client import NIVEL_LIVIANO, NIVEL_PRINCIPAL, OpenCodeClient, OpenCodeClientError
-from agentes.analista.core.opencode_compat import is_supported_opencode_version
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
+from agentes.analista.core.configuracion_modelo import NIVEL_LIVIANO, NIVEL_PRINCIPAL, ModeloError
 from agentes.analista.core.prompt_loader import PromptLoadError
 from agentes.equipo import obtener_definicion
 
 logger = logging.getLogger(__name__)
 
 # Errores que no se arreglan cambiando de modelo: no se escalan al principal.
-CODIGO_SIN_ESCALAR = frozenset({"PRESUPUESTO_AGOTADO", "OPENCODE_AUTH_FAILED", "TURN_TIMEOUT"})
+CODIGO_SIN_ESCALAR = frozenset({"PRESUPUESTO_AGOTADO", "MODEL_AUTH_FAILED", "TURN_TIMEOUT"})
 
 _Salida = TypeVar("_Salida")
 
@@ -63,7 +62,7 @@ class Turno:
 ConsultaPropia = Callable[[Turno], Awaitable[Any]]
 
 
-class AgenteOpenCodeService(Generic[_Salida]):
+class AgenteModeloService(Generic[_Salida]):
     """Base de un agente: las subclases definen ``agente`` y ``titulo_sesion`` y llaman a ``_ejecutar_turno``."""
 
     agente: ClassVar[AgentId]
@@ -75,7 +74,7 @@ class AgenteOpenCodeService(Generic[_Salida]):
 
     def __init__(self, client_factory: Any | None = None, *, sesion_mcp_factory: Any | None = None) -> None:
         # Se resuelven al crear el servicio para que las pruebas puedan inyectar dobles sin credenciales.
-        self._client_factory = client_factory or cliente_modelo(OpenCodeClient)
+        self._client_factory = client_factory or AzureOpenAIService
         self._sesion_mcp_factory = sesion_mcp_factory or SesionMCP
 
     @property
@@ -99,7 +98,7 @@ class AgenteOpenCodeService(Generic[_Salida]):
             return await self._turno_con_modelo(NIVEL_PRINCIPAL, **datos)
         try:
             return await self._turno_con_modelo(NIVEL_LIVIANO, **datos)
-        except (OpenCodeClientError, SalidaAgenteInvalidaError) as exc:
+        except (ModeloError, SalidaAgenteInvalidaError) as exc:
             codigo = getattr(exc, "code", "SALIDA_INVALIDA")
             if codigo in CODIGO_SIN_ESCALAR or getattr(exc, "sin_liviano", False):
                 raise
@@ -127,9 +126,6 @@ class AgenteOpenCodeService(Generic[_Salida]):
             async with self._client_factory(prompt=prompt, agent_id=self.agente) as client:
                 deadline = asyncio.get_running_loop().time() + client.settings.turn_timeout_seconds
                 client.set_deadline(deadline)
-                server = await client.server_info()
-                if not es_motor_azure(client) and not is_supported_opencode_version(server.get("version")):
-                    raise OpenCodeClientError("OPENCODE_INCOMPATIBLE", "La versión de OpenCode no es compatible.")
                 agent = await client.verify_agent(self.agente)
                 if efectivo == NIVEL_LIVIANO and not getattr(client, "hay_modelo_liviano", False):
                     # Sin modelo liviano configurado, el router no actúa: es el turno normal con el principal.
@@ -163,7 +159,7 @@ class AgenteOpenCodeService(Generic[_Salida]):
                         if corregido is None:
                             raise
             return interpretar(corregido, turno)
-        except (OpenCodeClientError, SalidaAgenteInvalidaError) as exc:
+        except (ModeloError, SalidaAgenteInvalidaError) as exc:
             if efectivo == NIVEL_PRINCIPAL:
                 exc.sin_liviano = True  # ya corrió con el principal: el router no tiene a dónde escalar
             raise

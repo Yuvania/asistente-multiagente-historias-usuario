@@ -11,7 +11,7 @@ from agentes.equipo.analista import analista_service as orchestrator
 from agentes.analista.core.ciclo_agente import ResultadoCiclo
 from agentes.analista.core.conversation_store import ConversationStore
 from agentes.analista.core.models import SendMessageRequest
-from agentes.analista.core.opencode_client import OpenCodeSettings
+from agentes.analista.core.configuracion_modelo import ConfiguracionAgente
 
 
 @pytest.mark.asyncio
@@ -58,9 +58,9 @@ async def test_total_turn_deadline_fails_turn_and_cleans_open_code_session(monke
             await asyncio.Event().wait()
 
     monkeypatch.setattr(orchestrator, "_ejecutar_ciclo", isolated_tools)
-    monkeypatch.setattr(orchestrator, "OpenCodeClient", SlowOpenCodeClient)
+    monkeypatch.setattr(orchestrator, "AzureOpenAIService", SlowOpenCodeClient)
     monkeypatch.setattr(
-        OpenCodeSettings, "from_environment", classmethod(lambda _cls: SimpleNamespace(turn_timeout_seconds=0.03))
+        ConfiguracionAgente, "from_environment", classmethod(lambda _cls: SimpleNamespace(turn_timeout_seconds=0.03))
     )
     store = ConversationStore(prompt_version="1.0.0", prompt_hash="a" * 64)
     conversation = await store.create()
@@ -123,10 +123,10 @@ async def test_deadline_expiring_during_response_normalization_does_not_commit(m
         return original_normalizer(*args, **kwargs)
 
     monkeypatch.setattr(orchestrator, "_ejecutar_ciclo", isolated_tools)
-    monkeypatch.setattr(orchestrator, "OpenCodeClient", FastOpenCodeClient)
+    monkeypatch.setattr(orchestrator, "AzureOpenAIService", FastOpenCodeClient)
     monkeypatch.setattr(orchestrator, "_to_response", slow_normalizer)
     monkeypatch.setattr(
-        OpenCodeSettings, "from_environment", classmethod(lambda _cls: SimpleNamespace(turn_timeout_seconds=0.03))
+        ConfiguracionAgente, "from_environment", classmethod(lambda _cls: SimpleNamespace(turn_timeout_seconds=0.03))
     )
     store = ConversationStore(prompt_version="1.0.0", prompt_hash="a" * 64)
     conversation = await store.create()

@@ -1,6 +1,6 @@
 """Almacenamiento de documentos en Azure Blob Storage (API REST con clave compartida, sin SDK adicional).
 
-Variables de entorno (se usan cuando ``ALMACENAMIENTO_PROVEEDOR=azure``):
+Variables de entorno:
 
 - ``AZURE_STORAGE_ACCOUNT``: nombre de la cuenta de almacenamiento.
 - ``AZURE_STORAGE_KEY``: una de sus dos claves de acceso (key1 o key2).
@@ -8,7 +8,7 @@ Variables de entorno (se usan cuando ``ALMACENAMIENTO_PROVEEDOR=azure``):
   guardar el primer archivo.
 
 El navegador nunca habla con Azure: todo pasa por el backend, que valida la sesión y la acción. Con el versionado de
-blobs y la eliminación temporal activados en la cuenta, un archivo eliminado queda recuperable, igual que en B2.
+blobs y la eliminación temporal activados en la cuenta, un archivo eliminado queda recuperable.
 """
 from __future__ import annotations
 

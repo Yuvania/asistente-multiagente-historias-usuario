@@ -1,6 +1,6 @@
 """Kill-switch financiero: tope de gasto por historia y por mes.
 
-Antes de cada llamada al modelo, ``OpenCodeClient.submit_prompt`` llama a ``verificar_presupuesto`` (ver
+Antes de cada llamada al modelo, ``AzureOpenAIService.submit_prompt`` llama a ``verificar_presupuesto`` (ver
 ``registro_consumo``), que consulta a este servicio. Si el flujo (la creación o el cambio de una HU) o el mes
 alcanzaron su tope, la llamada no se hace: el flujo se congela con el error ``PRESUPUESTO_AGOTADO``, no se
 reintenta solo y le llega el aviso «Falló un agente» a quien creó la historia, que puede terminarla en modo
@@ -9,11 +9,11 @@ manual. Es la supervisión humana por excepción.
 Topes (variables de entorno, en dólares; ``0`` lo desactiva):
 
 - ``PRESUPUESTO_HISTORIA_USD`` (0,50 por defecto): lo máximo que puede gastar una creación o un cambio de HU.
-- ``PRESUPUESTO_MENSUAL_USD`` (60 por defecto, el uso mensual que incluye OpenCode Go): lo máximo del mes
+- ``PRESUPUESTO_MENSUAL_USD`` (60 por defecto): lo máximo del mes
   calendario, en la hora local (``ZONA_HORARIA``).
 
-Este tope es la segunda barrera. La primera, la que garantiza que no se pague más que la suscripción, está en la
-consola de OpenCode: «Use balance» apagado y sin créditos de Zen.
+Con Azure OpenAI son dólares reales. Conviene además un presupuesto con alerta en la suscripción de Azure
+(Administración de costos), como segunda barrera.
 """
 from __future__ import annotations
 

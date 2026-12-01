@@ -20,8 +20,8 @@ from agentes.analista.core.models import (
     ResetResponse,
     SendMessageRequest,
 )
-from agentes.analista.core.motor_modelo import cliente_modelo
-from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeClientError
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
+from agentes.analista.core.configuracion_modelo import ModeloError
 from agentes.equipo.analista.analista_service import OrchestrationError, run_turn
 from agentes.analista.core.prompt_loader import PromptLoadError, load_prompt
 
@@ -48,21 +48,21 @@ async def _active_session(store: ConversationStore, conversation_id: UUID, turn_
     except StoreError:
         return None
     turn = next((item for item in record.request_cache.values() if item.turn_id == turn_id), None)
-    return turn.opencode_session_id if turn else None
+    return turn.sesion_modelo_id if turn else None
 
 
 async def _stop_session(session_id: str | None) -> None:
     if not session_id:
         return
     try:
-        async with cliente_modelo(OpenCodeClient)() as client:
+        async with AzureOpenAIService() as client:
             try:
                 await client.interrupt(session_id)
-            except OpenCodeClientError:
+            except ModeloError:
                 pass
             await client.delete_session(session_id)
-    except OpenCodeClientError as exc:
-        logger.warning("opencode_cleanup_failed", extra={"event": "opencode_cleanup_failed", "error_code": exc.code})
+    except ModeloError as exc:
+        logger.warning("sesion_modelo_cierre_fallido", extra={"event": "sesion_modelo_cierre_fallido", "error_code": exc.code})
 
 
 @router.post("/conversaciones", response_model=CreateConversationResponse, status_code=status.HTTP_201_CREATED,

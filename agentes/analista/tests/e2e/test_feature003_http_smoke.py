@@ -30,8 +30,8 @@ SYNTHETIC_REQUEST = "Consultar vigencia de póliza ficticia TEST-003"
 SYNTHETIC_CHANGE = "Agregar la fecha de vencimiento al resumen"
 
 
-class SyntheticOpenCode:
-    """Return deterministic synthetic model outputs at the external OpenCode boundary."""
+class SyntheticModel:
+    """Return deterministic synthetic model outputs at the external model boundary."""
     analyst_failures_left = 0
 
     def __init__(self, *, prompt=None, agent_id=AgentId.ANALYST):
@@ -39,7 +39,7 @@ class SyntheticOpenCode:
         self.agent_id = AgentId(agent_id)
         self.prompt = ""
         self.settings = type("Settings", (), {"turn_timeout_seconds": 10})()
-        self.calls = SyntheticOpenCode.calls
+        self.calls = SyntheticModel.calls
 
     async def __aenter__(self):
         return self
@@ -50,15 +50,12 @@ class SyntheticOpenCode:
     def set_deadline(self, _deadline):
         return None
 
-    async def server_info(self):
-        self.calls.append(self.agent_id.value)
-        if self.agent_id == AgentId.ANALYST and SyntheticOpenCode.analyst_failures_left > 0:
-            SyntheticOpenCode.analyst_failures_left -= 1
-            from agentes.analista.core.opencode_client import OpenCodeClientError
-            raise OpenCodeClientError(ErrorCode.TURN_TIMEOUT.value, "private synthetic timeout", retryable=True)
-        return {"version": "2.0.27"}
-
     async def verify_agent(self, agent):
+        self.calls.append(self.agent_id.value)
+        if self.agent_id == AgentId.ANALYST and SyntheticModel.analyst_failures_left > 0:
+            SyntheticModel.analyst_failures_left -= 1
+            from agentes.analista.core.configuracion_modelo import ModeloError
+            raise ModeloError(ErrorCode.TURN_TIMEOUT.value, "private synthetic timeout", retryable=True)
         assert AgentId(agent) == self.agent_id
         return {"id": self.agent_id.value}
 
@@ -126,17 +123,17 @@ class SyntheticOpenCode:
         return {"text": json.dumps(data, ensure_ascii=False), "time": {"created": 2}}
 
 
-class SyntheticPinecone:
-    """Empty retrieval result used in place of Pinecone in the isolated test."""
+class SyntheticKnowledge:
+    """Empty retrieval result used in place of Azure AI Search in the isolated test."""
 
     def search(self, *, agent_role, query, namespace, limit):
         return RetrievalResult(
             status="degraded", backend="none", namespace=namespace,
-            sources=[], error_code="PINECONE_UNAVAILABLE",
+            sources=[], error_code="AZURE_SEARCH_NO_DISPONIBLE",
         )
 
 
-def _create_app(repository: RepositorioHU, knowledge_retriever: SyntheticPinecone) -> FastAPI:
+def _create_app(repository: RepositorioHU, knowledge_retriever: SyntheticKnowledge) -> FastAPI:
     app = FastAPI()
     install_error_handlers(app)
     app.include_router(workflows.router, prefix="/api/workflows")
@@ -185,7 +182,7 @@ def _resume(client: httpx.Client, snapshot: dict, decision: dict) -> httpx.Respo
 
 
 def test_feature003_http_smoke_full_pre_post_grooming_sqlite(tmp_path, monkeypatch):
-    """Exercise real workflow agents and HTTP; only OpenCode/Pinecone/TiDB boundaries are isolated."""
+    """Exercise real workflow agents and HTTP; only model/Azure AI Search/TiDB boundaries are isolated."""
     import agentes.equipo.gestor_cambios.gestor_cambios_service as change_manager
     import agentes.equipo.analista.analista_service as orchestrator
     import agentes.equipo.redactor_revisor.redactor_revisor_service as redactor_revisor
@@ -193,14 +190,14 @@ def test_feature003_http_smoke_full_pre_post_grooming_sqlite(tmp_path, monkeypat
 
     import agentes.analista.core.reintento as reintento
 
-    SyntheticOpenCode.calls = []
+    SyntheticModel.calls = []
     # Un fallo pasajero se reintenta solo (hasta 3 veces); el primer pedido agota los 4 intentos y responde 504.
-    SyntheticOpenCode.analyst_failures_left = 1 + len(reintento.ESPERA_SEGUNDO)
+    SyntheticModel.analyst_failures_left = 1 + len(reintento.ESPERA_SEGUNDO)
     for module in (change_manager, orchestrator, redactor_revisor, technical_advisor):
-        monkeypatch.setattr(module, "OpenCodeClient", SyntheticOpenCode)
+        monkeypatch.setattr(module, "AzureOpenAIService", SyntheticModel)
 
     repository = RepositorioHU(f"sqlite:///{(tmp_path / 'feature003-smoke.sqlite').as_posix()}")
-    app = _create_app(repository, SyntheticPinecone())
+    app = _create_app(repository, SyntheticKnowledge())
 
     try:
         with _serve_http(app) as client:
@@ -283,7 +280,7 @@ def test_feature003_http_smoke_full_pre_post_grooming_sqlite(tmp_path, monkeypat
                 causa_raiz="", cambio_id=str(UUID(pending_apply["workflow_id"])),
             )
             assert len(repository.listar_cambios(story_id)) == 1
-            assert {"analista", "redactor_revisor", "asesor_tecnico", "gestor_cambios"}.issubset(SyntheticOpenCode.calls)
+            assert {"analista", "redactor_revisor", "asesor_tecnico", "gestor_cambios"}.issubset(SyntheticModel.calls)
     finally:
         repository.motor.dispose()
 

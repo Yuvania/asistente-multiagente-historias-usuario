@@ -1,7 +1,7 @@
 """Diagnostica con el Agente de Pruebas los casos fallidos de una ejecución.
 
 Lo usa el workflow ``pruebas-e2e.yml`` cuando hay fallos (dentro del contenedor de la aplicación, donde
-corre OpenCode):
+están el modelo y el MCP):
 
     python -m agentes.pruebas.diagnosticar < resumen.json > diagnostico.json
 

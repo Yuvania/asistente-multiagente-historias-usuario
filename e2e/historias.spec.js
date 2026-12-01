@@ -105,7 +105,7 @@ test('los agentes trabajan en segundo plano: avance en vivo, reintento y luego l
     { tipo: 'agente_consulta', agente: 'analista', herramientas: ['consultar_glosario', 'buscar_hu_similares'], momento: momento(2) },
     { tipo: 'agente_fin', agente: 'analista', exitoso: true, intentos: 1, duracion_ms: 41000, momento: momento(42) },
     { tipo: 'agente_inicio', agente: 'asesor_tecnico', momento: momento(43) },
-    { tipo: 'agente_reintento', agente: 'asesor_tecnico', intento: 1, de: 3, espera_ms: 2000, codigo: 'OPENCODE_UNAVAILABLE', momento: momento(50) },
+    { tipo: 'agente_reintento', agente: 'asesor_tecnico', intento: 1, de: 3, espera_ms: 2000, codigo: 'MODEL_SERVICE_UNAVAILABLE', momento: momento(50) },
   ];
   const fin = { tipo: 'fin', estado: 'listo', espera: 'business_answers', momento: momento(90) };
   await page.route('**/api/workflows**', async (route) => {

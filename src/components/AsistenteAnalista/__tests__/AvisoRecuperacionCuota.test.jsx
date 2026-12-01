@@ -12,11 +12,11 @@ function renderQuotaFailure(retryAt, onRetry = vi.fn()) {
       role: 'user',
       text: 'Consulta que debe conservarse',
       status: 'failed',
-      errorCode: 'OPENCODE_RATE_LIMITED',
+      errorCode: 'MODEL_RATE_LIMITED',
       retryAt,
     }]}
     onRetry={onRetry}
-    health={{ status: 'ready', checks: { opencode: { status: 'ok' } } }}
+    health={{ status: 'ready', checks: { modelo: { status: 'ok' } } }}
     backendConnection="connected"
   />);
   return onRetry;
@@ -28,7 +28,7 @@ describe('quota recovery notice lifecycle', () => {
     vi.useRealTimers();
   });
 
-  it('shows only the explicit fallback when OpenCode provides no valid recovery time', () => {
+  it('shows only the explicit fallback when the provider gives no valid recovery time', () => {
     renderQuotaFailure(undefined);
     expect(screen.getByText(QUOTA_RECOVERY_UNKNOWN)).toBeInTheDocument();
     expect(screen.queryByText(/dentro de/)).not.toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('quota recovery notice lifecycle', () => {
     expect(vi.getTimerCount()).toBe(1);
 
     act(() => vi.advanceTimersByTime(59_000));
-    expect(screen.getByText(/El tiempo de recuperación informado por OpenCode ya se cumpl/)).toBeInTheDocument();
+    expect(screen.getByText(/El tiempo de recuperación informado por el proveedor ya se cumpl/)).toBeInTheDocument();
     expect(onRetry).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
 
@@ -67,10 +67,10 @@ describe('quota recovery notice lifecycle', () => {
         role: 'user',
         text: 'Consulta',
         status: 'failed',
-        errorCode: 'OPENCODE_RATE_LIMITED',
+        errorCode: 'MODEL_RATE_LIMITED',
         retryAt,
       }]}
-      health={{ status: 'ready', checks: { opencode: { status: 'ok' } } }}
+      health={{ status: 'ready', checks: { modelo: { status: 'ok' } } }}
       backendConnection="connected"
     />);
 

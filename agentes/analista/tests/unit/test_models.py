@@ -12,9 +12,9 @@ from agentes.analista.core.models import (
     HealthChecks,
     HealthResponse,
     HealthStatus,
-    LangfuseCheck,
+    ObservabilidadCheck,
     McpCheck,
-    OpenCodeCheck,
+    ModeloCheck,
     Question,
     QuestionCategory,
     QuestionState,
@@ -117,12 +117,11 @@ def test_context_total_is_limited_and_preserves_unicode_message():
         )
 
 
-@pytest.mark.parametrize("version", ["2.0.27", "2.1.2"])
-def test_health_ready_accepts_supported_opencode_versions(version):
+def test_health_ready_accepts_the_configured_model():
     checks = HealthChecks(
-        opencode=OpenCodeCheck(status=CheckStatus.OK, version=version, agent="analista"),
+        modelo=ModeloCheck(status=CheckStatus.OK, version="azure-openai-v1", agent="analista"),
         mcp=McpCheck(status=CheckStatus.OK, tools=list(ToolName)),
-        langfuse=LangfuseCheck(status=CheckStatus.OK),
+        app_insights=ObservabilidadCheck(status=CheckStatus.OK),
     )
     response = HealthResponse(
         status=HealthStatus.READY,
@@ -136,11 +135,11 @@ def test_health_ready_accepts_supported_opencode_versions(version):
     assert response.status == HealthStatus.READY
 
 
-def test_health_ready_rejects_unsupported_opencode_version():
+def test_health_ready_rejects_a_model_without_the_analyst():
     checks = HealthChecks(
-        opencode=OpenCodeCheck(status=CheckStatus.OK, version="2.1.3", agent="analista"),
+        modelo=ModeloCheck(status=CheckStatus.OK, version="azure-openai-v1", agent=None),
         mcp=McpCheck(status=CheckStatus.OK, tools=list(ToolName)),
-        langfuse=LangfuseCheck(status=CheckStatus.OK),
+        app_insights=ObservabilidadCheck(status=CheckStatus.OK),
     )
     with pytest.raises(ValidationError):
         HealthResponse(
@@ -156,9 +155,9 @@ def test_health_ready_rejects_unsupported_opencode_version():
 
 def test_health_ready_requires_all_dependencies_and_restart_clear():
     checks = HealthChecks(
-        opencode=OpenCodeCheck(status=CheckStatus.OK, version="2.0.27", agent="analista"),
+        modelo=ModeloCheck(status=CheckStatus.OK, version="azure-openai-v1", agent="analista"),
         mcp=McpCheck(status=CheckStatus.OK, tools=list(ToolName)),
-        langfuse=LangfuseCheck(status=CheckStatus.OK),
+        app_insights=ObservabilidadCheck(status=CheckStatus.OK),
     )
     with pytest.raises(ValidationError):
         HealthResponse(
@@ -174,5 +173,5 @@ def test_health_ready_requires_all_dependencies_and_restart_clear():
 
 def test_internal_opencode_and_trace_ids_are_not_public_response_fields():
     fields = AgentTurnResponse.model_fields
-    assert "opencode_session_id" not in fields
+    assert "sesion_modelo_id" not in fields
     assert "trace_id" not in fields

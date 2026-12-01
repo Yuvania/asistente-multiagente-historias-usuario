@@ -43,10 +43,10 @@ Reglas:
 - **Solo diagnostica.** No cambia código, datos ni usuarios; decide una persona.
 - **Mínimo privilegio.** Playwright MCP trae más de 20 herramientas; el backend (`agentes/pruebas/navegador_playwright_service.py`) solo permite 10 (navegar, leer la página, clic, escribir, elegir, tecla, esperar, consola y red) y rechaza las demás (por ejemplo, ejecutar JavaScript o subir archivos). Solo abre la aplicación de prueba (`http://aplicacion:10000`); cualquier otra dirección se rechaza, y el navegador además tiene `--allowed-origins`.
 - **Cuida la cuota:** el mismo caso en web, tablet y móvil se diagnostica una vez, y como máximo 3 casos por ejecución (variable `PROBADOR_MAXIMO_CASO` del repositorio).
-- Usa el modelo con OpenCode, como los demás agentes (`agentes/equipo/probador/`). Sus instrucciones están en `prompt.md`.
+- Usa el modelo de Azure OpenAI, como los demás agentes (`agentes/equipo/probador/`). Sus instrucciones están en `prompt.md`.
 - La aplicación que abre no tiene la API simulada de la prueba: la usa para confirmar lo que depende de la interfaz (textos, botones, permisos, errores de JavaScript, llamadas que fallan).
 
-Si el repositorio no tiene `OPENCODE_API_KEY`, las pruebas corren igual y los casos quedan sin diagnóstico.
+Si el repositorio no tiene el secret `AZURE_OPENAI_API_KEY` y la variable `AZURE_OPENAI_ENDPOINT`, las pruebas corren igual y los casos quedan sin diagnóstico.
 
 ### Ambientes
 
@@ -84,7 +84,7 @@ La hace quien administra el repositorio desde el que Render despliega. **Para pa
    - Elija una fecha de vencimiento y guárdelo: GitHub lo muestra una sola vez.
 2. **Render** → el servicio → *Environment* → agregue `GITHUB_PRUEBAS_TOKEN` con el token → *Save and deploy*.
 3. **Ambiente Producción:** no hace falta nada. Contra la aplicación publicada solo corre la prueba rápida sin sesión (`@publicas`): el servicio responde, la pantalla de ingreso abre y la API pide sesión. No inicia sesión (con Microsoft hay verificación en dos pasos) ni cambia datos, así que no usa usuarios de QA. Si quedaron los secrets `QA_USUARIO` y `QA_CLAVE` en GitHub, se pueden borrar.
-4. **Para el Agente de Pruebas** (recomendado): en GitHub → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: `OPENCODE_API_KEY`. Use una clave **nueva** solo para esto, que se pueda revocar sin afectar la aplicación. Opcional, en *Variables*: `OPENCODE_MODEL_ID`, `OPENCODE_PROVIDER_ID` y `PROBADOR_MAXIMO_CASO`.
+4. **Para el Agente de Pruebas** (recomendado): en GitHub → *Settings* → *Secrets and variables* → *Actions*: el secret `AZURE_OPENAI_API_KEY` y, en *Variables*, `AZURE_OPENAI_ENDPOINT` (`https://<recurso>.openai.azure.com/`). Opcional, en *Variables*: `AZURE_OPENAI_MODELO` (`gpt-4.1-mini` por defecto, el liviano) y `PROBADOR_MAXIMO_CASO`. Al rotar la clave del recurso, actualícela también aquí.
 5. **Permiso en la aplicación**: el Administrador tiene las acciones nuevas «Acceder a Pruebas automatizadas» y «Ejecutar pruebas automatizadas». Asígnelas en Seguridad › Roles y acciones a los roles que deban verlas o ejecutarlas.
 
 El token nunca se envía al navegador ni se escribe en los registros. La clave del modelo solo vive en los Secrets de GitHub.
@@ -106,7 +106,7 @@ docker compose down                             # detener (los datos quedan en e
 
 Las evidencias quedan en `reportes-pruebas/` (abra `reportes-pruebas/html/index.html`).
 
-Para que el Agente de Pruebas diagnostique los fallos en su computadora (necesita `OPENCODE_API_KEY` en `.env.docker`):
+Para que el Agente de Pruebas diagnostique los fallos en su computadora (necesita `AZURE_OPENAI_ENDPOINT` y `AZURE_OPENAI_API_KEY` en `.env.docker`):
 
 ```powershell
 docker compose --profile diagnostico up --detach --wait navegador
@@ -143,5 +143,5 @@ Get-Content reportes-pruebas\resumen.json | docker compose exec -T aplicacion py
 - **«GitHub rechazó el token»**: venció o no tiene *Actions: Read and write* sobre ese repositorio.
 - **«GitHub no encontró pruebas-e2e.yml»**: el workflow no está en la rama que despliega Render, o el token es de otro repositorio.
 - **«GitHub no inició la ejecución»**: revise que Actions esté habilitado en el repositorio (*Settings* → *Actions*).
-- **Los casos fallidos no tienen diagnóstico**: falta el secret `OPENCODE_API_KEY`, o el modelo no respondió a tiempo (el caso dice el motivo). El paso «Diagnosticar los fallos» en GitHub muestra el detalle.
+- **Los casos fallidos no tienen diagnóstico**: falta el secret `AZURE_OPENAI_API_KEY` o la variable `AZURE_OPENAI_ENDPOINT`, o el modelo no respondió a tiempo (el caso dice el motivo). El paso «Diagnosticar los fallos» en GitHub muestra el detalle.
 - **La ejecución terminó sin resultados**: abra «Ver en GitHub» y revise el paso «Ejecutar las pruebas» (por ejemplo, la aplicación no levantó).

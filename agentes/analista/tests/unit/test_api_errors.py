@@ -7,10 +7,10 @@ from agentes.analista.core.models import ErrorCode
 @pytest.mark.parametrize(
     ("code", "status"),
     [
-        (ErrorCode.OPENCODE_AUTH_FAILED, 503),
-        (ErrorCode.OPENCODE_RATE_LIMITED, 503),
+        (ErrorCode.MODEL_AUTH_FAILED, 503),
+        (ErrorCode.MODEL_RATE_LIMITED, 503),
         (ErrorCode.MODEL_UNAVAILABLE, 503),
-        (ErrorCode.OPENCODE_UNAVAILABLE, 503),
+        (ErrorCode.MODEL_SERVICE_UNAVAILABLE, 503),
         (ErrorCode.TURN_TIMEOUT, 504),
     ],
 )

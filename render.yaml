@@ -18,27 +18,21 @@ services:
     envVars:
       - key: ANALISTA_PUBLICO
         value: "1"
-      # Motor del modelo: opencode (por defecto; OpenCode como intermediario) o azure (directo a Azure OpenAI, sin
-      # OpenCode). Se definen en el panel (sin valor aquí, para que sincronizar el Blueprint no los cambie).
-      # Ver DESPLIEGUE.md › «Modelo en Azure OpenAI».
-      - key: MOTOR_MODELO
+      # --- Modelo: Azure OpenAI (los agentes hablan directo con él). Ver DESPLIEGUE.md › «Modelo en Azure OpenAI».
+      - key: AZURE_OPENAI_ENDPOINT
         sync: false
-      - key: AZURE_OPENAI_MODELO
-        sync: false
-      - key: AZURE_OPENAI_MODELO_LIVIANO
+      - key: AZURE_OPENAI_API_KEY
         sync: false
       # clave (AZURE_OPENAI_API_KEY), entra (la aplicación de Entra ID, sin clave de API) o identidad (managed identity).
       - key: AZURE_OPENAI_AUTENTICACION
         sync: false
-      - key: OPENCODE_PROVIDER_ID
-        sync: false
-      - key: OPENCODE_MODEL_ID
+      - key: AZURE_OPENAI_MODELO
         sync: false
       # Model router: modelo liviano para el Asesor Técnico, el Gestor de Cambios y el Agente de Pruebas.
-      # Vacío = todos usan OPENCODE_MODEL_ID.
-      - key: OPENCODE_MODELO_LIVIANO_ID
+      # Vacío = todos usan AZURE_OPENAI_MODELO.
+      - key: AZURE_OPENAI_MODELO_LIVIANO
         sync: false
-      # Precio por millón de tokens (JSON por modelo) si OpenCode no conoce el del despliegue de Azure.
+      # Precio por millón de tokens (JSON por despliegue): con él se calcula el costo y se aplican los topes.
       - key: MODELO_PRECIO_USD
         sync: false
       # Kill-switch financiero (dólares; 0 lo desactiva): tope por historia y por mes calendario.
@@ -46,25 +40,17 @@ services:
         sync: false
       - key: PRESUPUESTO_MENSUAL_USD
         sync: false
-      - key: OPENCODE_SERVER_PASSWORD
-        generateValue: true
-      - key: OPENCODE_API_KEY
-        sync: false
       - key: VITE_ANIO         # año del pie de página (de compilación: al cambiarlo se vuelve a desplegar)
         value: "2026"
       - key: VITE_VERSION      # versión del pie de página (de compilación)
         value: "1.0.0"
       - key: DATABASE_URL     # cadena de conexión de TiDB Cloud Starter (ver DESPLIEGUE.md)
         sync: false
-      - key: ACCESO_USUARIO
-        sync: false
-      - key: ACCESO_CLAVE
-        sync: false
-      - key: SESION_SECRETO   # firma las sesiones; distinto de ACCESO_CLAVE (ver DESPLIEGUE.md)
-        sync: false
-      # Inicio de sesión con Microsoft Entra ID: AUTENTICACION=entra lo activa y apaga las contraseñas locales.
-      # Sin ella (o con «local») se usan el usuario y la contraseña de la aplicación. Ver DESPLIEGUE.md.
+      # --- Inicio de sesión con Microsoft Entra ID. Con AUTENTICACION=entra la seguridad siempre está activa y
+      # el primer Administrador es ENTRA_ADMIN_INICIAL_OID (ACCESO_USUARIO y ACCESO_CLAVE ya no hacen falta).
       - key: AUTENTICACION
+        sync: false
+      - key: SESION_SECRETO   # firma las sesiones (obligatoria con Entra)
         sync: false
       - key: ENTRA_TENANT_ID
         sync: false
@@ -74,81 +60,38 @@ services:
         sync: false
       - key: ENTRA_ADMIN_INICIAL_OID   # Id. de objeto de la persona que entra como primer Administrador
         sync: false
-      - key: LANGFUSE_PUBLIC_KEY
-        sync: false
-      - key: LANGFUSE_SECRET_KEY
-        sync: false
-      - key: LANGFUSE_BASE_URL
-        value: https://us.cloud.langfuse.com
-      # Trazas en Azure Application Insights (cadena de conexión del recurso). Convive con Langfuse o lo reemplaza.
+      # --- Trazas en Azure Application Insights (cadena de conexión del recurso).
       - key: APPLICATIONINSIGHTS_CONNECTION_STRING
         sync: false
-      # La clave solo se configura en el panel de Render; sync:false la excluye del repositorio.
-      - key: PINECONE_API_KEY
-        sync: false
-      # Documentos de la HU (firmada y adendas) en un almacenamiento compatible con S3 (Backblaze B2).
-      # Se configuran en el panel de Render; sin ellas la pestaña Documentos explica que falta configurarlo.
-      - key: ALMACENAMIENTO_ENDPOINT
-        sync: false
-      - key: ALMACENAMIENTO_BUCKET
-        sync: false
-      - key: ALMACENAMIENTO_KEY_ID
-        sync: false
-      - key: ALMACENAMIENTO_KEY
-        sync: false
-      # Proveedor de documentos: b2 (por defecto) o azure (Azure Blob Storage). Con azure, B2 queda como respaldo de
-      # lectura: un documento subido antes del cambio se lee de B2 y se copia a Azure al descargarlo.
-      - key: ALMACENAMIENTO_PROVEEDOR
-        sync: false
+      # --- Documentos de la HU (firmada y adendas) en Azure Blob Storage. Sin ellas la pestaña Documentos explica
+      # que falta configurarlo. El contenedor se crea privado con el primer archivo.
       - key: AZURE_STORAGE_ACCOUNT
         sync: false
       - key: AZURE_STORAGE_KEY
         sync: false
       - key: AZURE_STORAGE_CONTAINER
         value: documentos-hu
-      # Índice denso convencional: AWS us-east-1, 1024 dimensiones, cosine, multilingual-e5-large.
+      # --- Conocimiento (RAG) en Azure AI Search, con los embeddings de Azure OpenAI.
       # Namespaces autorizados: glosario, estandares, checklist, hu_aprobadas, lecciones y codigo.
-      - key: PINECONE_INDEX_NAME
-        value: historias-usuario
-      - key: PINECONE_CLOUD
-        value: aws
-      - key: PINECONE_REGION
-        value: us-east-1
-      - key: PINECONE_DIMENSION
-        value: "1024"
-      - key: PINECONE_METRIC
-        value: cosine
-      - key: PINECONE_EMBEDDING_MODEL
-        value: multilingual-e5-large
-      # Carga automática: al arrancar crea el índice si falta y carga solo lo que cambió; al aprobar HU o
-      # lecciones las agrega. Con 0 se desactiva y la carga vuelve a ser manual (CLI de ingesta).
-      - key: PINECONE_SINCRONIZACION_AUTOMATICA
-        value: "1"
-      # Dónde vive el conocimiento: pinecone (por defecto) o azure (Azure AI Search + embeddings de Azure OpenAI).
-      # Con azure, la primera carga llena el índice nuevo sola; Pinecone queda intacto para volver atrás.
-      # Se define en el panel (sin valor aquí, para que sincronizar el Blueprint no lo regrese a pinecone).
-      - key: BUSCADOR_CONOCIMIENTO
-        sync: false
       - key: AZURE_SEARCH_ENDPOINT
         sync: false
       - key: AZURE_SEARCH_API_KEY
         sync: false
       - key: AZURE_SEARCH_INDEX
         value: historias-usuario
-      - key: AZURE_OPENAI_ENDPOINT
-        sync: false
-      - key: AZURE_OPENAI_API_KEY
-        sync: false
       - key: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
         value: text-embedding-3-small
       - key: AZURE_OPENAI_EMBEDDING_DIMENSION
         value: "1024"
-      # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; con glm-5.3 el
-      # Analista tarda unos 2:30 por paso y llegó a agotar 180 s, por eso 300 (el máximo permitido).
+      # Carga automática: al arrancar crea el índice si falta y carga solo lo que cambió; al aprobar HU o
+      # lecciones las agrega. Con 0 se desactiva y la carga vuelve a ser manual (CLI de ingesta).
+      - key: CONOCIMIENTO_SINCRONIZACION_AUTOMATICA
+        value: "1"
+      # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; 300 es el máximo.
       - key: ANALISTA_TURN_TIMEOUT_SECONDS
         value: "300"
       # Repositorio de código que revisa el Asesor Técnico (público, https, sin credenciales en la URL).
-      # Vacío: se usa el ejemplo incluido en ejemplos/polizas_demo.
+      # Vacío: se usa el ejemplo incluido en ejemplos/matricula_demo.
       - key: ASESOR_REPOSITORIO_URL
         value: https://github.com/Yuvania/sistema-matricula-demo.git
       - key: ASESOR_REPOSITORIO_RAMA
@@ -158,6 +101,10 @@ services:
       - key: GITHUB_PRUEBAS_TOKEN
         sync: false
       # Transporte MCP entre cada agente y su servidor: memoria (mismo proceso, mismo protocolo MCP; evita
-      # arrancar un proceso por consulta en el plan gratuito) o stdio (proceso aparte).
+      # arrancar un proceso por consulta) o stdio (proceso aparte).
       - key: ANALISTA_MCP_TRANSPORTE
         value: memoria
+      # Reinicio de los datos de prueba: un texto nuevo (por ejemplo, la fecha) borra una sola vez historias,
+      # documentos, consumo y lecciones, y los usuarios que no son de Entra. Usuarios y roles de Entra se conservan.
+      - key: REINICIO_DATOS
+        sync: false

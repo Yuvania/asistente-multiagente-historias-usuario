@@ -7,7 +7,7 @@ Propiedades de agente:
 - Memoria: análisis aclarado, historia anterior y observaciones de la ronda previa
   (estado del flujo) y el Repositorio de HU (buscar_hu_similares).
 
-El ciclo con OpenCode y MCP lo pone la clase base; aquí solo va lo propio del agente.
+El ciclo con el modelo y MCP lo pone la clase base; aquí solo va lo propio del agente.
 """
 from __future__ import annotations
 
@@ -20,10 +20,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
 
 from agentes.analista.core.agent_registry import AgentId
-from agentes.analista.core.motor_modelo import cliente_modelo
-from agentes.analista.core.opencode_client import OpenCodeClient
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
 from agentes.analista.core.workflow_models import StoryDraftContent, StoryReviewOutput
-from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, SalidaAgenteInvalidaError, Turno
+from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 
 
 _Output = TypeVar("_Output", bound=BaseModel)
@@ -39,10 +38,10 @@ Devuelve únicamente JSON válido conforme a este esquema:
 
 
 class WriterOutputError(SalidaAgenteInvalidaError):
-    """OpenCode returned output that did not satisfy the writer contract."""
+    """The model returned output that did not satisfy the writer contract."""
 
 
-class RedactorRevisorService(AgenteOpenCodeService[Any]):
+class RedactorRevisorService(AgenteModeloService[Any]):
     """Redacta y revisa la HU con el agente deny-all del Redactor-Revisor."""
 
     agente = AgentId.WRITER_REVIEWER
@@ -50,8 +49,8 @@ class RedactorRevisorService(AgenteOpenCodeService[Any]):
     error_preparacion = WriterOutputError
 
     def __init__(self, client_factory: Any | None = None, *, sesion_mcp_factory: Any | None = None) -> None:
-        # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
+        # AzureOpenAIService se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
+        super().__init__(client_factory or AzureOpenAIService, sesion_mcp_factory=sesion_mcp_factory)
 
     async def draft(
         self,

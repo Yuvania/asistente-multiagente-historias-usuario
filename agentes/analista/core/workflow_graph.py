@@ -104,7 +104,7 @@ def _clave_texto(texto: str) -> str:
 
 
 def _similitud_decision(lista_punto: list[str], lista_referencia: list[str]) -> list[float] | None:
-    """Costura de pruebas: similitud por significado (una llamada a Pinecone)."""
+    """Costura de pruebas: similitud por significado (una llamada a los embeddings de Azure OpenAI)."""
     return similitud_maxima(lista_punto, lista_referencia)
 
 

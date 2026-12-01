@@ -6,8 +6,9 @@
 # «Publicar…»): si se cambian, se cambia también LISTA_ETAPA en agentes/pruebas/pruebas_service.py.
 # Las opciones de «alcance» son las del catálogo agentes/pruebas/catalogo_pruebas.py (lo revisa una prueba).
 #
-# Si hay casos fallidos y el repositorio tiene el secret OPENCODE_API_KEY, el Agente de Pruebas explica por qué
-# fallaron: abre la aplicación con un navegador por Playwright MCP y deja su diagnóstico en cada caso.
+# Si hay casos fallidos y el repositorio tiene el secret AZURE_OPENAI_API_KEY (y la variable AZURE_OPENAI_ENDPOINT),
+# el Agente de Pruebas explica por qué fallaron: abre la aplicación con un navegador por Playwright MCP y deja su
+# diagnóstico en cada caso.
 name: Pruebas automatizadas
 
 run-name: >-
@@ -91,7 +92,7 @@ jobs:
       AMBIENTE: ${{ inputs.ambiente }}
       URL_OBJETIVO: ${{ inputs.url }}
       CASOS: ${{ inputs.casos }}
-      HAY_MODELO: ${{ secrets.OPENCODE_API_KEY != '' }}
+      HAY_MODELO: ${{ secrets.AZURE_OPENAI_API_KEY != '' && vars.AZURE_OPENAI_ENDPOINT != '' }}
     steps:
       - name: Descargar el código
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -114,19 +115,20 @@ jobs:
 
       - name: Preparar el navegador y la aplicación
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_PROVIDER_ID: ${{ vars.OPENCODE_PROVIDER_ID || 'opencode-go' }}
-          OPENCODE_MODEL_ID: ${{ vars.OPENCODE_MODEL_ID || 'glm-5.3-flash' }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_MODELO: ${{ vars.AZURE_OPENAI_MODELO || 'gpt-4.1-mini' }}
         run: |
           set -euo pipefail
           if [ "$AMBIENTE" = "pruebas" ]; then
             # Clave del modelo solo para el Agente de Pruebas (las pruebas simulan la API y no la usan).
-            if [ -n "$OPENCODE_API_KEY" ]; then
+            if [ -n "$AZURE_OPENAI_API_KEY" ] && [ -n "$AZURE_OPENAI_ENDPOINT" ]; then
               umask 077
               {
-                echo "OPENCODE_API_KEY=$OPENCODE_API_KEY"
-                echo "OPENCODE_PROVIDER_ID=$OPENCODE_PROVIDER_ID"
-                echo "OPENCODE_MODEL_ID=$OPENCODE_MODEL_ID"
+                echo "AZURE_OPENAI_API_KEY=$AZURE_OPENAI_API_KEY"
+                echo "AZURE_OPENAI_ENDPOINT=$AZURE_OPENAI_ENDPOINT"
+                echo "AZURE_OPENAI_MODELO=$AZURE_OPENAI_MODELO"
+                echo "AZURE_OPENAI_AUTENTICACION=clave"
                 echo "ANALISTA_TURN_TIMEOUT_SECONDS=300"
               } > .env.docker
             fi

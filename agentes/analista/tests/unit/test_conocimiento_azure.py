@@ -167,7 +167,7 @@ def test_filtro_odata_escapa_comillas_y_rechaza_campos_no_permitidos():
         filtro_odata("otro", {})
 
 
-def test_indice_con_forma_de_pinecone_lista_trae_borra_y_cuenta():
+def test_indice_lista_trae_borra_y_cuenta():
     falso = AzureFalso()
     servicio = _servicio(falso)
     servicio.create_vector_store(namespace="glosario").add_documents(
@@ -221,24 +221,14 @@ def test_la_ingesta_real_carga_el_glosario_en_azure():
     assert {item["namespace"] for item in falso.documento.values()} == {"glosario"}
 
 
-def test_proveedor_por_defecto_es_pinecone_y_azure_se_elige_por_variable(monkeypatch):
-    monkeypatch.delenv("BUSCADOR_CONOCIMIENTO", raising=False)
-    assert proveedor.proveedor_conocimiento() == "pinecone"
-    monkeypatch.setenv("BUSCADOR_CONOCIMIENTO", "Azure")
-    assert proveedor.proveedor_conocimiento() == "azure"
-    monkeypatch.setenv("BUSCADOR_CONOCIMIENTO", "otro")
-    assert proveedor.proveedor_conocimiento() == "pinecone"
-
-
 def test_azure_sin_claves_no_esta_configurado(monkeypatch):
-    monkeypatch.setenv("BUSCADOR_CONOCIMIENTO", "azure")
     for variable in ("AZURE_SEARCH_ENDPOINT", "AZURE_SEARCH_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"):
         monkeypatch.delenv(variable, raising=False)
     assert proveedor.conocimiento_configurado() is False
     assert proveedor.crear_vectorizador() is None
 
 
-def test_al_cambiar_a_azure_la_huella_obliga_a_recargar(monkeypatch, tmp_path):
+def test_la_huella_lleva_el_almacen_y_no_recarga_sin_cambios(monkeypatch, tmp_path):
     class Repositorio:
         def __init__(self) -> None:
             self.huella: dict[str, str] = {}
@@ -258,10 +248,6 @@ def test_al_cambiar_a_azure_la_huella_obliga_a_recargar(monkeypatch, tmp_path):
         repositorio=repositorio, ingestar=lambda fuente: cargada.append(fuente) or {"status": "success"},
         contar_namespace=lambda: {"glosario": 5}, preparar_codigo=lambda: None, habilitado=lambda: True,
     )
-    monkeypatch.delenv("BUSCADOR_CONOCIMIENTO", raising=False)
-    assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "cargada"}
-    assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "sin_cambios"}
-    monkeypatch.setenv("BUSCADOR_CONOCIMIENTO", "azure")
     assert sincronizador.sincronizar(["repositorio"]) == {"repositorio": "cargada"}
     assert repositorio.huella["repositorio"] == hashlib.sha256(b"azure:repo-1").hexdigest()
     assert len(repositorio.huella["repositorio"]) == 64  # cabe en la columna huella (String(64))

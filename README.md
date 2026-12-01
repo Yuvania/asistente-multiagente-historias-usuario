@@ -46,14 +46,14 @@ Al aprobarse, la HU se almacena en el Repositorio de HU y se incorpora a la base
 
 ## Arquitectura multiagente
 
-La aplicación se ejecuta como un solo servicio: una interfaz en React servida por un backend en FastAPI, que orquesta a los agentes con LangGraph. Cada agente utiliza el modelo de lenguaje a través de OpenCode Server y accede a sus fuentes mediante un servidor MCP propio, respaldado por una base de conocimiento en Pinecone (RAG).
+La aplicación se ejecuta como un solo servicio: una interfaz en React servida por un backend en FastAPI, que orquesta a los agentes con LangGraph. Cada agente utiliza el modelo de lenguaje de Azure OpenAI y accede a sus fuentes mediante un servidor MCP propio, respaldado por una base de conocimiento en Azure AI Search (RAG).
 
 ### Estructura del proyecto
 
 El proyecto está organizado por capas y con registros declarativos, para que los cambios frecuentes se hagan en un solo lugar. El detalle está en [docs/arquitectura.md](docs/arquitectura.md).
 
 - **Equipo de agentes (`agentes/equipo/<agente>/`):** cada agente es una carpeta con su definición (`definicion.py`), sus instrucciones (`prompt.md`), su servidor MCP y su implementación (`<agente>_service.py`). El registro las descubre automáticamente y de ahí salen sus permisos, herramientas y servidor.
-- **Clase base (`agentes/equipo/agente_opencode_service.py`):** el ciclo común con OpenCode y MCP, incluida la corrección de salidas inválidas, se escribe una sola vez (patrón *Template Method*).
+- **Clase base (`agentes/equipo/agente_modelo_service.py`):** el ciclo común con el modelo y MCP, incluida la corrección de salidas inválidas, se escribe una sola vez (patrón *Template Method*).
 - **Registro de pantallas (`src/config/rutas.jsx`):** de una sola lista salen las rutas y el menú.
 - **Registro de intervenciones humanas (`src/flujo/interrupciones.jsx`):** asocia cada pausa del flujo con su formulario.
 - **Pruebas de estructura:** `agentes/analista/tests/unit/test_estructura_proyecto.py` verifica que cada agente tenga todas sus piezas y que la configuración coincida con el registro.
@@ -84,8 +84,8 @@ Todos los agentes siguen el ciclo **percibir → pensar → actuar** (`agentes/a
 - **Lenguaje de negocio para las personas usuarias:** la interfaz no muestra archivos, líneas ni código; la evidencia técnica se conserva para Desarrollo.
 - **Control humano:** ningún agente aprueba historias. Negocio responde, la persona que redacta la HU toma las decisiones de impacto y el Product Owner aprueba.
 - **MCP propio y MCP de terceros:** los agentes del flujo usan servidores MCP propios (FastMCP) sobre la base de conocimiento; el Agente de Pruebas usa Playwright MCP, el servidor oficial de Microsoft, y el backend solo le permite 10 de sus herramientas y solo la dirección de la aplicación de prueba.
-- **Trazabilidad:** la sección *Cómo trabajó el agente* muestra qué decidió consultar cada agente y por qué; Langfuse registra cada paso.
-- **Métricas de consumo:** cada respuesta del modelo guarda sus tokens y su costo (los entrega OpenCode), asociados a su historia y a su agente. Mantenimiento › Consumo del modelo muestra el costo promedio por historia creada y por cambio, por agente y por día; el detalle de cada HU muestra lo que costó. Ver [docs/metricas.md](docs/metricas.md).
+- **Trazabilidad:** la sección *Cómo trabajó el agente* muestra qué decidió consultar cada agente y por qué; Azure Application Insights registra cada paso.
+- **Métricas de consumo:** cada respuesta del modelo guarda sus tokens y su costo (los entrega Azure OpenAI), asociados a su historia y a su agente. Mantenimiento › Consumo del modelo muestra el costo promedio por historia creada y por cambio, por agente y por día; el detalle de cada HU muestra lo que costó. Ver [docs/metricas.md](docs/metricas.md).
 
 ### Persistencia de los flujos
 
@@ -139,17 +139,29 @@ Para herramientas de IA, la skill `marca-diseno` (en `.agents/skills` y `.claude
 | Documentos | docx (Word), jsPDF y jspdf-autotable (PDF) |
 | Backend | Python 3.12, FastAPI, Uvicorn, Pydantic, SQLAlchemy y PyMySQL |
 | Orquestación | LangGraph, con interrupciones para decisiones humanas y puntos de control persistentes |
-| Modelo de lenguaje | OpenCode Server 2.1.2 (proveedor OpenCode Go, modelo `glm-5.3-flash`) y LangChain |
+| Modelo de lenguaje | Azure OpenAI (`gpt-5.4-mini` principal y `gpt-4.1-mini` liviano) y LangChain |
 | Herramientas | FastMCP y el adaptador MCP de LangChain, con un servidor por agente |
-| Conocimiento (RAG) | Pinecone con `multilingual-e5-large` en seis espacios de nombres, carga automática y copia local de respaldo |
+| Conocimiento (RAG) | Azure AI Search con embeddings de Azure OpenAI (`text-embedding-3-small`) en seis espacios de nombres, carga automática y copia local de respaldo |
 | Datos | TiDB Cloud (compatible con MySQL); SQLite en local y en pruebas |
-| Observabilidad | Langfuse, registros del servidor y métricas de tokens y costo por historia y por agente |
+| Documentos de la HU | Azure Blob Storage (contenedor privado) |
+| Identidad | Microsoft Entra ID |
+| Observabilidad | Azure Application Insights, registros del servidor y métricas de tokens y costo por historia y por agente |
 | Pruebas | Vitest, Testing Library, Playwright, pytest y pytest-asyncio |
 | Integración y despliegue | GitHub Actions, Docker y Render |
 
+### Antes y ahora (paso a Azure)
+
+| Para qué | Antes | Ahora |
+|---|---|---|
+| Conocimiento (RAG) | Pinecone | Azure AI Search (búsqueda híbrida, embeddings de Azure OpenAI) |
+| Documentos de la HU | Backblaze B2 (compatible con S3) | Azure Blob Storage |
+| Trazas y observabilidad | Langfuse | Azure Application Insights |
+| Modelo de lenguaje | OpenCode Server con OpenCode Go (GLM) | Azure OpenAI directo |
+| Inicio de sesión | Usuario y contraseña de la aplicación | Microsoft Entra ID |
+
 ## Ejecución local
 
-**Requisitos:** Node.js 22, Python 3.12 y una clave de OpenCode con un modelo autorizado.
+**Requisitos:** Node.js 22, Python 3.12 y un recurso de Azure OpenAI con sus despliegues (endpoint y clave).
 
 1. **Instalar las dependencias:**
    ```powershell
@@ -161,7 +173,7 @@ Para herramientas de IA, la skill `marca-diseno` (en `.agents/skills` y `.claude
    ```powershell
    Copy-Item agentes\analista\.env.example .env
    ```
-3. **Iniciar OpenCode, el backend y la interfaz:**
+3. **Iniciar el backend y la interfaz:**
    ```powershell
    npm run iniciar
    ```
@@ -172,16 +184,16 @@ Para trabajar solo con la interfaz, sin agentes (las historias se guardan en el 
 
 ## Ejecución con Docker
 
-Para abrir la aplicación en cualquier computadora sin instalar Node, Python ni OpenCode. Requisito: Docker Desktop (Windows o Mac) o Docker con Compose (Linux).
+Para abrir la aplicación en cualquier computadora sin instalar Node ni Python. Requisito: Docker Desktop (Windows o Mac) o Docker con Compose (Linux).
 
 ```powershell
-Copy-Item .env.docker.example .env.docker   # opcional: clave del modelo, base de datos, Pinecone...
+Copy-Item .env.docker.example .env.docker   # opcional: Azure OpenAI, base de datos, Azure AI Search...
 docker compose up --build                    # http://localhost:10000
 docker compose down                          # detener; los datos quedan en el volumen «datos»
 ```
 
 - Es la **misma imagen** que se publica en Render.
-- Sin claves también abre: sin `ACCESO_USUARIO` no pide ingreso, sin `DATABASE_URL` guarda en SQLite dentro del volumen y sin `PINECONE_API_KEY` usa la copia local. Para que los agentes analicen hace falta `OPENCODE_API_KEY`.
+- Sin claves también abre: sin `ACCESO_USUARIO` no pide ingreso, sin `DATABASE_URL` guarda en SQLite dentro del volumen y sin `AZURE_SEARCH_API_KEY` usa la copia local. Para que los agentes analicen hacen falta `AZURE_OPENAI_ENDPOINT` y `AZURE_OPENAI_API_KEY`.
 - `.env.docker` no se versiona. Otro puerto: `$env:PUERTO=8080; docker compose up`.
 
 ## Pruebas
@@ -200,10 +212,10 @@ GitHub Actions ejecuta todas las pruebas en cada cambio que llega a `main` y en 
 
 ## Despliegue
 
-La aplicación completa (interfaz, backend y OpenCode) se publica como un único servicio Docker en Render, con despliegue automático desde la rama `main` (`render.yaml`). Las historias, el Repositorio de HU, las lecciones y los flujos en proceso se almacenan en TiDB Cloud, por lo que se conservan entre despliegues.
+La aplicación completa (interfaz y backend) se publica como un único servicio Docker en Render, con despliegue automático desde la rama `main-azure` (`render.yaml`). Los servicios de apoyo están en Azure: Azure OpenAI, Azure AI Search, Azure Blob Storage, Application Insights y Entra ID. Las historias, el Repositorio de HU, las lecciones y los flujos en proceso se almacenan en TiDB Cloud, por lo que se conservan entre despliegues.
 
 - Verificación ligera: `<URL del servicio>/healthz` (sin autenticación).
-- Diagnóstico completo: `<URL del servicio>/api/analista/health` (con credenciales; comprueba OpenCode y el servidor MCP de cada agente).
+- Diagnóstico completo: `<URL del servicio>/api/analista/health` (con credenciales; comprueba la configuración del modelo y el servidor MCP de cada agente).
 - Variables de entorno y configuración: [DESPLIEGUE.md](DESPLIEGUE.md).
 
 ## Seguridad y datos
@@ -223,7 +235,7 @@ La aplicación completa (interfaz, backend y OpenCode) se publica como un único
 - [Métricas: consumo de tokens y costo del modelo](docs/metricas.md)
 - [Guía de pruebas y arranque en PowerShell](docs/GUIA-PRUEBAS-ARRANQUE-POWERSHELL.md)
 - [Evaluación del Asesor Técnico](docs/evaluacion-asesor-tecnico.md)
-- [Base de conocimiento e ingesta en Pinecone](agentes/conocimiento/README.md)
+- [Base de conocimiento e ingesta en Azure AI Search](agentes/conocimiento/README.md)
 - [Despliegue y variables de entorno](DESPLIEGUE.md)
 
 ## Equipo

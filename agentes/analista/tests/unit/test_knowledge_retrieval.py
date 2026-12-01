@@ -5,14 +5,7 @@ from langchain_core.documents import Document
 
 from agentes.analista.core.agent_registry import AgentId
 from agentes.conocimiento.documents import source_to_document
-from agentes.conocimiento.errors import (
-    PineconeAuthenticationError,
-    PineconeCredentialsMissingError,
-    PineconeIndexIncompatibleError,
-    PineconeIndexNotFoundError,
-    PineconeRateLimitError,
-    PineconeTimeoutError,
-)
+from agentes.conocimiento.azure_service import ConocimientoAzureError
 from agentes.conocimiento.retrieval import KnowledgeRetriever
 from agentes.conocimiento.sources import SourceRecord
 
@@ -90,10 +83,10 @@ def test_mocked_search_queries_each_of_the_six_namespaces(namespace, role):
     result = retriever.search(agent_role=role, query="póliza prima", namespace=namespace, limit=3)
 
     assert result.status == "ok"
-    assert result.backend == "pinecone"
+    assert result.backend == "azure"
     assert result.namespace == namespace
     assert result.sources[0].source_ref == doc.metadata["source_ref"]
-    assert result.sources[0].backend == "pinecone"
+    assert result.sources[0].backend == "azure"
     assert result.sources[0].citation == doc.metadata["source_ref"]
     assert result.sources[0].content_untrusted is True
     assert client.namespaces == [namespace]
@@ -120,7 +113,7 @@ def test_strict_namespace_validation_skips_a_cross_namespace_match():
     )
     result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="checklist")
     assert result.sources == []
-    assert result.backend == "pinecone"
+    assert result.backend == "azure"
     assert store.calls[0][1] == 5
 
 
@@ -144,7 +137,7 @@ def test_empty_semantic_results_are_an_ok_empty_response():
         client_factory=lambda: FakeClient({"glosario": FakeStore([])}), local_source_provider=lambda: [],
     )
     result = retriever.search(agent_role=AgentId.ANALYST, query="sin evidencia", namespace="glosario")
-    assert result.status == "ok" and result.backend == "pinecone" and result.sources == []
+    assert result.status == "ok" and result.backend == "azure" and result.sources == []
 
 
 def test_invented_citation_metadata_is_filtered_out():
@@ -160,11 +153,11 @@ def test_invented_citation_metadata_is_filtered_out():
 @pytest.mark.parametrize(
     "failure",
     [
-        PineconeCredentialsMissingError(), PineconeAuthenticationError(), PineconeTimeoutError(),
-        PineconeRateLimitError(), PineconeIndexNotFoundError(), PineconeIndexIncompatibleError(),
+        ConocimientoAzureError("AZURE_CREDENCIALES_FALTANTES", "x"), ConocimientoAzureError("AZURE_SEARCH_AUTENTICACION_FALLIDA", "x"),
+        ConocimientoAzureError("AZURE_SEARCH_TIEMPO_AGOTADO", "x"), ConocimientoAzureError("AZURE_SEARCH_INDICE_NO_ENCONTRADO", "x"),
     ],
 )
-def test_pinecone_errors_use_real_local_backend_and_degraded_status(failure):
+def test_index_errors_use_real_local_backend_and_degraded_status(failure):
     local = source("glosario")
     retriever = KnowledgeRetriever(
         client_factory=lambda: (_ for _ in ()).throw(failure),
@@ -178,22 +171,23 @@ def test_pinecone_errors_use_real_local_backend_and_degraded_status(failure):
     assert result.error_code == failure.code
 
 
-def test_pinecone_error_without_local_source_returns_controlled_empty_degraded_result():
+def test_index_error_without_local_source_returns_controlled_empty_degraded_result():
     retriever = KnowledgeRetriever(
-        client_factory=lambda: (_ for _ in ()).throw(PineconeTimeoutError()),
+        client_factory=lambda: (_ for _ in ()).throw(ConocimientoAzureError("AZURE_SEARCH_TIEMPO_AGOTADO", "x")),
         local_source_provider=lambda: [],
     )
     result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario")
     assert (result.status, result.backend, result.sources) == ("degraded", "none", [])
 
 
-def test_missing_api_key_falls_back_before_constructing_the_pinecone_sdk(monkeypatch):
-    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+def test_missing_azure_configuration_falls_back_to_local(monkeypatch):
+    for nombre in ("AZURE_SEARCH_ENDPOINT", "AZURE_SEARCH_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"):
+        monkeypatch.delenv(nombre, raising=False)
     local = source("glosario")
     retriever = KnowledgeRetriever(local_source_provider=lambda: [local])
     result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario")
     assert result.status == "degraded" and result.backend == "local"
-    assert result.error_code == "PINECONE_CREDENTIALS_MISSING"
+    assert result.error_code == "AZURE_CREDENCIALES_FALTANTES"
 
 
 def test_change_manager_is_filtered_to_persisted_approved_records_only():
@@ -223,10 +217,10 @@ def test_change_manager_is_filtered_to_persisted_approved_records_only():
     assert lesson_store.calls[0][2]["approval_status"] == {"$eq": "aprobada"}
 
 
-def test_local_search_has_deterministic_order_and_never_labels_results_pinecone():
+def test_local_search_has_deterministic_order_and_never_labels_results_remote():
     records = [source(text="póliza renovación"), source(text="póliza cobertura")]
     retriever = KnowledgeRetriever(
-        client_factory=lambda: (_ for _ in ()).throw(PineconeTimeoutError()),
+        client_factory=lambda: (_ for _ in ()).throw(ConocimientoAzureError("AZURE_SEARCH_TIEMPO_AGOTADO", "x")),
         local_source_provider=lambda: records,
     )
     result = retriever.search(agent_role=AgentId.ANALYST, query="póliza cobertura", namespace="glosario")

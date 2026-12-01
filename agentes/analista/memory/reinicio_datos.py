@@ -1,0 +1,114 @@
+"""Reinicio de los datos de prueba, una sola vez, al arrancar.
+
+Se activa con la variable ``REINICIO_DATOS`` (cualquier texto, por ejemplo la fecha: ``2026-12-01``). Al
+arrancar, si ese texto todavía no se aplicó, se borra:
+
+- las historias y todo lo que cuelga de ellas: Repositorio de HU, solicitudes de cambio, lecciones, flujos
+  guardados, avisos y documentos (también el archivo en el almacenamiento);
+- el consumo del modelo y sus métricas (turnos, herramientas, confianza);
+- los usuarios que no entran con Entra ID, solo si queda al menos un administrador de Entra ID activo.
+
+Se conservan los roles, las acciones, la bitácora de seguridad, los sistemas con sus fuentes, las pruebas
+automatizadas y las huellas del conocimiento (al cambiar el Repositorio, el conocimiento se recarga solo).
+El texto aplicado queda guardado: reiniciar el servicio no vuelve a borrar. Para otro reinicio se usa otro texto.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any
+
+from sqlalchemy import Column, MetaData, String, Table, delete, inspect, insert, select
+
+from agentes.seguridad.catalogo import ROL_ADMINISTRADOR
+
+logger = logging.getLogger(__name__)
+
+VARIABLE = "REINICIO_DATOS"
+# Orden: primero lo que depende de otra tabla.
+LISTA_TABLA_DATO = (
+    "documento_hu", "aviso", "workflow_guardado", "solicitud_cambio", "leccion", "hu_aprobada", "historia",
+    "llamada_herramienta", "turno_agente", "evaluacion_confianza", "consumo_modelo",
+)
+
+_metadata = MetaData()
+reinicio_aplicado = Table(
+    "reinicio_datos", _metadata,
+    Column("token", String(80), primary_key=True),
+    Column("aplicado_en", String(40), nullable=False),
+    Column("detalle", String(1000), nullable=False),
+)
+
+
+def _ahora() -> str:
+    from datetime import UTC, datetime
+
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+def _borrar_archivo(motor, almacenamiento: Any, existente: set[str]) -> int:
+    """Borra del almacenamiento los archivos de los documentos; si uno falla, sigue con los demás."""
+    if almacenamiento is None or "documento_hu" not in existente:
+        return 0
+    tabla = Table("documento_hu", MetaData(), autoload_with=motor)
+    with motor.connect() as conexion:
+        lista_clave = [fila.clave for fila in conexion.execute(select(tabla.c.clave)) if fila.clave]
+    borrado = 0
+    for clave in lista_clave:
+        try:
+            almacenamiento.borrar(clave)
+            borrado += 1
+        except Exception as exc:  # el archivo puede no existir; el reinicio sigue
+            logger.warning("reinicio_archivo_no_borrado", extra={"event": "reinicio_archivo_no_borrado", "error": type(exc).__name__})
+    return borrado
+
+
+def _borrar_usuario_local(conexion, existente: set[str]) -> int:
+    """Usuarios sin Entra ID, solo si queda un administrador de Entra ID activo (nunca deja la app sin dueño)."""
+    if not {"usuario", "usuario_rol", "rol", "bitacora_seguridad"} <= existente:
+        return 0
+    from agentes.seguridad.repositorio_seguridad import EVENTO_USUARIO_BAJA, RepositorioSeguridad, rol, usuario, usuario_rol
+
+    administrador_entra = conexion.execute(
+        select(usuario.c.id).join(usuario_rol, usuario_rol.c.usuario_id == usuario.c.id)
+        .join(rol, rol.c.id == usuario_rol.c.rol_id)
+        .where(rol.c.nombre == ROL_ADMINISTRADOR, usuario.c.entra_oid.is_not(None), usuario.c.activo.is_(True)).limit(1)
+    ).first()
+    if administrador_entra is None:
+        logger.warning("reinicio_usuarios_conservados", extra={"event": "reinicio_usuarios_conservados",
+                                                               "status": "sin_administrador_entra"})
+        return 0
+    lista_local = conexion.execute(select(usuario.c.id, usuario.c.nombre).where(usuario.c.entra_oid.is_(None))).all()
+    for fila in lista_local:
+        conexion.execute(delete(usuario_rol).where(usuario_rol.c.usuario_id == fila.id))
+        conexion.execute(delete(usuario).where(usuario.c.id == fila.id))
+        RepositorioSeguridad._anotar(conexion, None, EVENTO_USUARIO_BAJA, fila.nombre,
+                                     "Eliminado en el reinicio de datos: no entra con Entra ID.")
+    return len(lista_local)
+
+
+def aplicar_reinicio(motor, *, almacenamiento: Any = None, token: str | None = None) -> dict[str, Any] | None:
+    """Aplica el reinicio si ``REINICIO_DATOS`` trae un texto nuevo. Devuelve lo borrado, o None si no aplica."""
+    token = (token if token is not None else os.environ.get(VARIABLE, "")).strip()[:80]
+    if not token:
+        return None
+    _metadata.create_all(motor)
+    with motor.connect() as conexion:
+        if conexion.execute(select(reinicio_aplicado.c.token).where(reinicio_aplicado.c.token == token)).first():
+            return None
+    existente = set(inspect(motor).get_table_names())
+    archivo = _borrar_archivo(motor, almacenamiento, existente)
+    conteo: dict[str, int] = {}
+    reflejo = MetaData()
+    with motor.begin() as conexion:
+        for nombre in LISTA_TABLA_DATO:
+            if nombre not in existente:
+                continue
+            tabla = Table(nombre, reflejo, autoload_with=conexion)
+            conteo[nombre] = conexion.execute(delete(tabla)).rowcount or 0
+        conteo["usuarios_sin_entra"] = _borrar_usuario_local(conexion, existente)
+        detalle = ", ".join(f"{nombre}={cantidad}" for nombre, cantidad in conteo.items())
+        conexion.execute(insert(reinicio_aplicado).values(token=token, aplicado_en=_ahora(),
+                                                         detalle=f"{detalle}, archivos={archivo}"[:1000]))
+    logger.warning("reinicio_datos_aplicado", extra={"event": "reinicio_datos_aplicado", "status": f"{detalle}, archivos={archivo}"})
+    return {**conteo, "archivos": archivo}

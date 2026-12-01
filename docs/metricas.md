@@ -10,38 +10,38 @@ otro rol en Seguridad › Roles y acciones.
 
 ## De dónde sale cada número
 
-OpenCode devuelve, en cada respuesta del modelo (`Session.Message.Assistant` de la API v2), los **tokens**
-(entrada, salida, razonamiento y caché de lectura y escritura) y el **costo en dólares**. El proyecto los toma
-de ahí; no los calcula ni los adivina.
+Azure OpenAI devuelve, en cada respuesta del modelo, los **tokens** exactos (entrada, salida, razonamiento y
+caché). El **costo en dólares** se calcula con esos tokens y el precio oficial de cada despliegue, configurado en
+`MODELO_PRECIO_USD` (Azure no informa el costo en la respuesta).
 
 ```
 Aplicación ─► API ─► WorkflowRuntime abre el contexto (flujo, HU, título, creación o cambio)
                          │
                          ▼
-               LangGraph ─► agente ─► OpenCodeClient.wait_for_assistant
+               LangGraph ─► agente ─► AzureOpenAIService.wait_for_assistant
                                             │  lee tokens y costo de la respuesta
                                             ▼
                                      registrar_uso ─► MetricasService ─► tabla consumo_modelo
-                                                                     └─► Langfuse (generación con tokens y costo)
+                                                                     └─► Application Insights (dependencia «LLM»)
 ```
 
 1. `WorkflowRuntime._ejecutar` abre `contexto_consumo(...)` antes de ejecutar el grafo. Los nodos de LangGraph
    corren en tareas que heredan ese contexto: cada agente queda asociado al flujo **sin tocar su código**.
-2. `OpenCodeClient.wait_for_assistant` registra **toda** respuesta terminada, también las que fallaron (el
+2. `AzureOpenAIService.wait_for_assistant` registra **toda** respuesta terminada, también las que fallaron (el
    proveedor igual las cobra), antes de revisarla.
-3. `MetricasService.registrar` guarda una fila en `consumo_modelo` y, si Langfuse está configurado, envía una
-   generación con `usage_details` y `cost_details` (sin contenido), para ver lo mismo en los tableros de Langfuse.
+3. `MetricasService.registrar` guarda una fila en `consumo_modelo` y, si Application Insights está configurado,
+   envía una dependencia «LLM» con tokens y costo como medidas (sin contenido).
 
 La HU se identifica así: al **crearla**, por el id del flujo, que al aprobarse pasa a ser el id de la HU; en un
 **cambio**, por la HU aprobada. Por eso el costo de una HU suma su creación y todos sus cambios.
 
-### Cuando OpenCode no informa el costo
+### De dónde sale el costo
 
 | `costo_origen` | Qué significa |
 |---|---|
-| `opencode` | El costo lo calculó OpenCode (lo normal). |
-| `estimado` | OpenCode no lo informó; se estimó con el precio que anuncia el modelo (USD por millón de tokens). |
-| `sin_precio` | Ni costo ni precio: la fila queda en US$0, pero los tokens son exactos. |
+| `exacto` | Tokens exactos por el precio oficial del despliegue (`MODELO_PRECIO_USD`). Lo normal con Azure OpenAI. |
+| `estimado` | Se estimó con el precio que anuncia el modelo (USD por millón de tokens). |
+| `sin_precio` | El despliegue no tiene precio en `MODELO_PRECIO_USD`: la fila queda en US$0, pero los tokens son exactos. |
 
 La pantalla avisa si hay llamadas estimadas o sin precio.
 
@@ -95,47 +95,46 @@ pregunta: **¿está funcionando bien ahora?** Muestra:
 
 ## Tope de gasto (kill-switch financiero)
 
-Antes de cada llamada al modelo, `OpenCodeClient.submit_prompt` llama a `verificar_presupuesto`, y
+Antes de cada llamada al modelo, `AzureOpenAIService.submit_prompt` llama a `verificar_presupuesto`, y
 `PresupuestoService` revisa:
 
 - lo gastado por el flujo (la creación o el cambio de una HU) contra `PRESUPUESTO_HISTORIA_USD` (0,50 por defecto);
-- lo gastado en el mes calendario, en hora local, contra `PRESUPUESTO_MENSUAL_USD` (60 por defecto: el uso mensual
-  de OpenCode Go).
+- lo gastado en el mes calendario, en hora local, contra `PRESUPUESTO_MENSUAL_USD` (60 por defecto).
 
 Si se pasó, la llamada no se hace. El error `PRESUPUESTO_AGOTADO` no se reintenta: el avance queda guardado, a quien
 creó la historia le llega «Falló un agente» con el motivo y puede terminarla en modo manual. `0` desactiva un tope.
-Si la revisión falla (la base no responde), se registra y se deja pasar: el límite del plan Go sigue protegiendo.
+Si la revisión falla (la base no responde), se registra y se deja pasar.
 
-La barrera que garantiza no pagar más que la suscripción está en la consola de OpenCode: «Use balance» apagado y
-sin créditos en Zen (ver `DESPLIEGUE.md`).
+Con Azure OpenAI son dólares reales: conviene además un presupuesto con alerta en la suscripción de Azure
+(Administración de costos), como segunda barrera.
 
-## Langfuse
+## Application Insights
 
-Cada respuesta del modelo se envía como una generación con sus tokens y su costo. Todas las de un flujo van a la
-misma traza (el id sale del id del flujo) y todas las de una HU (su creación y sus cambios) a la misma **sesión**.
-En Langfuse: **Dashboards** trae los tableros de costo y latencia; **Sessions** muestra el costo de cada historia.
+Cada respuesta del modelo se envía como una dependencia «LLM» con sus tokens y su costo. Todas las de un flujo van
+a la misma operación (el id sale del id del flujo) y todas las de una HU a la misma **sesión** (`session_Id`).
+En Application Insights: *Búsqueda de transacciones* por `session_Id` y *Registros* (KQL) para el costo por historia.
 La latencia por paso se ve en la pantalla de Observabilidad.
 
 ## Model router
 
 Cada agente declara `nivel_modelo` en su `definicion.py`: `liviano` (Asesor Técnico, Gestor de Cambios, Agente de
-Pruebas) o `principal` (Analista, Redactor-Revisor). Con `OPENCODE_MODELO_LIVIANO_ID` configurado, los livianos usan
+Pruebas) o `principal` (Analista, Redactor-Revisor). Con `AZURE_OPENAI_MODELO_LIVIANO` configurado, los livianos usan
 ese modelo; si falla (salida inválida, modelo no disponible o cuota de ese modelo), el turno se repite una vez con
-`OPENCODE_MODEL_ID`. El modelo de cada llamada queda en `consumo_modelo`, así que en Consumo del modelo se ve cuánto
+`AZURE_OPENAI_MODELO`. El modelo de cada llamada queda en `consumo_modelo`, así que en Consumo del modelo se ve cuánto
 se gasta con cada uno.
 
 ## Privacidad
 
 Solo se guardan cantidades: tokens, costo, duración, agente, modelo y a qué flujo o HU pertenecen. Nunca lo que
-se le pidió al modelo ni lo que respondió. A Langfuse se envía lo mismo.
+se le pidió al modelo ni lo que respondió. A Application Insights se envía lo mismo.
 
 ## Archivos
 
 | Pieza | Archivo |
 |---|---|
-| Contexto, lectura de OpenCode y registradores | `agentes/metricas/registro_consumo.py` |
+| Contexto, lectura de la respuesta del modelo y registradores | `agentes/metricas/registro_consumo.py` |
 | Tabla `consumo_modelo` y consultas | `agentes/metricas/repositorio_consumo.py` |
-| Servicio (registro, Langfuse, panel e historia) | `agentes/metricas/metricas_service.py` |
+| Servicio (registro, Application Insights, panel e historia) | `agentes/metricas/metricas_service.py` |
 | Tope de gasto | `agentes/metricas/presupuesto_service.py` |
 | Observabilidad (alertas, latencia, trazas) | `agentes/metricas/observabilidad_service.py` |
 | API | `agentes/analista/api/routes/metricas.py` (`GET /api/analista/metricas/consumo?periodo=7\|30\|todo`, `GET …/metricas/consumo/historias/{id}` y `GET …/metricas/observabilidad?periodo=…`) |

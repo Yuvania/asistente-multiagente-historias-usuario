@@ -9,7 +9,7 @@ import { NOMBRE_MODO, formatoCosto, formatoToken, formatoTokenCorto } from '../.
 import { BarrasConsumoComponent, ColumnasDiaComponent } from './GraficoConsumoComponent';
 
 // Mantenimiento › Consumo del modelo: cuánto cuesta cada historia, cada agente y cada día.
-// Los datos los registra el backend con cada respuesta de OpenCode (ver docs/metricas.md).
+// Los datos los registra el backend con cada respuesta del modelo (ver docs/metricas.md).
 const PERIODO_INICIAL = [
   { codigo: '7', nombre: 'Últimos 7 días' },
   { codigo: '30', nombre: 'Últimos 30 días' },
@@ -197,7 +197,7 @@ export const ConsumoModeloComponent = () => {
 
       <p className="metricas__nota">
         Se guardan solo cantidades (tokens, costo y duración), nunca lo que se le preguntó al modelo ni lo que respondió.
-        Si Langfuse está configurado, cada llamada también aparece ahí con sus tokens y su costo.
+        Si Application Insights está configurado, cada llamada también aparece ahí con sus tokens y su costo.
       </p>
     </div>
   );

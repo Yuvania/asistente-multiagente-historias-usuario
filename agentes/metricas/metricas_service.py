@@ -1,8 +1,8 @@
 """Métricas del consumo del modelo: cuánto cuesta cada historia, cada agente y cada día.
 
 ``registrar`` es el registrador que la aplicación conecta al arrancar (ver ``registro_consumo``): guarda cada
-respuesta del modelo en la base y, si Langfuse está configurado, la envía como una generación con sus tokens
-y su costo (sin contenido), para verla también en los tableros de Langfuse.
+respuesta del modelo en la base y, si Application Insights está configurado, la envía como una dependencia «LLM»
+con sus tokens y su costo (sin contenido).
 """
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
-
-from langfuse import propagate_attributes
 
 from agentes.metricas.registro_consumo import (
     MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_SIN_PRECIO, ContextoConsumo, DecisionConfianzaPersona,
@@ -29,7 +27,7 @@ LISTA_PERIODO = (
 )
 _DIAS_POR_PERIODO = {periodo["codigo"]: periodo["dias"] for periodo in LISTA_PERIODO}
 
-# Nombre legible de cada agente de OpenCode (opencode.jsonc). Lo que no esté aquí se muestra con su id.
+# Nombre legible de cada agente. Lo que no esté aquí se muestra con su id.
 NOMBRE_AGENTE = {
     "analista": "Agente Analista",
     "asesor_tecnico": "Asesor Técnico",
@@ -57,7 +55,6 @@ class MetricasService:
     async def registrar(self, uso: UsoModelo, contexto: ContextoConsumo) -> None:
         nuevo = await asyncio.to_thread(self.repositorio.guardar, uso, contexto)
         if nuevo:
-            self._enviar_a_langfuse(uso, contexto)
             self._enviar_a_app_insights(uso, contexto)
 
     async def registrar_turno(self, turno: TurnoAgente, contexto: ContextoConsumo) -> None:
@@ -69,43 +66,6 @@ class MetricasService:
     async def registrar_confianza(self, dato: EvaluacionConfianza | DecisionConfianzaPersona,
                                   contexto: ContextoConsumo) -> None:
         await asyncio.to_thread(self.repositorio.guardar_confianza, dato, contexto)
-
-    def _enviar_a_langfuse(self, uso: UsoModelo, contexto: ContextoConsumo) -> None:
-        """Una generación por respuesta del modelo. Todas las de un flujo van a la misma traza (su id sale del id
-        del flujo) y todas las de una HU (creación y cambios) a la misma sesión: en Langfuse › Sessions se ve el
-        costo de cada historia completa."""
-        cliente = getattr(self.observability, "client", None)
-        if cliente is None:
-            return
-        try:
-            contexto_traza = (
-                {"trace_id": cliente.create_trace_id(seed=contexto.workflow_id)} if contexto.workflow_id else None
-            )
-            with propagate_attributes(
-                session_id=(contexto.historia_id or contexto.workflow_id or None),
-                trace_name=f"historia-{contexto.modo}",
-                tags=[contexto.modo],
-            ):
-                generacion = cliente.start_observation(
-                    trace_context=contexto_traza,
-                    as_type="generation",
-                    name=f"modelo-{uso.agente}",
-                    model=uso.modelo or None,
-                    usage_details={
-                        "input": uso.tokens_entrada, "output": uso.tokens_salida, "reasoning": uso.tokens_razonamiento,
-                        "cache_read": uso.tokens_cache_lectura, "cache_write": uso.tokens_cache_escritura,
-                    },
-                    cost_details={"total": uso.costo_usd},
-                    metadata={
-                        "agente": uso.agente, "modo": contexto.modo, "workflow_id": contexto.workflow_id,
-                        "historia_id": contexto.historia_id, "costo_origen": uso.costo_origen,
-                        "duracion_ms": uso.duracion_ms,
-                    },
-                    level="DEFAULT" if uso.exitosa else "ERROR",
-                )
-                generacion.end()
-        except Exception as exc:
-            logger.warning("langfuse_consumo_fallido", extra={"event": "langfuse_consumo_fallido", "error": type(exc).__name__})
 
     def _enviar_a_app_insights(self, uso: UsoModelo, contexto: ContextoConsumo) -> None:
         """La misma respuesta del modelo como dependencia «LLM» en Application Insights, con tokens y costo como
@@ -149,11 +109,11 @@ class MetricasService:
         estimadas = sum(item["estimadas"] for item in lista_modelo)
         sin_precio = sum(item["sin_precio"] for item in lista_modelo)
         if sin_precio:
-            return (f"{sin_precio} llamadas no tienen costo: OpenCode no informó el costo y el modelo no anuncia "
-                    "su precio. Los tokens sí son exactos.")
+            return (f"{sin_precio} llamadas no tienen costo: falta el precio del modelo en MODELO_PRECIO_USD. "
+                    "Los tokens sí son exactos.")
         if estimadas:
-            return (f"{estimadas} llamadas tienen el costo estimado con el precio del modelo, porque OpenCode no "
-                    "lo informó. Los tokens son exactos.")
+            return (f"{estimadas} llamadas tienen el costo estimado con el precio que anuncia el modelo. "
+                    "Los tokens son exactos.")
         return None
 
     def panel(self, periodo: str = "30") -> dict[str, Any]:

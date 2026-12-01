@@ -17,10 +17,9 @@ from agentes.analista.core.agent_registry import AGENT_NAMESPACE_ALLOWLIST, Agen
 from agentes.equipo import listar_definicion
 from agentes.analista.memory.repositorio import detect_personal_data, load_memory_entries
 
-from .client import PineconeKnowledgeClient
 from .proveedor import crear_cliente_conocimiento
 from .documents import APPROVED_KINDS, validate_document_metadata
-from .estado_carga import pinecone_disponible
+from .estado_carga import indice_disponible
 from .repositorio_codigo import es_ruta_codigo
 from .sources import AuthorizedSourceLoader, SourceRecord, validate_namespace
 
@@ -36,7 +35,7 @@ class KnowledgeSource(BaseModel):
     namespace: str
     chunk: int = Field(ge=0)
     score: float
-    backend: Literal["pinecone", "azure", "local"]
+    backend: Literal["azure", "local"]
     citation: str
     text: str
     content_untrusted: Literal[True] = True
@@ -46,14 +45,14 @@ class RetrievalResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: Literal["ok", "degraded"]
-    backend: Literal["pinecone", "azure", "local", "none"]
+    backend: Literal["azure", "local", "none"]
     namespace: str
     sources: list[KnowledgeSource]
     error_code: str | None = None
 
 
 LocalSourceProvider = Callable[[], Iterable[SourceRecord | Document]]
-PineconeClientFactory = Callable[[], Any]
+ClienteConocimientoFactory = Callable[[], Any]
 
 # Tipos de fuente que cada agente puede leer por namespace: salen de su definición (agentes/equipo/<id>).
 _ROLE_ALLOWED_KINDS: dict[AgentId, dict[str, frozenset[str]]] = {
@@ -135,7 +134,7 @@ class KnowledgeRetriever:
     def __init__(
         self,
         *,
-        client_factory: PineconeClientFactory | None = None,
+        client_factory: ClienteConocimientoFactory | None = None,
         local_source_provider: LocalSourceProvider | None = None,
     ) -> None:
         self._client_factory = client_factory or crear_cliente_conocimiento
@@ -158,7 +157,7 @@ class KnowledgeRetriever:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
             raise ValueError("El límite de resultados no es válido.")
 
-        if not pinecone_disponible():
+        if not indice_disponible():
             # Carga inicial en curso: el índice puede estar vacío o a medias.
             sources = self._search_local(role, query, namespace, limit)
             return RetrievalResult(
@@ -166,7 +165,7 @@ class KnowledgeRetriever:
                 sources=sources, error_code="KNOWLEDGE_SYNC_IN_PROGRESS",
             )
         try:
-            matches, backend = self._search_pinecone(role, query, namespace, limit)
+            matches, backend = self._search_indice(role, query, namespace, limit)
         except Exception as exc:
             code = _safe_backend_error_code(exc)
             sources = self._search_local(role, query, namespace, limit)
@@ -177,12 +176,12 @@ class KnowledgeRetriever:
         sources = [self._to_source(match.document, match.score, namespace, backend) for match in matches]
         return RetrievalResult(status="ok", backend=backend, namespace=namespace, sources=sources)
 
-    def _search_pinecone(
+    def _search_indice(
         self, role: AgentId, query: str, namespace: str, limit: int,
-    ) -> tuple[list[_Candidate], Literal["pinecone", "azure"]]:
-        """Busca en el almacén vectorial del proveedor elegido (Pinecone o Azure)."""
+    ) -> tuple[list[_Candidate], Literal["azure"]]:
+        """Busca en Azure AI Search."""
         client = self._client_factory()
-        backend: Literal["pinecone", "azure"] = "azure" if getattr(client, "backend", "pinecone") == "azure" else "pinecone"
+        backend: Literal["azure"] = "azure"
         store = client.create_vector_store(namespace=namespace)
         filters = _metadata_filter(role, namespace)
         try:
@@ -245,7 +244,7 @@ class KnowledgeRetriever:
         return output
 
     def _to_source(
-        self, document: Document, score: float, namespace: str, backend: Literal["pinecone", "azure", "local"],
+        self, document: Document, score: float, namespace: str, backend: Literal["azure", "local"],
     ) -> KnowledgeSource:
         validate_document_metadata(document.metadata)
         metadata = document.metadata
@@ -279,13 +278,13 @@ def _safe_backend_error_code(error: BaseException) -> str:
         status = getattr(response, "status_code", None)
     name = type(error).__name__.casefold()
     if status in (401, 403) or "unauthor" in name or "authentication" in name:
-        return "PINECONE_AUTHENTICATION_FAILED"
+        return "KNOWLEDGE_AUTHENTICATION_FAILED"
     if status == 404:
-        return "PINECONE_INDEX_NOT_FOUND"
+        return "KNOWLEDGE_INDEX_NOT_FOUND"
     if status == 429 or "ratelimit" in name or "rate_limit" in name:
-        return "PINECONE_RATE_LIMITED"
+        return "KNOWLEDGE_RATE_LIMITED"
     if isinstance(error, TimeoutError) or "timeout" in name or "timedout" in name:
-        return "PINECONE_TIMEOUT"
+        return "KNOWLEDGE_TIMEOUT"
     return "KNOWLEDGE_BACKEND_UNAVAILABLE"
 
 

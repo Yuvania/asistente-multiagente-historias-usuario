@@ -11,7 +11,6 @@ from typing import Any
 from langchain_core.documents import Document
 
 from .batches import PreparedBatch, obsolete_ids, prepare_batches
-from .client import PineconeKnowledgeClient
 from .proveedor import crear_cliente_conocimiento
 from .sources import AuthorizedSourceLoader, SourceError, SourceRecord, validate_namespace
 
@@ -204,7 +203,7 @@ def _reconcile_removed_sources(
 
     errors: list[dict[str, str]] = []
     if not callable(getattr(index, "list", None)) or not callable(getattr(index, "fetch", None)):
-        # The production Pinecone serverless index supports both methods; lightweight adapters may omit enumeration.
+        # Azure AI Search supports both methods; lightweight adapters may omit enumeration.
         return errors
 
     for namespace, scopes in scopes_by_namespace.items():
@@ -239,7 +238,7 @@ def _reconcile_removed_sources(
 def _upsert_batches(
     batches: Iterable[PreparedBatch],
     *,
-    client: PineconeKnowledgeClient,
+    client: Any,
     counts: dict[str, dict[str, int]],
 ) -> list[dict[str, str]]:
     errors: list[dict[str, str]] = []
@@ -276,7 +275,7 @@ def run_ingestion(
     dry_run: bool = False,
     crear_indice: bool = False,
     loader: AuthorizedSourceLoader | None = None,
-    client_factory: Callable[[], PineconeKnowledgeClient] | None = None,
+    client_factory: Callable[[], Any] | None = None,
     repository_factory: Callable[[], Any] | None = None,
 ) -> dict[str, Any]:
     if fuente not in SOURCE_CHOICES:
@@ -314,7 +313,7 @@ def run_ingestion(
         else:
             client.validate_index()
     except Exception as exc:
-        errors.append({"source": "pinecone_index", "code": _safe_code(exc, "INDEX_VALIDATION_FAILED")})
+        errors.append({"source": "indice_conocimiento", "code": _safe_code(exc, "INDEX_VALIDATION_FAILED")})
         return {
             "status": "failed", "dry_run": False,
             "index": "not_ready", "namespaces": counts, "errors": errors,
@@ -342,7 +341,7 @@ def run_ingestion(
 def main(
     argv: list[str] | None = None,
     *,
-    client_factory: Callable[[], PineconeKnowledgeClient] | None = None,
+    client_factory: Callable[[], Any] | None = None,
     loader: AuthorizedSourceLoader | None = None,
     repository_factory: Callable[[], Any] | None = None,
     stdout: Any = None,

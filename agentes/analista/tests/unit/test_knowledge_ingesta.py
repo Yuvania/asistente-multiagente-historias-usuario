@@ -8,7 +8,7 @@ import pytest
 from agentes.conocimiento.ingesta import main, run_ingestion
 from agentes.conocimiento.batches import prepare_batches
 from agentes.conocimiento.ingesta import _reconcile_source
-from agentes.conocimiento.errors import PineconeIndexIncompatibleError
+from agentes.conocimiento.azure_service import ConocimientoAzureError
 from agentes.conocimiento.sources import SourceRecord
 
 
@@ -97,7 +97,7 @@ class FakeClient:
 def test_dry_run_prepares_six_namespace_counts_without_remote_calls_or_writes():
     result = run_ingestion(
         fuente="todas", dry_run=True, loader=FakeLoader(),
-        client_factory=lambda: pytest.fail("dry-run no debe construir cliente Pinecone"),
+        client_factory=lambda: pytest.fail("dry-run no debe construir el cliente del índice"),
         repository_factory=lambda: object(),
     )
     assert result["status"] == "dry_run"
@@ -118,7 +118,7 @@ def test_cli_outputs_sanitized_mock_counts_for_dry_run():
     assert code == 0
     assert result["status"] == "dry_run"
     assert len(result["namespaces"]) == 6
-    assert "PINECONE_API_KEY" not in output.getvalue()
+    assert "AZURE_SEARCH_API_KEY" not in output.getvalue()
     assert "secret-no-debe-reportarse" not in output.getvalue()
 
 
@@ -172,12 +172,12 @@ def test_unknown_source_is_rejected_and_parser_exposes_only_allowlist():
 def test_incompatible_index_fails_before_any_vector_write():
     class BadIndexClient(FakeClient):
         def validate_index(self):
-            raise PineconeIndexIncompatibleError()
+            raise ConocimientoAzureError("AZURE_SEARCH_INDICE_INCOMPATIBLE", "x")
 
     client = BadIndexClient()
     result = run_ingestion(fuente="glosario", loader=FakeLoader(), client_factory=lambda: client)
     assert result["status"] == "failed"
-    assert result["errors"] == [{"source": "pinecone_index", "code": "PINECONE_INDEX_INCOMPATIBLE"}]
+    assert result["errors"] == [{"source": "indice_conocimiento", "code": "AZURE_SEARCH_INDICE_INCOMPATIBLE"}]
     assert client.stores == {}
     assert client.index.queries == []
 

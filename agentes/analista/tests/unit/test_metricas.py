@@ -1,26 +1,22 @@
 """Métricas del consumo del modelo: lectura de OpenCode, contexto por historia, tabla, panel y API."""
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 from uuid import uuid4
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 
 from agentes.analista.api.errors import install_error_handlers
 from agentes.analista.api.routes import metricas as rutas_metricas
 from agentes.analista.core.models import AgentTurnResponse, Analysis
-from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeSettings
 from agentes.analista.core.workflow_graph import WorkflowRuntime
 from agentes.analista.core.workflow_models import FlowMode, WorkflowCreateRequest
 from agentes.analista.memory.repositorio import RepositorioHU
 from agentes.metricas.metricas_service import MetricasService
 from agentes.metricas.registro_consumo import (
-    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_OPENCODE, ORIGEN_SIN_PRECIO, AcumuladorConsumo,
+    MODO_CAMBIO, MODO_CREACION, ORIGEN_ESTIMADO, ORIGEN_EXACTO, ORIGEN_SIN_PRECIO, AcumuladorConsumo,
     ContextoConsumo, UsoModelo, agregar_registrador, contexto_consumo, quitar_registrador, registrar_uso,
     uso_desde_mensaje,
 )
@@ -46,7 +42,7 @@ def _mensaje(**cambios):
 
 def _uso(mensaje_id: str, agente: str = "analista", costo: float = 0.01, entrada: int = 100, salida: int = 50) -> UsoModelo:
     return UsoModelo(mensaje_id=mensaje_id, agente=agente, proveedor="opencode", modelo="glm-5.3-flash",
-                     tokens_entrada=entrada, tokens_salida=salida, costo_usd=costo, costo_origen=ORIGEN_OPENCODE)
+                     tokens_entrada=entrada, tokens_salida=salida, costo_usd=costo, costo_origen=ORIGEN_EXACTO)
 
 
 # --- Lectura de la respuesta de OpenCode ------------------------------------------------------------
@@ -56,7 +52,7 @@ def test_lee_tokens_costo_y_duracion_de_opencode():
     assert (uso.tokens_entrada, uso.tokens_salida, uso.tokens_razonamiento, uso.tokens_cache_lectura) == (1200, 300, 100, 400)
     assert uso.tokens_total == 2000
     assert uso.costo_usd == pytest.approx(0.0021)
-    assert uso.costo_origen == ORIGEN_OPENCODE
+    assert uso.costo_origen == ORIGEN_EXACTO
     assert uso.duracion_ms == 2500
     assert uso.exitosa is True
 
@@ -112,31 +108,6 @@ async def test_el_acumulador_suma_sin_repetir_mensajes():
     resumen = acumulador.resumen()
     assert (resumen["llamadas"], resumen["tokens_total"]) == (2, 165)
     assert resumen["costo_usd"] == pytest.approx(0.03)
-
-
-@pytest.mark.asyncio
-async def test_el_cliente_de_opencode_registra_cada_respuesta_con_el_precio_del_modelo():
-    respuestas = {
-        "/api/model": {"data": [{"providerID": "opencode", "modelID": "glm-5.3-flash", "enabled": True, "cost": PRECIO}]},
-        "/api/session/s1/message": {"data": [_mensaje(cost=None)]},
-    }
-    transporte = httpx.MockTransport(lambda request: httpx.Response(200, json=respuestas[request.url.path]))
-    acumulador = AcumuladorConsumo()
-    agregar_registrador(acumulador)
-    try:
-        async with httpx.AsyncClient(base_url="http://opencode.test", transport=transporte) as http:
-            cliente = OpenCodeClient(OpenCodeSettings(
-                _env_file=None, server_password=SecretStr("test-only"),
-                opencode_provider_id="opencode", opencode_model_id="glm-5.3-flash",
-            ), client=http)
-            await cliente.select_model()
-            generado = await cliente.wait_for_assistant("s1", deadline=asyncio.get_running_loop().time() + 5)
-    finally:
-        quitar_registrador(acumulador)
-    assert generado["tokens"]["input"] == 1200
-    [uso] = acumulador.lista_uso
-    assert uso.costo_origen == ORIGEN_ESTIMADO
-    assert uso.costo_usd > 0
 
 
 # --- El flujo asocia el consumo a su historia -------------------------------------------------------

@@ -188,7 +188,7 @@ const CrearHistoriaUsuarioContenido = () => {
 
         {!isProcessing && activeStep <= 3 && agent.backendConnection === 'disconnected' && (
           <AlertaComponent type="danger" title="El agente no responde">
-            No se pudo conectar con el backend del Agente Analista. Verifique que FastAPI y OpenCode estén iniciados.
+            No se pudo conectar con el backend del Agente Analista. Verifique que el backend (FastAPI) esté iniciado.
             <div style={{ marginTop: '0.75rem' }}>
               <BotonComponent variant="secondary" icon={RotateCcw} onClick={() => agent.refreshHealth()}>
                 Reintentar conexión

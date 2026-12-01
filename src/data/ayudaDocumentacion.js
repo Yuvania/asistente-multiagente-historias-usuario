@@ -90,7 +90,7 @@ export const PROPIEDAD_AGENTE = [
   { titulo: 'Autonomía', texto: 'Cada agente decide qué consultar y con qué consulta. Primero arma un plan; el sistema lo valida y lo ejecuta.' },
   { titulo: 'Razonamiento', texto: 'Explica por qué consulta cada fuente y trabaja en ciclos de percibir, pensar y actuar. Su plan se puede ver en «Cómo trabajó el agente».' },
   { titulo: 'Herramientas (MCP)', texto: 'Cada agente tiene su propio servidor MCP con herramientas de solo lectura. Solo ve las herramientas de su rol; si pide otra, se descarta y queda registrado.' },
-  { titulo: 'Memoria (RAG)', texto: 'Detrás de las herramientas está la base de conocimiento en Pinecone: glosario, estándares, checklist, HU aprobadas, lecciones aprendidas y el código del sistema.' },
+  { titulo: 'Memoria (RAG)', texto: 'Detrás de las herramientas está la base de conocimiento en Azure AI Search: glosario, estándares, checklist, HU aprobadas, lecciones aprendidas y el código del sistema.' },
 ];
 
 export const AGENTES = [
@@ -153,7 +153,7 @@ export const LIMITE_AGENTE = [
   'No acceden a internet, sistemas reales, correo ni archivos libres, y no escriben en el código.',
 ];
 
-export const MEMORIA_AGENTE = 'Aprenden de las HU aprobadas (Repositorio de HU) y de las lecciones que el Product Owner aprueba. Al aprobar o eliminar una HU, el conocimiento en Pinecone se actualiza solo.';
+export const MEMORIA_AGENTE = 'Aprenden de las HU aprobadas (Repositorio de HU) y de las lecciones que el Product Owner aprueba. Al aprobar o eliminar una HU, el conocimiento en Azure AI Search se actualiza solo.';
 
 // --- Arquitectura › Cómo funciona: dos recorridos explicados paso a paso -----------------------------
 // Cada paso: { quien, texto }. «quien» es la pieza que actúa en ese momento.
@@ -162,15 +162,15 @@ export const FLUJO_CONSULTA = [
   { quien: 'LangGraph', texto: 'Decide qué agente actúa (primero el Analista) y le entrega el caso.' },
   {
     quien: 'Agente y su MCP',
-    texto: 'El agente se conecta a su propio servidor MCP. Cada herramienta trae sus instrucciones: qué busca y en qué espacio de Pinecone. Con eso el agente arma su plan: qué buscar y dónde.',
+    texto: 'El agente se conecta a su propio servidor MCP. Cada herramienta trae sus instrucciones: qué busca y en qué espacio del conocimiento. Con eso el agente arma su plan: qué buscar y dónde.',
   },
   {
-    quien: 'Pinecone',
+    quien: 'Azure AI Search',
     texto: 'El conocimiento está en el índice historias-usuario, dividido en 6 espacios: glosario, estándares, checklist, HU aprobadas, lecciones aprendidas y código. El MCP busca solo en los espacios de su agente y le devuelve los resultados.',
   },
   {
-    quien: 'OpenCode',
-    texto: 'El agente junta todo (el caso y los resultados) y se lo pasa a OpenCode, que con el modelo de lenguaje escribe la respuesta: las preguntas, el impacto o la historia.',
+    quien: 'Azure OpenAI',
+    texto: 'El agente junta todo (el caso y los resultados) y se lo pasa al modelo de lenguaje en Azure OpenAI, que escribe la respuesta: las preguntas, el impacto o la historia.',
   },
   {
     quien: 'LangGraph',
@@ -182,10 +182,10 @@ export const FLUJO_CONSULTA = [
 export const NOTA_FLUJO_CONSULTA = [
   'Son 4 agentes y 4 servidores MCP, uno por agente. Cada MCP solo tiene las herramientas de su agente: el Analista consulta glosario, HU aprobadas, estándares y checklist; el Asesor Técnico, código, estándares y HU aprobadas; el Redactor-Revisor, estándares, checklist y HU aprobadas; y el Gestor de Cambios, HU aprobadas, lecciones y checklist.',
   'El Gestor de Cambios sigue el mismo recorrido cuando llega una solicitud de cambio sobre una HU aprobada.',
-  'Langfuse registra cada paso, para saber qué hizo cada agente y dónde se detuvo.',
+  'Azure Application Insights registra cada paso, para saber qué hizo cada agente y dónde se detuvo.',
   'Cada agente recibe como máximo 12 000 tokens de evidencia: se quitan los resultados repetidos, quedan los más relevantes y lo recortado se marca para que el agente sepa que hay más.',
   'Si un agente falla por algo pasajero (tardó demasiado o el proveedor no respondió), se reintenta solo hasta 3 veces, esperando 2, 4 y 8 segundos. Si se agotó la cuota, solo se espera si vuelve en un minuto o menos; si no, la pantalla dice a qué hora vuelve. Lo que no se arregla solo (una clave inválida) no se reintenta, y a quien creó la historia le llega el aviso «Falló un agente».',
-  'Cada respuesta de OpenCode trae sus tokens y su costo: se guardan asociados a la historia y al agente. Así se sabe cuánto cuesta crear o cambiar una historia (Mantenimiento › Consumo del modelo).',
+  'Cada respuesta del modelo trae sus tokens y su costo: se guardan asociados a la historia y al agente. Así se sabe cuánto cuesta crear o cambiar una historia (Mantenimiento › Consumo del modelo).',
 ];
 
 export const FLUJO_PRUEBAS = [
@@ -275,19 +275,28 @@ export const TECNOLOGIAS = [
   { titulo: 'Documentos', texto: 'docx (archivos Word) y jsPDF con jspdf-autotable (archivos PDF), con una plantilla de documento configurable.' },
   { titulo: 'Backend', texto: 'Python 3.12, FastAPI con Uvicorn, Pydantic y httpx. Valida los datos y cada ruta declara qué acción necesita la persona.' },
   { titulo: 'Orquestación de agentes', texto: 'LangGraph: el flujo es una tabla de pasos (workflow_graph.py), con pausas para las decisiones de las personas y puntos de control que se guardan en la base de datos para retomarlo otro día.' },
-  { titulo: 'Modelo de lenguaje', texto: 'OpenCode Server 2.1.2 como interfaz con el modelo, sin permisos para usar herramientas propias. Motor configurable: conexión directa a Azure OpenAI (sin intermediarios, con clave, con la aplicación de Entra ID o con identidad administrada) u OpenCode Server como intermediario (por ejemplo, OpenCode Go con glm-5.3). Con Azure, los topes de gasto son dólares reales. LangChain para las plantillas de los prompts y la validación de las salidas.' },
-  { titulo: 'Model router', texto: 'Cada agente declara si le basta un modelo liviano (Asesor Técnico, Gestor de Cambios, Agente de Pruebas) o necesita el principal (Analista, Redactor-Revisor). Con OPENCODE_MODELO_LIVIANO_ID configurado, los primeros usan el liviano y, si falla, el turno se repite con el principal.' },
+  { titulo: 'Modelo de lenguaje', texto: 'Azure OpenAI con conexión directa (API v1): gpt-5.4-mini como modelo principal y gpt-4.1-mini como liviano, con clave, con la aplicación de Entra ID o con identidad administrada. El modelo no recibe herramientas: el MCP lo ejecuta el backend. Los topes de gasto son dólares reales. LangChain para las plantillas de los prompts y la validación de las salidas.' },
+  { titulo: 'Model router', texto: 'Cada agente declara si le basta un modelo liviano (Asesor Técnico, Gestor de Cambios, Agente de Pruebas) o necesita el principal (Analista, Redactor-Revisor). Con AZURE_OPENAI_MODELO_LIVIANO configurado, los primeros usan el liviano y, si falla, el turno se repite con el principal.' },
   { titulo: 'Herramientas (MCP)', texto: 'FastMCP: un servidor MCP por agente, con herramientas de solo lectura, conectado con el adaptador MCP de LangChain. El Agente de Pruebas usa además Playwright MCP, limitado a la aplicación de prueba.' },
-  { titulo: 'Conocimiento (RAG)', texto: 'Pinecone, índice historias-usuario, con el modelo de embeddings multilingual-e5-large (1024 dimensiones) en 6 espacios: glosario, estándares, checklist, HU aprobadas, lecciones y código. Se carga solo al arrancar y al aprobar una HU; si Pinecone no responde, se usa una copia local. Alternativa preparada: Azure AI Search con embeddings de Azure OpenAI (búsqueda híbrida: palabras y significado), que se elige con la variable BUSCADOR_CONOCIMIENTO.' },
+  { titulo: 'Conocimiento (RAG)', texto: 'Azure AI Search, índice historias-usuario, con embeddings de Azure OpenAI (text-embedding-3-small, 1024 dimensiones) y búsqueda híbrida (palabras y significado) en 6 espacios: glosario, estándares, checklist, HU aprobadas, lecciones y código. Se carga solo al arrancar y al aprobar una HU; si no responde, se usa una copia local.' },
   { titulo: 'Repositorio de código', texto: 'Un repositorio de GitHub de solo lectura (de ejemplo, sistema-matricula-demo) que el Asesor Técnico revisa. Se copia al arrancar el servicio.' },
   { titulo: 'Sistemas y sus fuentes', texto: 'Cada sistema se registra en Mantenimiento › Sistemas con su repositorio (Azure DevOps o GitHub). Se lee su código en solo lectura y se proponen fuentes con su evidencia «archivo · símbolo»: constantes como reglas vigentes, tipos del dominio como glosario y el mapa de módulos. El Product Owner las aprueba y publica; al revisar el código de nuevo, una regla aprobada cuyo valor cambió queda marcada hasta que alguien decida. Tablas sistema y fuente_sistema.' },
   { titulo: 'Datos', texto: 'TiDB Cloud (compatible con MySQL) con SQLAlchemy y PyMySQL: historias, Repositorio de HU, cambios, lecciones, flujos en proceso, usuarios, roles y avisos. En local y en pruebas, SQLite.' },
-  { titulo: 'Trazabilidad', texto: 'Langfuse o Azure Application Insights (o los dos) para seguir cada paso de los agentes, y registros del servidor que indican la causa cuando un flujo se detiene, sin guardar lo que generó el modelo.' },
-  { titulo: 'Observabilidad', texto: 'Latencia por paso (cada agente y cada fuente MCP), alertas con umbrales y el estado de cada traza, en Mantenimiento › Observabilidad. En Langfuse y en Application Insights, cada historia es una sesión con su costo.' },
+  { titulo: 'Trazabilidad', texto: 'Azure Application Insights para seguir cada paso de los agentes, y registros del servidor que indican la causa cuando un flujo se detiene, sin guardar lo que generó el modelo.' },
+  { titulo: 'Observabilidad', texto: 'Latencia por paso (cada agente y cada fuente MCP), alertas con umbrales y el estado de cada traza, en Mantenimiento › Observabilidad. En Application Insights, cada historia es una operación con su costo.' },
   { titulo: 'Tope de gasto', texto: 'Kill-switch financiero: antes de cada llamada al modelo se revisa lo gastado por la historia (PRESUPUESTO_HISTORIA_USD) y por el mes (PRESUPUESTO_MENSUAL_USD). Al llegar al tope, el flujo se detiene, queda guardado y pasa a una persona.' },
-  { titulo: 'Métricas de consumo', texto: 'Los tokens y el costo de cada respuesta del modelo, tal como los entrega OpenCode, en la tabla consumo_modelo, en Langfuse y en Application Insights (como dependencia «LLM» con tokens y costo). Se ven por historia, por agente y por día en Mantenimiento › Consumo del modelo, y en el detalle de cada HU.' },
+  { titulo: 'Métricas de consumo', texto: 'Los tokens y el costo de cada respuesta del modelo, tal como los entrega Azure OpenAI, en la tabla consumo_modelo y en Application Insights (como dependencia «LLM» con tokens y costo). Se ven por historia, por agente y por día en Mantenimiento › Consumo del modelo, y en el detalle de cada HU.' },
   { titulo: 'Pruebas', texto: 'Vitest y Testing Library en la interfaz; pytest y pytest-asyncio en el backend; Playwright de punta a punta en web, tablet y móvil. GitHub Actions las ejecuta en cada cambio y, a pedido, desde Mantenimiento › Pruebas automatizadas.' },
-  { titulo: 'Despliegue', texto: 'Docker en una sola imagen (interfaz compilada, backend y OpenCode), publicada en Render con despliegue automático desde la rama main. Con docker compose la misma imagen corre en cualquier computadora.' },
+  { titulo: 'Despliegue', texto: 'Docker en una sola imagen (interfaz compilada y backend), publicada en Render con despliegue automático desde la rama main-azure. Con docker compose la misma imagen corre en cualquier computadora.' },
+];
+
+// --- Arquitectura › Tecnologías › Antes y ahora: lo que cambió al pasar a Azure ---------------------------
+export const MIGRACION_AZURE = [
+  { tema: 'Conocimiento (RAG)', antes: 'Pinecone', ahora: 'Azure AI Search (búsqueda híbrida, embeddings de Azure OpenAI)' },
+  { tema: 'Documentos de la HU', antes: 'Backblaze B2 (compatible con S3)', ahora: 'Azure Blob Storage (contenedor privado)' },
+  { tema: 'Trazas y observabilidad', antes: 'Langfuse', ahora: 'Azure Application Insights' },
+  { tema: 'Modelo de lenguaje', antes: 'OpenCode Server con OpenCode Go (GLM)', ahora: 'Azure OpenAI directo (gpt-5.4-mini y gpt-4.1-mini)' },
+  { tema: 'Inicio de sesión', antes: 'Usuario y contraseña de la aplicación', ahora: 'Microsoft Entra ID (los roles los sigue dando la aplicación)' },
 ];
 
 export const PENDIENTES = [
@@ -356,7 +365,7 @@ export const PRUEBAS_AUTOMATIZADAS = [
     puntos: [
       'GitHub → Settings → Developer settings → Fine-grained tokens: un token solo para ese repositorio, con permiso Actions: Read and write.',
       'Render → Environment: GITHUB_PRUEBAS_TOKEN con ese token. El repositorio y la rama se toman solos de Render.',
-      'Para el Agente de Pruebas: en GitHub → Settings → Secrets → Actions, OPENCODE_API_KEY (una clave nueva, solo para esto).',
+      'Para el Agente de Pruebas: en GitHub → Settings → Secrets and variables → Actions, el secret AZURE_OPENAI_API_KEY y la variable AZURE_OPENAI_ENDPOINT.',
       'Cambiar de repositorio (por ejemplo, del de un compañero al propio) = cambiar el token.',
     ],
   },
@@ -417,13 +426,13 @@ export const CAPA_ARQUITECTURA = [
   { titulo: 'API (FastAPI)', texto: 'Recibe las solicitudes, valida los datos y expone el estado del flujo sin detalles internos.' },
   { titulo: 'Orquestación (LangGraph)', texto: 'El flujo se declara como una tabla de pasos (qué agente actúa y a dónde sigue), con pausas para las decisiones de las personas y puntos de control para retomar.' },
   { titulo: 'Equipo de agentes', texto: 'Una carpeta por agente y una clase base con el ciclo común: planificar, consultar herramientas, responder y corregir si hace falta. Cada agente solo aporta lo propio.' },
-  { titulo: 'Herramientas (MCP) y conocimiento (RAG)', texto: 'Herramientas de solo lectura por agente, sobre el conocimiento en Pinecone y el repositorio de código.' },
+  { titulo: 'Herramientas (MCP) y conocimiento (RAG)', texto: 'Herramientas de solo lectura por agente, sobre el conocimiento en Azure AI Search y el repositorio de código.' },
   { titulo: 'Datos', texto: 'Base de datos con las HU, el Repositorio de HU aprobadas, las lecciones y los flujos en proceso.' },
 ];
 
 export const CAMBIO_ARQUITECTURA = [
   { titulo: 'Agregar una pantalla', texto: 'Se crea su componente y se agrega una entrada en el registro de pantallas. Si va en el menú, la entrada lo indica. No se tocan las rutas ni el menú a mano.' },
-  { titulo: 'Agregar un agente', texto: 'Se crea su carpeta con su definición, instrucciones, servidor de herramientas e implementación sobre la clase base; se registra en OpenCode y se agrega su paso a la tabla del flujo, que se valida sola antes de arrancar. Sus permisos, herramientas y servidor salen solos de la definición.' },
+  { titulo: 'Agregar un agente', texto: 'Se crea su carpeta con su definición, instrucciones, servidor de herramientas e implementación sobre la clase base y se agrega su paso a la tabla del flujo, que se valida sola antes de arrancar. Sus permisos, herramientas y servidor salen solos de la definición.' },
   { titulo: 'Proteger una funcionalidad nueva', texto: 'Se agrega su acción al catálogo (con el nombre que leerá la persona) y la ruta del servicio la declara. Aparece sola en Mantenimiento para asignarla a los roles, y una prueba falla si una ruta queda sin acción.' },
   { titulo: 'Agregar un paso al asistente', texto: 'El asistente separa la lógica (un controlador) de las vistas (un componente por paso). Un paso nuevo es su vista y una entrada en el registro de pasos; el indicador de pasos se actualiza solo.' },
   { titulo: 'Darle una herramienta a un agente', texto: 'Se agrega a la lista de herramientas de su definición. Ningún otro agente la recibe.' },
@@ -434,7 +443,7 @@ export const CAMBIO_ARQUITECTURA = [
 export const PRODUCCION_ARQUITECTURA = [
   'Diseño: paleta de colores y tipografía documentadas, con comportamiento definido en web, tablet y móvil, en modo claro y oscuro. Las pruebas impiden que un cambio funcional las altere.',
   'Persistencia: cada pausa del flujo se guarda en la base de datos; se puede retomar otro día o después de un reinicio del servidor.',
-  'Observabilidad: pantalla propia con alertas (costo alto, pasos lentos, fallos, cuota, costo no exacto), latencia por agente y por fuente MCP y el estado de cada traza; trazas en Langfuse agrupadas por historia; registros estructurados que no guardan lo que genera el modelo ni datos personales.',
+  'Observabilidad: pantalla propia con alertas (costo alto, pasos lentos, fallos, cuota, costo no exacto), latencia por agente y por fuente MCP y el estado de cada traza; trazas en Application Insights agrupadas por historia; registros estructurados que no guardan lo que genera el modelo ni datos personales.',
   'Tope de gasto (kill-switch financiero): por historia y por mes; al alcanzarlo el flujo se detiene y una persona decide (modo manual o subir el tope). Es supervisión humana por excepción.',
   'Model router: los agentes con tareas acotadas usan un modelo liviano y escalan al principal si falla.',
   'Escalado por baja confianza: cada agente dice qué tan seguro está; bajo su umbral explica el motivo y una persona decide si se continúa, se repite el paso o se sigue a mano. Todo queda registrado.',

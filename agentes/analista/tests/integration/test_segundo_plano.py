@@ -15,7 +15,7 @@ from agentes.analista.api.errors import install_error_handlers
 from agentes.analista.api.routes import workflows
 from agentes.analista.core.avance import emitir
 from agentes.analista.core.models import AgentTurnResponse, Analysis, Question, QuestionCategory, QuestionState
-from agentes.analista.core.opencode_client import OpenCodeClientError
+from agentes.analista.core.configuracion_modelo import ModeloError
 from agentes.analista.core.segundo_plano import SegundoPlanoService
 from agentes.analista.core.workflow_graph import WorkflowRuntime
 from agentes.analista.memory.repositorio import RepositorioHU
@@ -142,7 +142,7 @@ def test_en_vivo_por_sse_y_quien_mira_no_recibe_el_aviso(armar):
 
 
 def test_el_error_llega_traducido_y_se_avisa_el_fallo(armar):
-    control = Control(error=OpenCodeClientError("OPENCODE_AUTH_FAILED", "detalle privado"))
+    control = Control(error=ModeloError("MODEL_AUTH_FAILED", "detalle privado"))
     cliente, repositorio = armar(control)
     with cliente:
         workflow_id = _iniciar(cliente).json()["workflow_id"]

@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from agentes.analista.core.agent_registry import AgentId, definicion_de
 from agentes.analista.core.ciclo_agente import extraer_json, preguntar_modelo
-from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, SalidaAgenteInvalidaError, Turno
+from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 from agentes.pruebas.navegador_playwright_service import (
     NavegadorNoDisponibleError, NavegadorPlaywrightService, ObservacionNavegador,
 )
@@ -166,7 +166,7 @@ def interpretar_diagnostico(generado: dict[str, Any]) -> Diagnostico:
         raise DiagnosticoInvalidoError("El diagnóstico no cumple el formato JSON pedido.") from exc
 
 
-class ProbadorService(AgenteOpenCodeService[Diagnostico]):
+class ProbadorService(AgenteModeloService[Diagnostico]):
     agente = AgentId.TESTER
     titulo_sesion = "Diagnóstico de una prueba fallida"
 

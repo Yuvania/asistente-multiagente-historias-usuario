@@ -14,7 +14,7 @@ function createRequestId() {
 }
 
 function generationStateForError(cause) {
-  if (cause?.code === 'OPENCODE_RATE_LIMITED') return 'quota-exhausted';
+  if (cause?.code === 'MODEL_RATE_LIMITED') return 'quota-exhausted';
   if (cause?.code === 'MODEL_UNAVAILABLE') return 'model-unavailable';
   if (cause?.code === 'TURN_TIMEOUT') return 'timeout';
   return null;
@@ -171,7 +171,7 @@ export function useAsistenteAnalista() {
     } catch (cause) {
       if (!isCurrentRequest()) return false;
       const messageError = cause?.code === 'TURN_TIMEOUT' ? timeoutMessage : analystErrorMessage(cause);
-      setError(cause?.code === 'OPENCODE_RATE_LIMITED' ? null : messageError);
+      setError(cause?.code === 'MODEL_RATE_LIMITED' ? null : messageError);
       const generationError = generationStateForError(cause);
       if (generationError) setGenerationStatus(generationError);
       const retryRequestId = ['NETWORK_ERROR', 'TURN_IN_PROGRESS'].includes(cause?.code) ? requestId : null;
@@ -181,7 +181,7 @@ export function useAsistenteAnalista() {
           status: 'failed',
           error: messageError,
           errorCode: cause?.code,
-          retryAt: cause?.code === 'OPENCODE_RATE_LIMITED' ? cause.retryAt : null,
+          retryAt: cause?.code === 'MODEL_RATE_LIMITED' ? cause.retryAt : null,
           retryRequestId,
         }
         : item));

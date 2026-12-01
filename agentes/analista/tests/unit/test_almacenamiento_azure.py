@@ -1,4 +1,4 @@
-"""Documentos en Azure Blob Storage con un servidor falso: firma, contenedor, respaldo en B2 y selección del proveedor."""
+"""Documentos en Azure Blob Storage con un servidor falso: firma, contenedor y configuración desde el entorno."""
 from __future__ import annotations
 
 import base64
@@ -13,10 +13,8 @@ from agentes.documentos.almacenamiento_azure_service import (
     configuracion_blob_desde_entorno,
 )
 from agentes.documentos.almacenamiento_service import (
-    AlmacenamientoConRespaldoService,
     AlmacenamientoError,
     AlmacenamientoNoEncontradoError,
-    AlmacenamientoS3Service,
     almacenamiento_desde_entorno,
 )
 
@@ -100,73 +98,19 @@ def test_el_error_no_expone_detalles_del_proveedor():
     assert not isinstance(error.value, AlmacenamientoNoEncontradoError)
 
 
-class MemoriaAlmacen:
-    def __init__(self, inicial: dict[str, bytes] | None = None) -> None:
-        self.objeto = dict(inicial or {})
-
-    def guardar(self, clave, contenido, tipo_contenido):
-        self.objeto[clave] = contenido
-
-    def leer(self, clave):
-        if clave not in self.objeto:
-            raise AlmacenamientoNoEncontradoError("No se pudo leer el archivo del almacenamiento.")
-        return self.objeto[clave]
-
-    def borrar(self, clave):
-        self.objeto.pop(clave, None)
-
-
-def test_lee_de_b2_lo_que_aun_no_esta_en_azure_y_lo_copia():
-    azure, b2 = MemoriaAlmacen(), MemoriaAlmacen({"viejo.pdf": b"%PDF viejo"})
-    almacen = AlmacenamientoConRespaldoService(azure, b2)
-    assert almacen.leer("viejo.pdf") == b"%PDF viejo"
-    assert azure.objeto["viejo.pdf"] == b"%PDF viejo"
-    almacen.guardar("nuevo.pdf", b"%PDF nuevo", "application/pdf")
-    assert "nuevo.pdf" in azure.objeto and "nuevo.pdf" not in b2.objeto
-    almacen.borrar("viejo.pdf")
-    assert "viejo.pdf" not in azure.objeto and "viejo.pdf" not in b2.objeto
-    with pytest.raises(AlmacenamientoNoEncontradoError):
-        almacen.leer("no-existe.pdf")
-
-
 @pytest.fixture
 def entorno_limpio(monkeypatch):
-    for nombre in ("ALMACENAMIENTO_PROVEEDOR", "ALMACENAMIENTO_ENDPOINT", "ALMACENAMIENTO_BUCKET", "ALMACENAMIENTO_KEY_ID",
-                   "ALMACENAMIENTO_KEY", "AZURE_STORAGE_ACCOUNT", "AZURE_STORAGE_KEY", "AZURE_STORAGE_CONTAINER"):
+    for nombre in ("AZURE_STORAGE_ACCOUNT", "AZURE_STORAGE_KEY", "AZURE_STORAGE_CONTAINER"):
         monkeypatch.delenv(nombre, raising=False)
     return monkeypatch
 
 
-def _b2(monkeypatch):
-    monkeypatch.setenv("ALMACENAMIENTO_ENDPOINT", "s3.us-west-004.backblazeb2.com")
-    monkeypatch.setenv("ALMACENAMIENTO_BUCKET", "historias-de-usuario-documentos")
-    monkeypatch.setenv("ALMACENAMIENTO_KEY_ID", "id-prueba")
-    monkeypatch.setenv("ALMACENAMIENTO_KEY", "llave-prueba")
-
-
-def _azure(monkeypatch):
-    monkeypatch.setenv("ALMACENAMIENTO_PROVEEDOR", "azure")
-    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT", "historiasdoc")
-    monkeypatch.setenv("AZURE_STORAGE_KEY", CLAVE)
-
-
-def test_por_defecto_se_usa_b2(entorno_limpio):
-    _b2(entorno_limpio)
-    assert isinstance(almacenamiento_desde_entorno(), AlmacenamientoS3Service)
-
-
-def test_con_azure_y_b2_configurados_b2_queda_de_respaldo(entorno_limpio):
-    _b2(entorno_limpio)
-    _azure(entorno_limpio)
+def test_con_azure_configurado_se_usa_blob_y_sin_clave_no_hay_almacenamiento(entorno_limpio):
+    entorno_limpio.setenv("AZURE_STORAGE_ACCOUNT", "historiasdoc")
+    entorno_limpio.setenv("AZURE_STORAGE_KEY", CLAVE)
     almacen = almacenamiento_desde_entorno()
-    assert isinstance(almacen, AlmacenamientoConRespaldoService)
-    assert isinstance(almacen.principal, AlmacenamientoAzureBlobService)
+    assert isinstance(almacen, AlmacenamientoAzureBlobService)
     assert almacen.bucket == "documentos-hu"
-
-
-def test_azure_sin_b2_y_azure_sin_clave(entorno_limpio):
-    _azure(entorno_limpio)
-    assert isinstance(almacenamiento_desde_entorno(), AlmacenamientoAzureBlobService)
     entorno_limpio.delenv("AZURE_STORAGE_KEY")
     assert almacenamiento_desde_entorno() is None
 

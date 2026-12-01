@@ -106,7 +106,7 @@ leccion = Table(
     Index("ix_leccion_estado", "estado"),
     Index("ix_leccion_hu", "hu_id"),
 )
-# Huella de lo que ya se cargó en el índice de conocimiento (Pinecone), por fuente. Permite que la carga
+# Huella de lo que ya se cargó en el índice de conocimiento (Azure AI Search), por fuente. Permite que la carga
 # automática solo recargue lo que cambió.
 sincronizacion_conocimiento = Table(
     "sincronizacion_conocimiento", _metadata,
@@ -243,7 +243,7 @@ class RepositorioHU:
             _agregar_columnas_nuevas(self.motor)
 
     # --- HU aprobadas -------------------------------------------------
-        # Se avisa al cambiar HU o lecciones aprobadas (la carga automática de Pinecone se suscribe aquí).
+        # Se avisa al cambiar HU o lecciones aprobadas (la carga automática del conocimiento se suscribe aquí).
         self.al_cambiar_conocimiento: Callable[[], None] | None = None
 
     def _avisar_cambio_conocimiento(self) -> None:

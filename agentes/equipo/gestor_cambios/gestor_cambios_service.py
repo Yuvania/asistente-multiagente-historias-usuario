@@ -8,7 +8,7 @@ Propiedades de agente:
 - Memoria: HU aprobadas e historial de causas raíz (lecciones) del Repositorio de HU.
 La decisión final es del Product Owner.
 
-El ciclo con OpenCode y MCP lo pone la clase base; aquí va lo propio: la comparación con la HU aprobada.
+El ciclo con el modelo y MCP lo pone la clase base; aquí va lo propio: la comparación con la HU aprobada.
 """
 from __future__ import annotations
 
@@ -21,10 +21,9 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.ciclo_agente import ConsultorAsesor
-from agentes.analista.core.motor_modelo import cliente_modelo
-from agentes.analista.core.opencode_client import OpenCodeClient
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
 from agentes.analista.core.workflow_models import ChangeRecommendation
-from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, Turno
+from agentes.equipo.agente_modelo_service import AgenteModeloService, Turno
 
 
 _PROMPT = ChatPromptTemplate.from_messages([
@@ -61,7 +60,7 @@ def _asesor_predeterminado() -> ConsultorAsesor:
     return AsesorTecnicoService().consultar
 
 
-class GestorCambiosService(AgenteOpenCodeService[ChangeRecommendation]):
+class GestorCambiosService(AgenteModeloService[ChangeRecommendation]):
     """Compara una solicitud con la HU aprobada y recomienda; la decisión es del Product Owner."""
 
     agente = AgentId.CHANGE_MANAGER
@@ -77,8 +76,8 @@ class GestorCambiosService(AgenteOpenCodeService[ChangeRecommendation]):
         sesion_mcp_factory: Any | None = None,
         consultor_asesor: ConsultorAsesor | None = None,
     ) -> None:
-        # OpenCodeClient se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
-        super().__init__(client_factory or cliente_modelo(OpenCodeClient), sesion_mcp_factory=sesion_mcp_factory)
+        # AzureOpenAIService se resuelve en este módulo para que las pruebas puedan reemplazarlo aquí.
+        super().__init__(client_factory or AzureOpenAIService, sesion_mcp_factory=sesion_mcp_factory)
         self._consultor_asesor = consultor_asesor
 
     async def evaluate(

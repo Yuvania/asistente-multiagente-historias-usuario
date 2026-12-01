@@ -235,7 +235,7 @@ class SourceCitation(BaseModel):
 
     source_id: str = Field(min_length=1, max_length=160)
     source_ref: str = Field(min_length=1, max_length=300)
-    backend: Literal["pinecone", "azure", "local"] | None = None
+    backend: Literal["azure", "local"] | None = None
 
     @field_validator("source_ref")
     @classmethod

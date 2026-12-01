@@ -14,7 +14,7 @@ const EVENTOS = [
   { tipo: 'agente_consulta', agente: 'analista', herramientas: ['consultar_glosario', 'buscar_hu_similares', 'consultar_estandares'], momento: en(2) },
   { tipo: 'agente_fin', agente: 'analista', exitoso: true, intentos: 1, duracion_ms: 72000, momento: en(73) },
   { tipo: 'agente_inicio', agente: 'asesor_tecnico', momento: en(74) },
-  { tipo: 'agente_reintento', agente: 'asesor_tecnico', intento: 1, de: 3, espera_ms: 4000, codigo: 'OPENCODE_UNAVAILABLE', momento: en(80) },
+  { tipo: 'agente_reintento', agente: 'asesor_tecnico', intento: 1, de: 3, espera_ms: 4000, codigo: 'MODEL_SERVICE_UNAVAILABLE', momento: en(80) },
 ];
 
 describe('avance de los agentes', () => {

@@ -7,7 +7,6 @@ DEFINICION = DefinicionAgente(
     nombre="Gestor de Cambios",
     orden=40,
     descripcion="Clasificación y recomendación de cambios; nunca toma la decisión humana.",
-    modo_opencode="subagent",
     propiedad=PropiedadAgente(
         autonomia="Decide qué consultar y si pide criterio técnico al Asesor.",
         razonamiento="Clasifica la solicitud como aclaración o cambio de alcance y busca la causa raíz.",

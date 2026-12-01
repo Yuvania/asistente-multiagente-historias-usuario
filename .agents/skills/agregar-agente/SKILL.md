@@ -21,17 +21,18 @@ Crea `agentes/equipo/<id>/` (id en snake_case) con:
 - `servidor_mcp.py`: copia exacta del de `agentes/equipo/analista/servidor_mcp.py`. No se edita.
 
 ## 2. Implementación
-`<id>_service.py` con una clase `<Nombre>Service(AgenteOpenCodeService[<ModeloSalida>])`:
+`<id>_service.py` con una clase `<Nombre>Service(AgenteModeloService[<ModeloSalida>])`:
 - `agente = AgentId.<CONSTANTE>`, `titulo_sesion = "..."`, y un error de salida que herede de `SalidaAgenteInvalidaError`.
-- En `__init__`, pasa `client_factory or OpenCodeClient` a `super().__init__` (así las pruebas pueden reemplazarlo).
+- En `__init__`, pasa `client_factory or AzureOpenAIService` a `super().__init__` (así las pruebas pueden reemplazarlo).
 - Un método público (por ejemplo `evaluar`) que arma la tarea y el contexto y llama a `self._ejecutar_turno(tarea=..., contexto=..., consulta_base=..., armar_mensaje=..., interpretar=...)`.
 - `interpretar` valida la salida con su modelo Pydantic y lanza el error de salida si no cumple: la base pide una corrección automáticamente.
 - Ejemplo completo: `agentes/equipo/redactor_revisor/redactor_revisor_service.py`.
 
 El modelo de salida va en `agentes/analista/core/workflow_models.py`, con `extra="forbid"` y límites de longitud. Agrégale `confianza: float | None = campo_confianza()` y `motivo_confianza: str | None = campo_motivo_confianza()` (de `core/models.py`), y en su `prompt.md` la sección «Confianza» que tienen los demás agentes.
 
-## 3. OpenCode
-Agrega en `opencode.jsonc` la entrada `"<id>"` con `"mode"` igual a `modo_opencode`, `"system": "{file:./agentes/equipo/<id>/prompt.md}"` y el permiso deny-all.
+## 3. Modelo
+No hay nada que registrar fuera del repositorio: el agente habla con Azure OpenAI por `AzureOpenAIService` y su
+prompt se lee de `agentes/equipo/<id>/prompt.md`. El modelo nunca recibe herramientas: el MCP lo ejecuta el backend.
 
 ## 4. Flujo
 El flujo es una tabla de pasos al final de `build_workflow_graph` en `agentes/analista/core/workflow_graph.py` (`lista_paso`). No uses `add_node`/`add_edge` directamente.
@@ -46,5 +47,5 @@ Si el agente necesita una decisión humana: el nodo usa `interrupt({...,"kind": 
 ## 5. Ayuda y pruebas
 - Agrega el agente a `AGENTES` en `src/data/ayudaDocumentacion.js` con `nombre: '<nombre visible>'` igual al de la definición.
 - Agrega su ficha en Ayuda › Gobernanza (`FICHA_AGENTE` en `src/data/ayudaGobernanza.js`): propósito, qué hace solo, qué necesita una persona, qué tiene prohibido, herramientas, modelo, umbral, métricas y riesgo conocido.
-- Pruebas del servicio con un OpenCode simulado (mira `agentes/analista/tests/unit/test_redactor_revisor.py`) y del nodo del grafo.
+- Pruebas del servicio con un modelo simulado (mira `agentes/analista/tests/unit/test_redactor_revisor.py`) y del nodo del grafo.
 - Ejecuta `.venv/bin/python -m pytest -q agentes`: `test_estructura_proyecto.py` dirá qué falta.

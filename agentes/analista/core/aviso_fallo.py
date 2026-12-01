@@ -23,11 +23,11 @@ _ADMINISTRADOR = " Avise a quien administra la aplicación."
 MOTIVO_POR_CODIGO = {
     "TURN_TIMEOUT": "tardó más de lo permitido",
     "WORKFLOW_TIMEOUT": "tardó más de lo permitido",
-    "OPENCODE_UNAVAILABLE": "el proveedor del modelo no respondió",
-    "OPENCODE_RATE_LIMITED": "se agotó la cuota del modelo",
-    "OPENCODE_AUTH_FAILED": "el servicio rechazó la clave del modelo." + _ADMINISTRADOR,
+    "MODEL_SERVICE_UNAVAILABLE": "el proveedor del modelo no respondió",
+    "MODEL_RATE_LIMITED": "se agotó la cuota del modelo",
+    "MODEL_AUTH_FAILED": "el servicio rechazó la clave del modelo." + _ADMINISTRADOR,
     "MODEL_UNAVAILABLE": "el modelo configurado no está disponible." + _ADMINISTRADOR,
-    "OPENCODE_INCOMPATIBLE": "la versión del servicio del modelo no es compatible." + _ADMINISTRADOR,
+    "MODEL_INCOMPATIBLE": "la versión del servicio del modelo no es compatible." + _ADMINISTRADOR,
     "AGENT_OUTPUT_INVALID": "su respuesta no tuvo el formato esperado",
     "CONTRACT_INVALID": "su respuesta no tuvo el formato esperado",
     "MCP_UNAVAILABLE": "no pudo consultar sus fuentes de conocimiento",
@@ -80,7 +80,7 @@ def detalle_fallo(exc: BaseException, *, agente: str | None, ahora: datetime | N
     if intentos > 1:
         partes.append(f"Se intentó {intentos} veces de forma automática.")
     vuelve = getattr(exc, "retry_at", None)
-    if codigo == "OPENCODE_RATE_LIMITED" and isinstance(vuelve, datetime) and vuelve > (ahora or datetime.now(UTC)):
+    if codigo == "MODEL_RATE_LIMITED" and isinstance(vuelve, datetime) and vuelve > (ahora or datetime.now(UTC)):
         partes.append(f"La cuota vuelve a las {_hora(vuelve)}.")
     if codigo == "PRESUPUESTO_AGOTADO":
         partes.append("El avance quedó guardado: puede terminar la historia en modo manual o pedir a quien "

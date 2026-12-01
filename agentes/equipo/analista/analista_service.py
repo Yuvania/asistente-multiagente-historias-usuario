@@ -1,4 +1,4 @@
-"""Agente Analista de Requerimientos: un turno Percibir → Pensar → Actuar con MCP y OpenCode.
+"""Agente Analista de Requerimientos: un turno Percibir → Pensar → Actuar con MCP y el modelo de Azure OpenAI.
 
 Propiedades de agente:
 - Autonomía: decide qué fuentes consultar y con qué consulta (plan), y si pide criterio al Asesor;
@@ -42,8 +42,8 @@ from agentes.analista.core.models import (
     ToolStatus,
     TurnStatus,
 )
-from agentes.analista.core.motor_modelo import cliente_modelo
-from agentes.analista.core.opencode_client import OpenCodeClient, OpenCodeClientError, OpenCodeSettings
+from agentes.analista.core.azure_openai_service import AzureOpenAIService
+from agentes.analista.core.configuracion_modelo import ConfiguracionAgente, ModeloError
 from agentes.analista.core.output_parser import AgentOutput, VinculoVacio, format_instructions, parse_agent_output
 from agentes.conocimiento.similitud import similitud_maxima
 from agentes.analista.core.prompt_loader import load_prompt
@@ -141,7 +141,7 @@ UMBRAL_SIMILITUD_VACIO = float(os.environ.get("ANALISTA_UMBRAL_SIMILITUD_VACIO",
 
 
 def _similitud_vacio(lista_punto: list[str], lista_referencia: list[str]) -> list[float] | None:
-    """Costura de pruebas: similitud por significado (una llamada a Pinecone por turno)."""
+    """Costura de pruebas: similitud por significado (una llamada a los embeddings por turno)."""
     return similitud_maxima(lista_punto, lista_referencia)
 
 
@@ -404,7 +404,7 @@ async def run_turn(
     respondidas: Collection[str] | None = None,
     decision_tomada: Collection[str] = (),
 ) -> AgentTurnResponse:
-    """Execute one real turn; every OpenCode session is deleted in a finally block.
+    """Execute one real turn; every model session is discarded in a finally block.
 
     ``respondidas``: ids de preguntas que Negocio respondió en este turno; quedan marcadas como respondidas.
     ``decision_tomada``: decisiones del Asesor Técnico que Negocio ya respondió; un vacío parecido no se
@@ -421,7 +421,7 @@ async def run_turn(
             )
         raise OrchestrationError(ErrorCode.TURN_IN_PROGRESS, "El mismo request_id ya está procesándose.", retryable=True)
 
-    timeout_seconds = OpenCodeSettings.from_environment().turn_timeout_seconds
+    timeout_seconds = ConfiguracionAgente.from_environment().turn_timeout_seconds
     deadline = asyncio.get_running_loop().time() + timeout_seconds
     turn_id = start.turn.turn_id
     generation = start.generation
@@ -447,22 +447,21 @@ async def run_turn(
                 raise TimeoutError("No queda tiempo para consultar al Asesor Técnico en este turno.")
             return await asyncio.wait_for(asesor.consultar(pregunta, contexto), timeout=disponible)
 
-        async def invoke_opencode(message_text: str) -> AgentOutput:
-            async with cliente_modelo(OpenCodeClient)() as client:
+        async def invocar_modelo(message_text: str) -> AgentOutput:
+            async with AzureOpenAIService() as client:
                 client.set_deadline(deadline)
-                await client.server_info()
                 agent = await client.verify_agent("analista")
                 model = await client.select_model(agent)
                 operation = trace.operation(
                     kind="generation",
-                    name="opencode-generation",
+                    name="modelo-generation",
                     metadata={"provider": model["providerID"], "model": model["id"]},
                 )
                 try:
                     title = f"analista-{str(conversation_id)[:8]}-{str(turn_id)[:8]}"
                     async with client.session(title=title, model=model) as session:
                         session_id = session["id"]
-                        await store.set_opencode_session(conversation_id, turn_id, generation, session_id)
+                        await store.set_sesion_modelo(conversation_id, turn_id, generation, session_id)
                         # Pensar y actuar: el Analista planifica sus consultas MCP y el backend las ejecuta.
                         memoria = build_context(record, message_text, [], [])
                         try:
@@ -514,7 +513,7 @@ async def run_turn(
                                 ) from exc
                     operation.finish(status="ok", metadata={"repaired": repaired_output, "finish": generated.get("finish")})
                     return output
-                except OpenCodeClientError as exc:
+                except ModeloError as exc:
                     operation.finish(status="error", error_code=exc.code)
                     raise
                 except OrchestrationError as exc:
@@ -524,12 +523,12 @@ async def run_turn(
                     operation.finish(status="error", error_code="GENERATION_FAILED")
                     raise
 
-        output = await _within_deadline(RunnableLambda(invoke_opencode).ainvoke(request.message), deadline)
+        output = await _within_deadline(RunnableLambda(invocar_modelo).ainvoke(request.message), deadline)
         if asyncio.get_running_loop().time() >= deadline:
             raise OrchestrationError(ErrorCode.TURN_TIMEOUT, "Se agotó el tiempo del turno.", retryable=True)
 
         duration_ms = max(0, int((timeout_seconds - max(0, deadline - asyncio.get_running_loop().time())) * 1000))
-        # Puede consultar Pinecone (similitud): se ejecuta fuera del event loop.
+        # Puede consultar los embeddings (similitud): se ejecuta fuera del event loop.
         response = await asyncio.to_thread(
             _to_response,
             output,
@@ -554,7 +553,7 @@ async def run_turn(
         if exc.code == ErrorCode.TURN_INVALIDATED:
             raise OrchestrationError(ErrorCode.TURN_CANCELLED, "El turno fue cancelado o invalidado.") from exc
         raise
-    except OpenCodeClientError as exc:
+    except ModeloError as exc:
         trace_error_code = exc.code
         try:
             current = await store.get(conversation_id)

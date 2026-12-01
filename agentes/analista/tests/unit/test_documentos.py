@@ -12,9 +12,7 @@ from fastapi.testclient import TestClient
 from agentes.analista.api.errors import install_error_handlers
 from agentes.analista.api.routes import documentos, historias, repositorio as rutas_repositorio
 from agentes.analista.memory.repositorio import RepositorioHU
-from agentes.documentos.almacenamiento_service import (
-    AlmacenamientoError, ConfiguracionAlmacenamiento, configuracion_desde_entorno,
-)
+from agentes.documentos.almacenamiento_service import AlmacenamientoError
 from agentes.documentos.documento_service import DocumentoError, DocumentoService
 from agentes.documentos.repositorio_documento import RepositorioDocumento
 from agentes.documentos.validacion import DocumentoInvalidoError, nombre_seguro, validar_documento
@@ -92,20 +90,6 @@ def test_nombre_seguro_quita_rutas_y_caracteres_de_control():
     assert nombre_seguro("../../etc/passwd") == "passwd"
     largo = nombre_seguro("a" * 300 + ".pdf")
     assert len(largo) == 150 and largo.endswith(".pdf")
-
-
-def test_configuracion_de_backblaze_desde_el_entorno(monkeypatch):
-    for nombre in ("ALMACENAMIENTO_ENDPOINT", "ALMACENAMIENTO_BUCKET", "ALMACENAMIENTO_KEY_ID", "ALMACENAMIENTO_KEY"):
-        monkeypatch.delenv(nombre, raising=False)
-    assert configuracion_desde_entorno() is None
-    monkeypatch.setenv("ALMACENAMIENTO_ENDPOINT", "s3.us-west-004.backblazeb2.com")
-    monkeypatch.setenv("ALMACENAMIENTO_BUCKET", "historias-de-usuario-documentos")
-    monkeypatch.setenv("ALMACENAMIENTO_KEY_ID", "id-prueba")
-    monkeypatch.setenv("ALMACENAMIENTO_KEY", "llave-prueba")
-    configuracion = configuracion_desde_entorno()
-    assert configuracion.endpoint == "https://s3.us-west-004.backblazeb2.com"
-    assert configuracion.region == "us-west-004"
-    assert ConfiguracionAlmacenamiento("https://cuenta.r2.cloudflarestorage.com", "b", "i", "k").region == "auto"
 
 
 # --- Reglas del servicio -----------------------------------------------------------------------------
@@ -329,49 +313,3 @@ def test_el_product_owner_adjunta_y_solo_el_administrador_elimina():
     assert ACCION.HISTORIA_DOCUMENTO_ADJUNTAR in roles["Product Owner"]
     assert ACCION.HISTORIA_DOCUMENTO_ELIMINAR not in roles["Product Owner"]
     assert ACCION.HISTORIA_DOCUMENTO_ELIMINAR in roles["Administrador"]
-
-
-def test_la_firma_s3_es_la_de_aws_signature_v4():
-    """Vector comprobado contra botocore (S3SigV4Auth) con la misma fecha, credenciales y contenido."""
-    from datetime import UTC, datetime
-
-    from agentes.documentos.almacenamiento_service import AlmacenamientoS3Service
-
-    servicio = AlmacenamientoS3Service(
-        ConfiguracionAlmacenamiento("https://s3.us-west-004.backblazeb2.com", "historias-de-usuario-documentos", "AKID", "SECRETO"),
-        reloj=lambda: datetime(2026, 11, 30, 6, 38, 1, tzinfo=UTC))
-    ruta = servicio.ruta("historias/abc/def.pdf")
-    assert ruta == "/historias-de-usuario-documentos/historias/abc/def.pdf"
-    firma = servicio.firmar("PUT", ruta, b"%PDF-prueba")
-    assert firma["Authorization"] == (
-        "AWS4-HMAC-SHA256 Credential=AKID/20261130/us-west-004/s3/aws4_request, "
-        "SignedHeaders=host;x-amz-content-sha256;x-amz-date, "
-        "Signature=54523f55087506689fc4b94a6b01c5d1338d758505f7a15b2e1c895fdbc87599")
-
-
-def test_el_cliente_s3_guarda_lee_y_borra_en_el_bucket():
-    import httpx
-
-    from agentes.documentos.almacenamiento_service import AlmacenamientoS3Service
-
-    recibido = []
-    objeto = {}
-
-    def responder(peticion: httpx.Request) -> httpx.Response:
-        recibido.append((peticion.method, peticion.url.path, peticion.headers.get("authorization", "")[:16]))
-        if peticion.method == "PUT":
-            objeto[peticion.url.path] = peticion.content
-            return httpx.Response(200)
-        if peticion.method == "GET":
-            return httpx.Response(200, content=objeto[peticion.url.path]) if peticion.url.path in objeto else httpx.Response(404)
-        return httpx.Response(204)
-
-    servicio = AlmacenamientoS3Service(
-        ConfiguracionAlmacenamiento("https://s3.us-west-004.backblazeb2.com", "historias-de-usuario-documentos", "id", "llave"),
-        transporte=httpx.MockTransport(responder))
-    servicio.guardar("historias/x/y.pdf", PDF, "application/pdf")
-    assert servicio.leer("historias/x/y.pdf") == PDF
-    servicio.borrar("historias/x/y.pdf")
-    assert recibido[0] == ("PUT", "/historias-de-usuario-documentos/historias/x/y.pdf", "AWS4-HMAC-SHA256")
-    with pytest.raises(AlmacenamientoError, match="No se pudo leer"):
-        servicio.leer("historias/x/otra.pdf")

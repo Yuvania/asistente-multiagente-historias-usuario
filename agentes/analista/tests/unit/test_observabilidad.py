@@ -1,4 +1,4 @@
-"""Kill-switch financiero, observabilidad (latencia, alertas y trazas), model router y sesión de Langfuse."""
+"""Kill-switch financiero, observabilidad (latencia, alertas y trazas), model router y trazas por historia."""
 from __future__ import annotations
 
 import asyncio
@@ -6,25 +6,22 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 
 from agentes.analista.api.errors import install_error_handlers
 from agentes.analista.api.routes import metricas as rutas_metricas
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.aviso_fallo import detalle_fallo
-from agentes.analista.core.opencode_client import NIVEL_LIVIANO, OpenCodeClient, OpenCodeClientError, OpenCodeSettings
+from agentes.analista.core.configuracion_modelo import NIVEL_LIVIANO, ModeloError
 from agentes.analista.memory.repositorio import RepositorioHU
 from agentes.equipo import obtener_definicion
-from agentes.equipo.agente_opencode_service import AgenteOpenCodeService, SalidaAgenteInvalidaError
-from agentes.metricas.metricas_service import MetricasService
+from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError
 from agentes.metricas.observabilidad_service import ObservabilidadService, percentil
 from agentes.metricas.presupuesto_service import PresupuestoService, inicio_mes
 from agentes.metricas.registro_consumo import (
-    ALCANCE_HISTORIA, ALCANCE_MES, ORIGEN_OPENCODE, ORIGEN_SIN_PRECIO, ContextoConsumo, LlamadaHerramienta,
+    ALCANCE_HISTORIA, ALCANCE_MES, ORIGEN_EXACTO, ORIGEN_SIN_PRECIO, ContextoConsumo, LlamadaHerramienta,
     PresupuestoAgotadoError, TurnoAgente, UsoModelo, agregar_guardian, contexto_consumo, quitar_guardian,
 )
 from agentes.metricas.repositorio_consumo import RepositorioConsumo
@@ -36,7 +33,7 @@ def _hace(**delta) -> str:
     return (datetime.now(UTC) - timedelta(**delta)).isoformat(timespec="milliseconds")
 
 
-def _uso(mensaje_id: str, costo: float, *, origen: str = ORIGEN_OPENCODE, creado_en: str | None = None) -> UsoModelo:
+def _uso(mensaje_id: str, costo: float, *, origen: str = ORIGEN_EXACTO, creado_en: str | None = None) -> UsoModelo:
     datos = {"creado_en": creado_en} if creado_en else {}
     return UsoModelo(mensaje_id=mensaje_id, agente="analista", proveedor="opencode-go", modelo="glm-5.3-flash",
                      tokens_entrada=100, tokens_salida=50, costo_usd=costo, costo_origen=origen, **datos)
@@ -98,33 +95,6 @@ def test_el_mes_empieza_a_medianoche_hora_de_costa_rica(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_opencode_no_llama_al_modelo_si_se_paso_el_tope(repositorio, monkeypatch):
-    monkeypatch.setenv("PRESUPUESTO_HISTORIA_USD", "0.01")
-    repositorio.guardar(_uso("a1", 0.02), _flujo("A"))
-    presupuesto = PresupuestoService(repositorio)
-    llamada: list[str] = []
-
-    def responder(request: httpx.Request) -> httpx.Response:
-        llamada.append(request.url.path)
-        return httpx.Response(200, json={"data": {"id": "m"}})
-
-    agregar_guardian(presupuesto)
-    try:
-        async with httpx.AsyncClient(base_url="http://opencode.test", transport=httpx.MockTransport(responder)) as http:
-            cliente = OpenCodeClient(OpenCodeSettings(_env_file=None, server_password=SecretStr("test-only")), client=http)
-            with contexto_consumo(workflow_id="A", historia_id="A", modo="creacion"):
-                with pytest.raises(OpenCodeClientError) as error:
-                    await cliente.submit_prompt("s1", "hola")
-            with contexto_consumo(workflow_id="B", historia_id="B", modo="creacion"):
-                await cliente.submit_prompt("s1", "hola")
-    finally:
-        quitar_guardian(presupuesto)
-    assert error.value.code == "PRESUPUESTO_AGOTADO"
-    assert error.value.retryable is False
-    assert llamada == ["/api/session/s1/prompt"]  # solo la historia B llegó al modelo
-
-
-@pytest.mark.asyncio
 async def test_si_el_guardian_falla_se_deja_pasar(monkeypatch):
     async def roto(_contexto):
         raise ConnectionError("la base no responde")
@@ -139,7 +109,7 @@ async def test_si_el_guardian_falla_se_deja_pasar(monkeypatch):
 
 
 def test_el_aviso_del_tope_ofrece_el_modo_manual():
-    texto = detalle_fallo(OpenCodeClientError("PRESUPUESTO_AGOTADO", "tope"), agente="redactor_revisor")
+    texto = detalle_fallo(ModeloError("PRESUPUESTO_AGOTADO", "tope"), agente="redactor_revisor")
     assert texto.startswith("Redactor-Revisor no pudo terminar: se alcanzó el tope de gasto")
     assert "modo manual" in texto and "Retomar" not in texto
 
@@ -177,8 +147,8 @@ def test_alertas_con_los_umbrales_aprobados(repositorio, monkeypatch):
     for indice in range(4):
         repositorio.guardar_turno(_turno("analista", exitoso=indice != 0), _flujo("C"))
     repositorio.guardar_turno(_turno("asesor_tecnico", duracion_ms=181_000), _flujo("C"))
-    repositorio.guardar_turno(_turno("asesor_tecnico", exitoso=False, codigo_error="OPENCODE_RATE_LIMITED"), _flujo("A"))
-    repositorio.guardar_turno(_turno("gestor_cambios", exitoso=False, codigo_error="OPENCODE_RATE_LIMITED",
+    repositorio.guardar_turno(_turno("asesor_tecnico", exitoso=False, codigo_error="MODEL_RATE_LIMITED"), _flujo("A"))
+    repositorio.guardar_turno(_turno("gestor_cambios", exitoso=False, codigo_error="MODEL_RATE_LIMITED",
                                      creado_en=_hace(hours=2)), _flujo("A"))
     repositorio.guardar_turno(_turno("redactor_revisor", exitoso=False, codigo_error="PRESUPUESTO_AGOTADO"), _flujo("D"))
 
@@ -257,58 +227,27 @@ def test_la_api_de_observabilidad_exige_su_accion(repositorio):
     assert cliente.get("/api/analista/metricas/observabilidad?periodo=x").status_code == 400
 
 
-# --- Langfuse: cada historia es una sesión ------------------------------------------------------------------
-def test_langfuse_agrupa_por_historia(tmp_path):
-    observado: list[dict] = []
-
-    class _Generacion:
-        def end(self):
-            observado[-1]["terminada"] = True
-
-    class _Cliente:
-        @staticmethod
-        def create_trace_id(*, seed):
-            return f"traza-{seed}"
-
-        @staticmethod
-        def start_observation(**datos):
-            observado.append(datos)
-            return _Generacion()
-
-    servicio = MetricasService(RepositorioConsumo(RepositorioHU(tmp_path / "l.db").motor),
-                               observability=SimpleNamespace(client=_Cliente()))
-    servicio._enviar_a_langfuse(_uso("m", 0.01), ContextoConsumo(workflow_id="F1", historia_id="HU-7", modo="cambio"))
-    [datos] = observado
-    assert datos["trace_context"] == {"trace_id": "traza-F1"}
-    assert datos["cost_details"] == {"total": 0.01}
-    assert datos["metadata"]["historia_id"] == "HU-7"
-    assert datos["terminada"] is True
-
-
-def test_los_turnos_del_analista_van_a_la_sesion_de_la_historia():
+# --- Application Insights: cada historia es una operación ----------------------------------------------------
+def test_los_turnos_del_analista_van_a_la_operacion_de_la_historia():
+    from agentes.analista.core.app_insights_service import id_operacion
     from agentes.analista.core.observability import Observability
     from agentes.metricas.registro_consumo import contexto_consumo
 
     observado: list[dict] = []
 
-    class _Cliente:
-        @staticmethod
-        def create_trace_id(*, seed):
-            return f"traza-{seed}"
+    class _Insights:
+        health_status = "ok"
 
         @staticmethod
-        def start_observation(**datos):
+        def solicitud(**datos):
             observado.append(datos)
-            return SimpleNamespace(end=lambda **_: None, update=lambda **_: None)
 
-    observabilidad = Observability.__new__(Observability)
-    observabilidad.client = _Cliente()
-    observabilidad._mark_export_failed = lambda: None
+    observabilidad = Observability(_Insights())
     with contexto_consumo(workflow_id="F1", historia_id="HU-7", modo="creacion"):
-        observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
-    observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t")
-    assert observado[0]["trace_context"] == {"trace_id": "traza-F1"}
-    assert observado[1]["trace_context"] is None  # fuera de un flujo (conversación suelta)
+        observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t").finish(status="ok")
+    observabilidad.start_turn(conversation_id="c", request_id="r", turn_id="t").finish(status="ok")
+    assert observado[0]["operacion"] == id_operacion("F1") and observado[0]["sesion"] == "HU-7"
+    assert observado[1]["operacion"] == id_operacion("c:r:t") and observado[1]["sesion"] is None
 
 
 # --- Model router ----------------------------------------------------------------------------------------
@@ -316,25 +255,6 @@ def test_cada_agente_declara_su_nivel_de_modelo():
     assert obtener_definicion("analista").nivel_modelo == "principal"
     assert obtener_definicion("redactor_revisor").nivel_modelo == "principal"
     assert obtener_definicion("gestor_cambios").nivel_modelo == "liviano"
-
-
-@pytest.mark.asyncio
-async def test_select_model_usa_el_liviano_solo_si_esta_configurado():
-    modelos = {"data": [
-        {"providerID": "opencode-go", "modelID": "glm-5.3-flash", "enabled": True, "cost": [{"input": 1, "output": 2}]},
-        {"providerID": "opencode-go", "modelID": "deepseek-v4-flash", "enabled": True, "cost": [{"input": 0.1, "output": 0.2}]},
-    ]}
-    transporte = httpx.MockTransport(lambda _request: httpx.Response(200, json=modelos))
-    async with httpx.AsyncClient(base_url="http://opencode.test", transport=transporte) as http:
-        base = {"_env_file": None, "server_password": SecretStr("x"), "opencode_provider_id": "opencode-go",
-                "opencode_model_id": "glm-5.3-flash"}
-        sin_router = OpenCodeClient(OpenCodeSettings(**base), client=http)
-        assert sin_router.hay_modelo_liviano is False
-        assert (await sin_router.select_model(nivel=NIVEL_LIVIANO))["id"] == "glm-5.3-flash"
-        con_router = OpenCodeClient(OpenCodeSettings(**base, opencode_modelo_liviano_id="deepseek-v4-flash"), client=http)
-        assert con_router.hay_modelo_liviano is True
-        assert (await con_router.select_model(nivel=NIVEL_LIVIANO))["id"] == "deepseek-v4-flash"
-        assert (await con_router.select_model())["id"] == "glm-5.3-flash"
 
 
 class _ClienteRouter:
@@ -380,7 +300,7 @@ class _ClienteRouter:
         return {"text": "{}"}
 
 
-class _GestorDoble(AgenteOpenCodeService[str]):
+class _GestorDoble(AgenteModeloService[str]):
     agente = AgentId.CHANGE_MANAGER
     titulo_sesion = "prueba"
     corregir_salida = False
@@ -405,7 +325,7 @@ class _GestorDoble(AgenteOpenCodeService[str]):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("falla", "esperado"), [
     (None, ["liviano"]),
-    (OpenCodeClientError("MODEL_UNAVAILABLE", "x"), ["liviano", "principal"]),
+    (ModeloError("MODEL_UNAVAILABLE", "x"), ["liviano", "principal"]),
     (SalidaAgenteInvalidaError("formato"), ["liviano", "principal"]),
 ])
 async def test_el_router_escala_al_principal_si_el_liviano_falla(falla, esperado):
@@ -418,8 +338,8 @@ async def test_el_router_escala_al_principal_si_el_liviano_falla(falla, esperado
 @pytest.mark.asyncio
 async def test_el_tope_de_gasto_no_se_escala_y_sin_liviano_no_se_repite():
     registro: list[str] = []
-    servicio = _GestorDoble(lambda **_: _ClienteRouter(registro, falla_liviano=OpenCodeClientError("PRESUPUESTO_AGOTADO", "tope")))
-    with pytest.raises(OpenCodeClientError):
+    servicio = _GestorDoble(lambda **_: _ClienteRouter(registro, falla_liviano=ModeloError("PRESUPUESTO_AGOTADO", "tope")))
+    with pytest.raises(ModeloError):
         await servicio.correr()
     assert registro == ["liviano"]
 
@@ -428,10 +348,10 @@ async def test_el_tope_de_gasto_no_se_escala_y_sin_liviano_no_se_repite():
     class _SinLiviano(_ClienteRouter):
         async def submit_prompt(self, _session_id, _texto):
             self.registro.append(self.modelo)
-            raise OpenCodeClientError("OPENCODE_UNAVAILABLE", "caído", retryable=True)
+            raise ModeloError("MODEL_SERVICE_UNAVAILABLE", "caído", retryable=True)
 
     servicio = _GestorDoble(lambda **_: _SinLiviano(registro, falla_liviano=None, hay_liviano=False))
-    with pytest.raises(OpenCodeClientError):
+    with pytest.raises(ModeloError):
         await servicio.correr()
     assert registro == ["principal"]  # sin modelo liviano configurado, un solo intento (los reintentos son aparte)
 
@@ -468,7 +388,7 @@ async def test_cada_consulta_mcp_queda_registrada(monkeypatch):
 def test_la_api_explica_el_tope_y_no_ofrece_reintentar():
     from agentes.analista.api.routes.workflows import _translate_runtime_error
 
-    error = _translate_runtime_error(OpenCodeClientError("PRESUPUESTO_AGOTADO", "Esta historia alcanzó su tope de gasto."))
+    error = _translate_runtime_error(ModeloError("PRESUPUESTO_AGOTADO", "Esta historia alcanzó su tope de gasto."))
     assert (error.status_code, error.retryable, error.message) == (429, False, "Esta historia alcanzó su tope de gasto.")
 
 

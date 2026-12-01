@@ -103,7 +103,7 @@ def test_checkpoint_is_not_visible_to_a_new_process_runtime():
         restarted_process.get(created.workflow_id)
 
 
-def test_graph_degrades_gracefully_when_langfuse_is_disabled():
+def test_graph_degrades_gracefully_when_traces_are_disabled():
     runtime = WorkflowRuntime(observability=Observability())
     created = runtime.start(
         WorkflowCreateRequest(mode=FlowMode.PRE_GROOMING, requirement="Confirmar límites")
@@ -112,12 +112,17 @@ def test_graph_degrades_gracefully_when_langfuse_is_disabled():
     assert runtime.observability.health_status == "disabled"
 
 
-def test_workflow_continues_when_langfuse_cannot_start_a_trace():
-    class UnavailableLangfuse:
-        def start_observation(self, **_kwargs):
+def test_workflow_continues_when_app_insights_cannot_send_a_trace():
+    class InsightsCaido:
+        health_status = "degraded"
+
+        def solicitud(self, **_kwargs):
             raise RuntimeError("synthetic export failure")
 
-    observer = Observability(UnavailableLangfuse())
+        def dependencia(self, **_kwargs):
+            raise RuntimeError("synthetic export failure")
+
+    observer = Observability(InsightsCaido())
     runtime = WorkflowRuntime(observability=observer)
     created = runtime.start(
         WorkflowCreateRequest(mode=FlowMode.PRE_GROOMING, requirement="Continuar sin trazas")

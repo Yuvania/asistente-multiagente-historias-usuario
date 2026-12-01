@@ -50,13 +50,18 @@ def test_sin_carpeta_compilada_no_monta_nada(tmp_path, monkeypatch):
 
 
 def test_credenciales_desde_entorno(monkeypatch):
-    for nombre in ("ACCESO_USUARIO", "ACCESO_CLAVE", "ANALISTA_PUBLICO"):
+    for nombre in ("ACCESO_USUARIO", "ACCESO_CLAVE", "ANALISTA_PUBLICO", "AUTENTICACION"):
         monkeypatch.delenv(nombre, raising=False)
     assert credenciales_desde_entorno() is None
 
     monkeypatch.setenv("ANALISTA_PUBLICO", "1")
     with pytest.raises(ConfiguracionAccesoError):
         credenciales_desde_entorno()
+
+    # Con Microsoft Entra ID ya no hacen falta: la seguridad se activa igual y el primer administrador es de Entra.
+    monkeypatch.setenv("AUTENTICACION", "entra")
+    assert credenciales_desde_entorno() is None
+    monkeypatch.delenv("AUTENTICACION")
 
     monkeypatch.setenv("ACCESO_USUARIO", "equipo")
     monkeypatch.setenv("ACCESO_CLAVE", "clave-larga")

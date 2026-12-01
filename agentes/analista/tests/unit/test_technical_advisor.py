@@ -190,7 +190,7 @@ async def test_advisor_plans_searches_repository_opens_a_file_and_cites_only_con
         json.dumps(output, ensure_ascii=False),
     ]
     monkeypatch.setattr(ejecutor_mcp, "MCPAdapter", lambda _server: _advisor_adapter(results, calls))
-    monkeypatch.setattr(technical_advisor, "OpenCodeClient", _FakeAdvisorOpenCode)
+    monkeypatch.setattr(technical_advisor, "AzureOpenAIService", _FakeAdvisorOpenCode)
 
     assessment = await technical_advisor.AsesorTecnicoService().assess(
         requirement="Ajustar el cálculo de prima de póliza.", story={"quiero": "calcular prima"}
@@ -235,7 +235,7 @@ async def test_no_evidence_is_reported_as_uncertainty_without_claims(monkeypatch
     ]
     calls = []
     monkeypatch.setattr(ejecutor_mcp, "MCPAdapter", lambda _server: _advisor_adapter(results, calls))
-    monkeypatch.setattr(technical_advisor, "OpenCodeClient", _FakeAdvisorOpenCode)
+    monkeypatch.setattr(technical_advisor, "AzureOpenAIService", _FakeAdvisorOpenCode)
 
     result = await technical_advisor.AsesorTecnicoService().assess(
         requirement="Consultar un módulo sin coincidencias.", story={}
@@ -268,7 +268,7 @@ async def test_advisor_as_collaborator_runs_a_single_round(monkeypatch):
         json.dumps({"affected_modules": [], "risks": [], "critical_processes": [], "dependencies": [], "uncertainties": ["Sin evidencia."]}),
     ]
     monkeypatch.setattr(ejecutor_mcp, "MCPAdapter", lambda _server: _advisor_adapter(results, []))
-    monkeypatch.setattr(technical_advisor, "OpenCodeClient", _FakeAdvisorOpenCode)
+    monkeypatch.setattr(technical_advisor, "AzureOpenAIService", _FakeAdvisorOpenCode)
 
     evaluacion = await technical_advisor.AsesorTecnicoService().consultar("¿Afecta el pago?", "contexto del Gestor")
 
@@ -321,7 +321,7 @@ async def test_advisor_discards_model_citations_not_returned_by_mcp(monkeypatch)
                 }], "dependencies": [], "risks": [], "critical_processes": [], "uncertainties": [],
             }), "finish": "stop"}
 
-    monkeypatch.setattr(technical_advisor, "OpenCodeClient", FakeOpenCode)
+    monkeypatch.setattr(technical_advisor, "AzureOpenAIService", FakeOpenCode)
     advisor = technical_advisor.AsesorTecnicoService(source_provider=EmptyProvider())
 
     assessment = await advisor.assess(requirement="consulta", story={})
@@ -393,7 +393,7 @@ async def test_advisor_asks_once_for_a_correction_when_the_output_is_not_valid_j
         async def wait_for_assistant(self, *_args, **_kwargs):
             return {"text": next(respuesta), "finish": "stop"}
 
-    monkeypatch.setattr(technical_advisor, "OpenCodeClient", FakeOpenCode)
+    monkeypatch.setattr(technical_advisor, "AzureOpenAIService", FakeOpenCode)
     advisor = technical_advisor.AsesorTecnicoService(source_provider=EmptyProvider())
 
     assessment = await advisor.assess(requirement="consulta", story={})

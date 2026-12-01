@@ -1,10 +1,9 @@
-# Cierra los servicios locales del proyecto (OpenCode 4096, backend 8000, frontend 3000).
+# Cierra los servicios locales del proyecto (backend 8000, frontend 3000).
 # Uso: .\scripts\entorno\detener-entorno.ps1   |   npm run detener
 # Solo usa caracteres ASCII para que Windows PowerShell 5.1 lo lea bien.
 
 $ErrorActionPreference = 'Continue'
 $services = @(
-    @{ Name = 'OpenCode'; Port = 4096 },
     @{ Name = 'Backend';  Port = 8000 },
     @{ Name = 'Frontend'; Port = 3000 }
 )

@@ -56,7 +56,7 @@ class CodeSearchResult(ToolModel):
     total: int = Field(ge=0, le=12)
     origen: Literal["simulado"]
     status: Literal["ok", "degraded"] = "ok"
-    backend: Literal["pinecone", "azure", "local", "none"] = "local"
+    backend: Literal["azure", "local", "none"] = "local"
     sources: list[KnowledgeCitation] = Field(default_factory=list, max_length=25)
     repositorio: dict[str, Any] | None = None
 

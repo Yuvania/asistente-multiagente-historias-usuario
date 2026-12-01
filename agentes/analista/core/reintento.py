@@ -4,7 +4,7 @@ Regla (saber cuándo dejar de insistir):
 
 - **Fallos pasajeros** (tiempo agotado, proveedor del modelo caído): hasta 3 reintentos, esperando unos 2, 4 y
   8 segundos, más un poco de azar para que varios flujos no reintenten todos a la vez.
-- **Cuota agotada**: se espera solo si OpenCode dice que vuelve en un minuto o menos. Si tarda más, no se insiste:
+- **Cuota agotada**: se espera solo si el proveedor dice que vuelve en un minuto o menos. Si tarda más, no se insiste:
   el error sube con la hora en que vuelve (la pantalla la muestra y le llega el aviso a quien creó la historia).
 - **Fallos que no se arreglan solos** (clave inválida, modelo inexistente, respuesta sin el formato pedido,
   errores del propio sistema): no se reintentan.
@@ -37,8 +37,8 @@ ESPERA_SEGUNDO: tuple[float, ...] = (2.0, 4.0, 8.0)
 AZAR_PROPORCION = 0.25  # hasta un 25 % más de espera, al azar
 ESPERA_CUOTA_MAXIMA_SEGUNDO = 60.0
 TIEMPO_MAXIMO_PREDETERMINADO = 240.0
-CODIGO_PASAJERO = frozenset({"TURN_TIMEOUT", "OPENCODE_UNAVAILABLE", "WORKFLOW_TIMEOUT"})
-CODIGO_CUOTA = "OPENCODE_RATE_LIMITED"
+CODIGO_PASAJERO = frozenset({"TURN_TIMEOUT", "MODEL_SERVICE_UNAVAILABLE", "WORKFLOW_TIMEOUT"})
+CODIGO_CUOTA = "MODEL_RATE_LIMITED"
 
 # Costuras de prueba: el reloj, la espera y el azar se pueden sustituir.
 _dormir: Callable[[float], Awaitable[Any]] = asyncio.sleep

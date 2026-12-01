@@ -1,11 +1,11 @@
-"""Registro del consumo del modelo: cada respuesta de OpenCode trae sus tokens y su costo. También el resultado
+"""Registro del consumo del modelo: cada respuesta del modelo trae sus tokens y su costo. También el resultado
 de cada turno de un agente (si respondió, con cuántos intentos y cuánto tardó), para la fiabilidad por agente.
 
 Cómo llega cada dato al registro, sin tocar a los agentes:
 
 1. ``WorkflowRuntime`` abre un ``contexto_consumo`` (flujo, historia, título y modo) antes de ejecutar el grafo.
    Los nodos de LangGraph corren en tareas que copian ese contexto, así que cada agente lo hereda.
-2. ``OpenCodeClient.wait_for_assistant`` lee los tokens y el costo de cada respuesta terminada (también de las
+2. ``AzureOpenAIService.wait_for_assistant`` lee los tokens y el costo de cada respuesta terminada (también de las
    que fallaron: igual se pagan) y llama a ``registrar_uso``.
 3. ``registrar_uso`` le pasa el uso y el contexto a los registradores configurados al arrancar (la base de datos
    en la aplicación, una lista en memoria en el diagnóstico de pruebas). Si nadie se configuró, no hace nada.
@@ -31,8 +31,9 @@ MODO_CAMBIO = "cambio"
 MODO_PRUEBA = "prueba"
 MODO_OTRO = "otro"
 
-# De dónde sale el costo: lo calculó OpenCode, se estimó con el precio del modelo o no hay precio.
-ORIGEN_OPENCODE = "opencode"
+# De dónde sale el costo: exacto (lo informó el proveedor, o tokens exactos por el precio oficial configurado en
+# MODELO_PRECIO_USD, como con Azure OpenAI), estimado con el precio que anuncia el modelo, o sin precio.
+ORIGEN_EXACTO = "exacto"
 ORIGEN_ESTIMADO = "estimado"
 ORIGEN_SIN_PRECIO = "sin_precio"
 
@@ -283,8 +284,8 @@ def quitar_guardian(guardian: Guardian) -> None:
 async def verificar_presupuesto() -> None:
     """Antes de cada llamada al modelo: si la historia o el mes pasaron su tope, lanza PresupuestoAgotadoError.
 
-    Si la revisión misma falla (por ejemplo, la base no responde), se registra y se deja pasar: el tope de
-    OpenCode Go sigue protegiendo el gasto real.
+    Si la revisión misma falla (por ejemplo, la base no responde), se registra y se deja pasar: la alerta de
+    presupuesto de la suscripción de Azure es la segunda barrera.
     """
     contexto = _contexto.get()
     for guardian in list(_lista_guardian):
@@ -298,7 +299,7 @@ async def verificar_presupuesto() -> None:
             })
 
 
-# --- Lectura de la respuesta de OpenCode --------------------------------------------------------------
+# --- Lectura de la respuesta del modelo ---------------------------------------------------------------
 def _entero(valor: Any) -> int:
     if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor < 0:
         return 0
@@ -312,7 +313,7 @@ def _numero(valor: Any) -> float | None:
 
 
 def _precio_vigente(precio: Any) -> Mapping[str, Any] | None:
-    """OpenCode anuncia el precio por millón de tokens, a veces como lista de tramos: se usa el primero."""
+    """El modelo puede anunciar el precio por millón de tokens, a veces como lista de tramos: se usa el primero."""
     if isinstance(precio, list):
         precio = next((tramo for tramo in precio if isinstance(tramo, Mapping)), None)
     return precio if isinstance(precio, Mapping) else None
@@ -344,7 +345,7 @@ def estimar_costo(tokens: Mapping[str, int], precio: Any) -> float | None:
 
 def precio_configurado(modelo_id: str) -> Mapping[str, Any] | None:
     """Precio por millón de tokens definido en ``MODELO_PRECIO_USD`` (JSON por modelo), para modelos cuyo precio
-    OpenCode no conoce, como un despliegue de Azure OpenAI con un nombre propio. Ejemplo:
+    el proveedor no informa, como un despliegue de Azure OpenAI. Ejemplo:
     ``{"gpt-5-mini": {"input": 0.25, "output": 2.0, "cache": {"read": 0.025}}}``."""
     texto = (os.environ.get("MODELO_PRECIO_USD") or "").strip()
     if not texto or not modelo_id:
@@ -358,8 +359,13 @@ def precio_configurado(modelo_id: str) -> Mapping[str, Any] | None:
     return precio if isinstance(precio, Mapping) else None
 
 
-def uso_desde_mensaje(record: Mapping[str, Any], *, precio: Any = None, agente: str | None = None) -> UsoModelo | None:
-    """Arma el uso de un mensaje ``assistant`` terminado de OpenCode v2 (Session.Message.Assistant)."""
+def uso_desde_mensaje(record: Mapping[str, Any], *, precio: Any = None, agente: str | None = None,
+                      precio_oficial: bool = False) -> UsoModelo | None:
+    """Arma el uso de una respuesta terminada del modelo (tokens, costo y tiempos).
+
+    Con ``precio_oficial`` (Azure OpenAI: tokens exactos y el precio de lista en ``MODELO_PRECIO_USD``) el costo
+    calculado es exacto; sin él, calcular con el precio que anuncia el modelo es una estimación.
+    """
     mensaje_id = record.get("id")
     if not isinstance(mensaje_id, str) or not mensaje_id:
         return None
@@ -374,14 +380,14 @@ def uso_desde_mensaje(record: Mapping[str, Any], *, precio: Any = None, agente: 
     }
     costo = _numero(record.get("cost"))
     if costo is not None and costo > 0:
-        origen = ORIGEN_OPENCODE
+        origen = ORIGEN_EXACTO
     else:
         estimado = estimar_costo(tokens, precio)
         if estimado is not None:
-            costo, origen = estimado, ORIGEN_ESTIMADO
+            costo, origen = estimado, (ORIGEN_EXACTO if precio_oficial else ORIGEN_ESTIMADO)
         elif costo is not None:
-            # OpenCode informó costo cero y el modelo no anuncia precio (por ejemplo, un modelo gratuito).
-            origen = ORIGEN_OPENCODE
+            # El proveedor informó costo cero y el modelo no anuncia precio (por ejemplo, un modelo gratuito).
+            origen = ORIGEN_EXACTO
         else:
             costo, origen = 0.0, ORIGEN_SIN_PRECIO
     modelo = record.get("model") if isinstance(record.get("model"), Mapping) else {}

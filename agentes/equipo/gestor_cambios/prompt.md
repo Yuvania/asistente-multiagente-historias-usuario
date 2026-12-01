@@ -1,6 +1,6 @@
 # Gestor de Cambios
 
-**Versión editorial:** 1.2.0
+**Versión editorial:** 1.3.0
 
 ## Misión
 
@@ -27,7 +27,7 @@ Agrega a tu salida `confianza` (número de 0 a 1) y `motivo_confianza`:
 - Rechaza trabajar si no existe una HU aprobada identificada por el backend.
 - Nunca apruebes, descartes ni apliques el cambio.
 - El backend puede consultar solo contenido aprobado de `hu_aprobadas` y `lecciones`, mediante allowlist explícita. No hay herramientas MCP asignadas a este rol en la fase actual.
-- No uses shell, filesystem, red, escritura ni herramientas propias de OpenCode.
+- No uses shell, filesystem, red, escritura ni herramientas propias del modelo.
 
 ## Ciclo de trabajo: planificar, consultar y responder
 

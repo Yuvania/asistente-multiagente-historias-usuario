@@ -1,7 +1,7 @@
 """Herramientas MCP de conocimiento (solo lectura) y fábrica de servidores por agente.
 
 Todas las herramientas consultan el conocimiento a través del recuperador RAG
-(Pinecone, o la copia local si Pinecone no responde). Cada agente tiene su propio
+(Azure AI Search, o la copia local si no responde). Cada agente tiene su propio
 servidor MCP, y ese servidor solo expone las herramientas que el registro de
 permisos le asigna: un agente no puede ver ni invocar herramientas ajenas.
 """
@@ -47,7 +47,7 @@ class KnowledgeCitation(ToolModel):
     namespace: str = Field(min_length=1, max_length=40)
     chunk: int = Field(ge=0)
     score: float
-    backend: Literal["pinecone", "azure", "local"]
+    backend: Literal["azure", "local"]
 
 
 class GlossaryEntry(ToolModel):
@@ -94,7 +94,7 @@ class _ResultBase(ToolModel):
     origen: Literal["simulado", "anonimizado"]
     contenido_no_confiable: Literal[True]
     status: Literal["ok", "degraded"] = "ok"
-    backend: Literal["pinecone", "azure", "local", "none"] = "local"
+    backend: Literal["azure", "local", "none"] = "local"
     sources: list[KnowledgeCitation] = Field(default_factory=list, max_length=25)
 
 
@@ -206,7 +206,7 @@ def _retrieved(
 def _combine(statuses: set[str], backends: set[str]) -> tuple[str, str]:
     status = "degraded" if "degraded" in statuses else "ok"
     backend = "local" if "local" in backends else next(
-        (remoto for remoto in ("azure", "pinecone") if remoto in backends), "none")
+        (remoto for remoto in ("azure",) if remoto in backends), "none")
     return status, backend
 
 

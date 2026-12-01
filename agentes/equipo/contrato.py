@@ -3,7 +3,7 @@
 Cada agente vive en su carpeta ``agentes/equipo/<id>/`` y se declara con un ``DEFINICION`` en su
 ``definicion.py``. El registro (``agentes.equipo.listar_definicion``) los descubre solo: de esa declaración
 salen el identificador del agente, su prompt, sus herramientas MCP permitidas, los namespaces de
-conocimiento que puede leer, su servidor MCP y su descripción para OpenCode y para la Ayuda.
+conocimiento que puede leer, su servidor MCP y su descripción para la Ayuda.
 
 Este módulo no importa nada del resto del backend para que el registro no tenga dependencias circulares.
 """
@@ -32,12 +32,11 @@ class PropiedadAgente:
 class DefinicionAgente:
     """Declaración completa de un agente. Agregar un agente = crear su carpeta con esta declaración."""
 
-    id: str  # nombre en opencode.jsonc y valor de AgentId (snake_case)
+    id: str  # valor de AgentId (snake_case)
     constante: str  # nombre del miembro de AgentId (MAYÚSCULAS)
     nombre: str  # nombre visible: «Redactor-Revisor»
     orden: int  # orden en el flujo y en la Ayuda
-    descripcion: str  # para el registro y OpenCode
-    modo_opencode: Literal["primary", "subagent"]
+    descripcion: str  # para el registro y la Ayuda
     propiedad: PropiedadAgente
     # Herramientas MCP de solo lectura que el agente puede usar (mínimo privilegio).
     herramienta: frozenset[str]

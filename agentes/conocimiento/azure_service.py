@@ -1,13 +1,13 @@
 """Conocimiento en Azure: AI Search (Foundry IQ) para guardar y buscar, Azure OpenAI para los embeddings.
 
-Ofrece la misma forma que el cliente de Pinecone para que la ingesta, la sincronización y el recuperador
-no cambien:
+Ofrece la forma que esperan la ingesta, la sincronización y el recuperador (la misma del primer almacén
+vectorial, Pinecone, que este servicio reemplazó):
 
 - ``validate_index`` / ``create_index_if_missing``: revisa o crea el índice.
 - ``create_vector_store(namespace)``: ``add_documents`` y ``similarity_search_with_score`` (búsqueda híbrida:
   palabras más significado).
-- ``get_vector_index()``: ``query``, ``delete``, ``list``, ``fetch`` y ``describe_index_stats`` con la forma de las
-  respuestas de Pinecone.
+- ``get_vector_index()``: ``query``, ``delete``, ``list``, ``fetch`` y ``describe_index_stats`` con la forma de
+  respuesta de un índice vectorial.
 
 AI Search no tiene namespaces: cada documento lleva el campo ``namespace`` y toda consulta filtra por él. Las
 llamadas usan la API REST con ``httpx`` (sin SDK adicional). Las claves solo se leen del entorno.
@@ -198,7 +198,7 @@ def _literal(valor: Any) -> str:
 
 
 def filtro_odata(namespace: str, filtro: Mapping[str, Any] | None = None) -> str:
-    """Traduce el filtro estilo Pinecone (``{"campo": {"$eq": v}}`` o ``{"campo": v}``) a OData."""
+    """Traduce el filtro de metadatos (``{"campo": {"$eq": v}}`` o ``{"campo": v}``) a OData."""
     lista_condicion = [f"namespace eq {_literal(validate_namespace(namespace))}"]
     for campo, condicion in (filtro or {}).items():
         if campo not in CAMPO_FILTRABLE:
@@ -401,7 +401,7 @@ class AlmacenAzure:
 
 
 class IndiceAzure:
-    """Operaciones de mantenimiento con la forma de las respuestas del índice de Pinecone."""
+    """Operaciones de mantenimiento con la forma de respuesta de un índice vectorial."""
 
     def __init__(self, servicio: ConocimientoAzureService) -> None:
         self._servicio = servicio
@@ -410,7 +410,7 @@ class IndiceAzure:
         self, *, vector: Any = None, namespace: str, top_k: int, filter: Mapping[str, Any] | None = None,  # noqa: A002
         include_metadata: bool = True,
     ) -> dict[str, list[dict[str, Any]]]:
-        """Consulta solo por filtro (el vector de Pinecone se ignora: aquí se usa para reconciliar)."""
+        """Consulta solo por filtro (el vector se ignora: aquí se usa para reconciliar)."""
         del vector, include_metadata
         lista_resultado = self._servicio.buscar_todo(
             filtro_odata(namespace, filter), seleccion="id_documento,metadatos", maximo=top_k)
@@ -425,7 +425,7 @@ class IndiceAzure:
         if lista_accion:
             self._servicio.subir(lista_accion)
 
-    def list(self, *, namespace: str) -> list[str]:  # noqa: A003 - mismo nombre que Pinecone
+    def list(self, *, namespace: str) -> list[str]:  # noqa: A003 - nombre del contrato del índice
         lista_resultado = self._servicio.buscar_todo(filtro_odata(namespace), seleccion="id_documento", maximo=100_000)
         return sorted(str(resultado["id_documento"]) for resultado in lista_resultado if resultado.get("id_documento"))
 

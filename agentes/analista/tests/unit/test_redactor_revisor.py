@@ -100,7 +100,7 @@ async def test_redactor_uses_simulated_opencode_and_langchain_pydantic_parsers(m
             assert deadline > 0
             return {"text": outputs.pop(0), "finish": "stop"}
 
-    monkeypatch.setattr(redactor_revisor, "OpenCodeClient", FakeOpenCodeClient)
+    monkeypatch.setattr(redactor_revisor, "AzureOpenAIService", FakeOpenCodeClient)
     service = redactor_revisor.RedactorRevisorService()
     draft = await service.draft(
         requirement="Consultar saldos de cuentas activas.",

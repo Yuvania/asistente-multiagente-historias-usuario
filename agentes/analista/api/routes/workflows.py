@@ -27,7 +27,7 @@ from agentes.seguridad.catalogo import ACCION
 from agentes.notificaciones.teams_service import TeamsService
 from agentes.equipo.gestor_cambios.gestor_cambios_service import ChangeManagerError
 from agentes.analista.core.models import AgentTurnResponse, ErrorCode
-from agentes.analista.core.opencode_client import OpenCodeClientError
+from agentes.analista.core.configuracion_modelo import ModeloError
 from agentes.equipo.analista.analista_service import OrchestrationError
 from agentes.equipo.redactor_revisor.redactor_revisor_service import WriterOutputError
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import TechnicalAdvisorError, TechnicalAdvisorOutputError
@@ -436,19 +436,19 @@ def _translate_runtime_error(exc: Exception) -> WorkflowApiError:
             status_code=503,
             retryable=True,
         )
-    if isinstance(exc, (OpenCodeClientError, OrchestrationError)) and str(getattr(exc.code, "value", exc.code)) == ErrorCode.OPENCODE_RATE_LIMITED.value:
-        # La cuota no se arregla reintentando ya: se informa cuándo vuelve (si OpenCode lo dijo).
+    if isinstance(exc, (ModeloError, OrchestrationError)) and str(getattr(exc.code, "value", exc.code)) == ErrorCode.MODEL_RATE_LIMITED.value:
+        # La cuota no se arregla reintentando ya: se informa cuándo vuelve (si el proveedor lo dijo).
         return WorkflowApiError(
-            ErrorCode.OPENCODE_RATE_LIMITED,
+            ErrorCode.MODEL_RATE_LIMITED,
             "Se agotó la cuota del modelo. El avance quedó guardado; reintente cuando vuelva la cuota.",
             status_code=503,
             retryable=True,
             retry_at=exc.retry_at,
         )
-    if isinstance(exc, (OpenCodeClientError, OrchestrationError)) and str(getattr(exc.code, "value", exc.code)) == ErrorCode.PRESUPUESTO_AGOTADO.value:
+    if isinstance(exc, (ModeloError, OrchestrationError)) and str(getattr(exc.code, "value", exc.code)) == ErrorCode.PRESUPUESTO_AGOTADO.value:
         # Kill-switch financiero: no se reintenta; una persona decide (modo manual o subir el tope).
         return WorkflowApiError(ErrorCode.PRESUPUESTO_AGOTADO, str(exc), status_code=429, retryable=False)
-    if isinstance(exc, OpenCodeClientError):
+    if isinstance(exc, ModeloError):
         if exc.code == ErrorCode.TURN_TIMEOUT.value:
             return _translate_runtime_error(TimeoutError())
         return WorkflowApiError(

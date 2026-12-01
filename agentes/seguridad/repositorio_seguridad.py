@@ -75,6 +75,7 @@ EVENTO_USUARIO_ROLES = "usuario_roles"
 EVENTO_USUARIO_ESTADO = "usuario_estado"
 EVENTO_USUARIO_CLAVE = "usuario_clave"
 EVENTO_USUARIO_NOMBRE = "usuario_nombre"
+EVENTO_USUARIO_BAJA = "usuario_baja"
 EVENTO_ROL_ALTA = "rol_alta"
 EVENTO_ROL_CAMBIO = "rol_cambio"
 EVENTO_ROL_BAJA = "rol_baja"
@@ -136,9 +137,10 @@ class RepositorioSeguridad:
                                                         "columna": nombre_columna})
 
     # --- Arranque -----------------------------------------------------
-    def inicializar(self, administrador_usuario: str, administrador_clave: str) -> None:
-        """Base nueva: crea los roles iniciales y el administrador. Siempre agrega al Administrador las
-        acciones nuevas del catálogo, para que nunca quede sin poder asignarlas."""
+    def inicializar(self, administrador_usuario: str | None = None, administrador_clave: str | None = None) -> None:
+        """Base nueva: crea los roles iniciales y, con usuario y clave, el administrador local (con Entra no se pasan:
+        el primero sale de ENTRA_ADMIN_INICIAL_OID). Siempre agrega al Administrador las acciones nuevas del catálogo,
+        para que nunca quede sin poder asignarlas."""
         with self.motor.begin() as conexion:
             if conexion.execute(select(rol.c.id).limit(1)).first() is None:
                 for nombre, descripcion, lista_codigo in LISTA_ROL_INICIAL:
@@ -152,7 +154,8 @@ class RepositorioSeguridad:
                 actuales = set(conexion.execute(select(rol_accion.c.accion).where(rol_accion.c.rol_id == administrador_id)).scalars())
                 for codigo in sorted(CODIGO_ACCION - actuales):
                     conexion.execute(insert(rol_accion).values(rol_id=administrador_id, accion=codigo))
-            if conexion.execute(select(usuario.c.id).limit(1)).first() is None and administrador_id:
+            if (administrador_usuario and administrador_clave and administrador_id
+                    and conexion.execute(select(usuario.c.id).limit(1)).first() is None):
                 usuario_id = str(uuid.uuid4())
                 conexion.execute(insert(usuario).values(
                     id=usuario_id, usuario=administrador_usuario, nombre="Administrador",

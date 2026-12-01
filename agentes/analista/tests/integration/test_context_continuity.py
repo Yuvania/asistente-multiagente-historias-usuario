@@ -82,7 +82,7 @@ async def test_multi_turn_state_and_questions_continue_without_crossing_conversa
             return {"text": outputs.pop(0), "finish": "stop"}
 
     monkeypatch.setattr(orchestrator, "_ejecutar_ciclo", isolated_tools)
-    monkeypatch.setattr(orchestrator, "OpenCodeClient", IsolatedOpenCodeClient)
+    monkeypatch.setattr(orchestrator, "AzureOpenAIService", IsolatedOpenCodeClient)
     store = ConversationStore(prompt_version="1.0.0", prompt_hash="a" * 64)
     conversation = await store.create()
 
