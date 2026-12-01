@@ -31,27 +31,25 @@ export const PasoAnalisisComponent = () => {
 
         <TarjetaAnalisisComponent analysis={analysis} />
 
-        {agentResponse?.respuesta_markdown && (
-          <details style={{ marginTop: '1.25rem' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-              Ver el resumen completo del agente
-            </summary>
-            <div style={{ marginTop: '0.75rem' }}>
-              <MarkdownAsistenteComponent content={agentResponse.respuesta_markdown} />
-            </div>
-          </details>
-        )}
-
         {sources.length > 0 && (
-          <p style={{ marginTop: '1.25rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+          <p className="paso-analisis__fuente">
             <strong>Fuentes consultadas:</strong>{' '}
             {sources.map((source) => `${source.label} (${source.count})`).join(' · ')}.
             {' '}Las fuentes son simuladas o anonimizadas y deben confirmarse con Negocio.
           </p>
         )}
-        <PlanAgenteComponent plan={agentResponse?.plan_agente} style={{ marginTop: '1rem' }} />
+
+        {agentResponse?.respuesta_markdown && (
+          <details className="desplegable">
+            <summary>Ver el resumen completo del agente</summary>
+            <div className="desplegable__cuerpo contenido-markdown">
+              <MarkdownAsistenteComponent content={agentResponse.respuesta_markdown} />
+            </div>
+          </details>
+        )}
+        <PlanAgenteComponent plan={agentResponse?.plan_agente} />
         {agentResponse?.limitaciones?.length > 0 && (
-          <ul style={{ paddingLeft: '1.2rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+          <ul className="paso-analisis__limitacion">
             {agentResponse.limitaciones.map((item) => <li key={item}>{item}</li>)}
           </ul>
         )}

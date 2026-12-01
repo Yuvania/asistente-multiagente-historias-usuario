@@ -14,6 +14,7 @@ export const PasoPreguntasComponent = () => {
   const {
     agentReady,
     agentResponse,
+    esperaDecision,
     formError,
     guardado,
     guardarRespuestasSinEnviar,
@@ -44,7 +45,11 @@ export const PasoPreguntasComponent = () => {
             <ImpactoNegocioComponent listaImpacto={workflowResponse.interrupt.payload.impacto_negocio} />
           </div>
         )}
-        {workflowSinSiguientePaso ? (
+        {esperaDecision ? (
+          <AlertaComponent type="info" title="El flujo espera su decisión">
+            Un agente pidió revisar cómo seguir. Elija una decisión en el recuadro de arriba; las preguntas aparecerán aquí cuando el flujo continúe.
+          </AlertaComponent>
+        ) : workflowSinSiguientePaso ? (
           <AlertaComponent type={workflowResponse.status === 'failed' ? 'danger' : 'info'} title={`Flujo ${ROTULO_ESTADO_WORKFLOW[workflowResponse.status] ?? workflowResponse.status}`}>
             {workflowResponse.results?.completion_reason || workflowError || 'El flujo no espera respuestas de Negocio ni tiene un borrador. Puede consultar el estado o iniciar de nuevo desde el paso 1.'}
           </AlertaComponent>

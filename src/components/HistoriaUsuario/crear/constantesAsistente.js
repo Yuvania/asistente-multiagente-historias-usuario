@@ -3,6 +3,7 @@
 export const ROTULO_ESTADO_WORKFLOW = {
   failed: 'detenido por un error',
   running: 'en ejecución',
+  interrupted: 'en pausa',
   completed: 'finalizado',
   cancelled: 'cancelado',
 };

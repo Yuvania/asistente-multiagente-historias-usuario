@@ -24,7 +24,7 @@
   color: #fff;
   box-shadow: 0 8px 24px rgba(51, 51, 51, 0.24);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 
@@ -91,7 +91,7 @@
     background: var(--color-surface);
     color: var(--color-text-primary);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
 
     &:focus-visible { outline: 3px solid var(--focus-color); outline-offset: 2px; }
@@ -152,7 +152,7 @@
   margin: 0 0 0.15rem;
   color: var(--color-text-secondary);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -221,7 +221,7 @@
   margin: 0 0 0.25rem;
   color: var(--color-text-secondary);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .analyst-chat-message__failure {
@@ -241,7 +241,7 @@
     background: var(--color-surface);
     color: var(--color-danger-text);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
 
     &:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -276,7 +276,7 @@
   padding-top: 0.45rem;
   font-size: 0.875rem;
 
-  summary { cursor: pointer; font-weight: 700; }
+  summary { cursor: pointer; font-weight: 600; }
   ul { margin: 0.35rem 0 0.5rem; padding-left: 1.2rem; }
 }
 
@@ -292,7 +292,7 @@
 .analyst-chat-message__readiness {
   margin: 0.55rem 0 0;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 
   &--ready { color: var(--color-success-text); }
   &--pending { color: var(--color-warning-text); }
@@ -341,7 +341,7 @@
   margin-bottom: 0.35rem;
   color: var(--color-text-secondary);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .analyst-chat-composer__footer {
@@ -353,7 +353,7 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
 
-  .is-over-limit { color: var(--color-danger-text); font-weight: 700; }
+  .is-over-limit { color: var(--color-danger-text); font-weight: 600; }
 }
 
 .analyst-chat-composer__button {
@@ -369,7 +369,7 @@
   color: #fff;
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 
   &:disabled { background: var(--color-text-muted); cursor: not-allowed; }
@@ -398,7 +398,7 @@
     background: transparent;
     color: var(--color-secondary-text);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
   }
@@ -420,7 +420,7 @@
   box-shadow: 0 4px 14px rgba(51, 51, 51, 0.16);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 
   &:focus-visible {

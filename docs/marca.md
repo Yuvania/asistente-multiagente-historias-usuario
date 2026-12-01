@@ -81,6 +81,9 @@ Mayúsculas solo al inicio de la oración («Nueva historia», no «Nueva Histor
 | Botón secundario | `btn btn--secondary`: superficie con borde. |
 | Botón de peligro | `btn btn--danger`: solo para eliminar o rechazar, siempre con confirmación (`useConfirmacion`). |
 | Campos | `input`, `select`, `textarea` de 40 px, borde `--color-border-dark`, etiqueta de 13 px arriba. |
+| Selectores | `<select className="select">` (o `SelectorComponent`): sin el aspecto nativo, flecha propia en `--color-text-muted`, borde morado al pasar y foco morado. La lista abierta la dibuja el navegador. |
+| Desplegables | `<details className="desplegable">` con el contenido en `desplegable__cuerpo`: título de 14 px en 600, flecha propia, 44 px de alto y divisor de 1 px. |
+| Texto de un agente | `contenido-markdown`: títulos de 14 px en 600 (no los tamaños de `h2`), listas alineadas con el texto. |
 | Insignias de estado | `badge badge--<estado>`: radio 4, 12 px, peso 500. |
 | Tablas | Encabezado en `--color-surface-alt` con texto tenue de 12 px; filas con divisor de 1 px; números tabulares. |
 | Avisos | `AlertaComponent` con el color del significado. |

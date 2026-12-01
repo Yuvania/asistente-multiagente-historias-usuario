@@ -111,3 +111,124 @@ table {
   .analyst-chat { bottom: 5rem; }
   .footer { padding-bottom: 5.5rem; }
 }
+
+// Negritas: la marca no usa pesos 700/800, ni siquiera en <strong>.
+strong, b { font-weight: 600; }
+
+// Selectores: mismo campo que .input, sin el aspecto nativo del navegador.
+// La flecha se dibuja con dos degradados del color del texto, así se adapta al modo oscuro.
+select.select,
+.workflow-human-form select {
+  appearance: none;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.55rem 2.5rem 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  color: $color-text-primary;
+  background-color: $color-surface;
+  background-image:
+    linear-gradient(45deg, transparent 50%, $color-text-muted 50%),
+    linear-gradient(135deg, $color-text-muted 50%, transparent 50%);
+  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.8rem) 50%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  border: 1px solid $color-border-dark;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  transition: border-color $transition-fast;
+
+  &:hover { border-color: $color-primary; }
+  &:focus-visible { outline: $focus-ring; outline-offset: 0; border-color: $color-primary; }
+  &:disabled { cursor: not-allowed; background-color: $color-surface-alt; color: $color-text-muted; }
+  &:invalid { color: $color-text-muted; }
+
+  option { color: $color-text-primary; background-color: $color-surface; }
+
+  @include mobile { font-size: 16px; }
+}
+
+// Desplegables (<details>): título de 14 px en 600 con flecha propia y área táctil de 44 px.
+.desplegable {
+  margin-top: 1.25rem;
+  border-top: 1px solid $color-border;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: $color-text-primary;
+
+    &::-webkit-details-marker { display: none; }
+
+    &::before {
+      content: '';
+      width: 0.45rem;
+      height: 0.45rem;
+      margin: 0 0.2rem;
+      border-right: 2px solid $color-text-muted;
+      border-bottom: 2px solid $color-text-muted;
+      transform: rotate(-45deg);
+      transition: transform $transition-fast;
+    }
+
+    &:hover { color: $color-primary-text; }
+  }
+
+  &[open] > summary::before { transform: rotate(45deg); }
+
+  &__cuerpo {
+    padding: 0 0 1rem 1.35rem;
+    font-size: 0.875rem;
+    color: $color-text-secondary;
+  }
+}
+
+// Texto con formato que escribe un agente: títulos del tamaño de una tarjeta, listas alineadas.
+.contenido-markdown {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: $color-text-primary;
+
+  h1, h2, h3, h4, h5, h6 {
+    margin: 1rem 0 0.35rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: $color-text-primary;
+  }
+
+  > :first-child { margin-top: 0; }
+  p { margin: 0 0 0.5rem; }
+  ul, ol { margin: 0 0 0.5rem; padding-left: 1.25rem; }
+  li { margin: 0.2rem 0; }
+  li::marker { color: $color-text-muted; }
+  code { font-size: 0.85em; padding: 0.1rem 0.3rem; border-radius: 4px; background: $color-surface-alt; }
+}
+
+// Cómo trabajó el agente: una ronda por bloque, consultas en lista.
+.plan-agente__ronda {
+  & + & { margin-top: 0.75rem; }
+  p { margin: 0 0 0.35rem; }
+  ul { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.2rem; }
+}
+
+// Paso 2 del asistente: fuentes y limitaciones en texto secundario.
+.paso-analisis__fuente,
+.paso-analisis__limitacion {
+  margin: 1.25rem 0 0;
+  font-size: 0.875rem;
+  color: $color-text-secondary;
+}
+
+.paso-analisis__limitacion { padding-left: 1.25rem; }
+
+// El último desplegable cierra con su propio borde antes de los botones.
+.desplegable + .desplegable { margin-top: 0; }
+
+// Selector con ícono a la izquierda (filtro de habilidades).
+.skills-toolbar__filter select.select { padding-left: 2.5rem; }

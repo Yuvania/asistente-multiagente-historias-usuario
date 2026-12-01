@@ -123,7 +123,9 @@ export function useCrearHistoria() {
   const pendingCount = workflowResponse
     ? (esperaRespuesta ? (workflowResponse.interrupt.payload?.questions ?? []).length : 0)
     : questions.filter((q) => q.status === 'pendiente').length;
-  const workflowSinSiguientePaso = Boolean(workflowResponse) && !esperaRespuesta && !agentReady
+  // Un agente pidió una decisión humana (por ejemplo, baja confianza): el flujo está en pausa, no terminado.
+  const esperaDecision = Boolean(workflowResponse?.interrupt) && !esperaRespuesta;
+  const workflowSinSiguientePaso = Boolean(workflowResponse) && !esperaRespuesta && !esperaDecision && !agentReady
     && !workflowResponse?.results?.story && !workflowResponse?.results?.technical_assessment;
   const guardado = workflowResponse?.guardado ?? null;
   const sources = describeSources(agentResponse?.fuentes_consultadas);
@@ -772,6 +774,7 @@ export function useCrearHistoria() {
     agentError,
     agentReady,
     esperaRespuesta,
+    esperaDecision,
     pendingCount,
     workflowSinSiguientePaso,
     guardado,

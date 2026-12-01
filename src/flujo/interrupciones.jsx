@@ -113,7 +113,7 @@ const CamposRespuestaNegocio = ({ interrupt, valor, cambiar }) => {
 const SelectorDecision = ({ id, lista, valor, cambiar, puede }) => (
   <>
     <label htmlFor={id}>Decisión</label>
-    <select id={id} required value={valor.decision} onChange={(event) => cambiar({ decision: event.target.value })}>
+    <select id={id} className="select" required value={valor.decision} onChange={(event) => cambiar({ decision: event.target.value })}>
       <option value="">Seleccione una decisión</option>
       {opcionesPermitidas(lista, puede).map(([opcion, etiqueta]) => <option key={opcion} value={opcion}>{etiqueta}</option>)}
     </select>
@@ -190,6 +190,7 @@ export const registroInterrupcion = Object.freeze({
             <label htmlFor={`workflow-lesson-${index}`}>Decisión sobre la lección</label>
             <select
               id={`workflow-lesson-${index}`}
+              className="select"
               value={valor.lessonDecisions[index] ?? ''}
               onChange={(event) => cambiar({ lessonDecisions: { ...valor.lessonDecisions, [index]: event.target.value } })}
             >

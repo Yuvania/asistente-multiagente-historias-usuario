@@ -20,7 +20,7 @@ export const EditorCriteriosComponent = ({ valor, alCambiar, prefijoId = 'criter
             style={{ padding: '0.85rem 1rem', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '8px' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <p style={{ fontWeight: 700, color: 'var(--color-text-secondary)' }}>Criterio {indice + 1}</p>
+              <p style={{ fontWeight: 600, color: 'var(--color-text-secondary)' }}>Criterio {indice + 1}</p>
               <BotonComponent
                 variant="outline"
                 size="sm"

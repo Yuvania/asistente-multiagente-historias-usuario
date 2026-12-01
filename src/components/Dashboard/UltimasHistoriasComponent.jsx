@@ -32,7 +32,7 @@ export const UltimasHistoriasComponent = ({ stories, onVer, onVerTodas }) => {
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.75rem 0', borderTop: '1px solid var(--color-border)' }}
           >
             <div style={{ minWidth: 0 }}>
-              <p style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{etiquetaHistoria(story)} — {story.title}</p>
+              <p style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{etiquetaHistoria(story)} — {story.title}</p>
               <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <InsigniaEstadoComponent status={story.status} />
                 {numeroRevision(story) > 1 && <span>{etiquetaRevision(story)}</span>}

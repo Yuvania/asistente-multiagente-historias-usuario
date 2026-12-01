@@ -62,7 +62,7 @@ function Node({ node }) {
 function Phase({ title, nodes }) {
   return (
     <section aria-label={title} style={{ marginBottom: '1.25rem' }}>
-      <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--color-secondary-text)', marginBottom: '0.6rem' }}>{title}</h4>
+      <h4 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-secondary-text)', marginBottom: '0.6rem' }}>{title}</h4>
       <ol style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: 0, margin: 0 }}>
         {nodes.map((node) => <Node key={node.title} node={node} />)}
       </ol>

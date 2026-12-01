@@ -21,7 +21,7 @@ export const SeccionRevisionesComponent = ({ story }) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       {[...story.revisiones].reverse().map((rev) => (
         <details key={rev.revision} style={{ padding: '0.75rem 1rem', border: '1px solid var(--color-border)', borderRadius: '8px' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
             Rev. {rev.revision} — {rev.motivo}{rev.approvedAt ? ` (aprobada ${String(rev.approvedAt).slice(0, 10)})` : ''}
           </summary>
           <p style={{ margin: '0.6rem 0 0.4rem', fontSize: '0.9rem' }}>

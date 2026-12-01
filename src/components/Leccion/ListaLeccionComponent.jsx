@@ -61,7 +61,7 @@ export const ListaLeccionComponent = () => {
         <ul style={{ padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {lessons.map((lesson) => (
             <li key={lesson.id} style={{ listStyle: 'none', border: '1px solid var(--color-border)', borderRadius: '8px', padding: '0.85rem 1rem' }}>
-              <p style={{ fontSize: '0.875rem', color: 'var(--color-secondary-text)', fontWeight: 700 }}>
+              <p style={{ fontSize: '0.875rem', color: 'var(--color-secondary-text)', fontWeight: 600 }}>
                 {lesson.codigo} · {rotuloCategoria(lesson.categoria)} · origen {lesson.hu_codigo || 'HU eliminada'}
               </p>
               <p style={{ fontWeight: 600, color: 'var(--color-text-primary)', margin: '0.25rem 0' }}>{lesson.pregunta_sugerida}</p>
