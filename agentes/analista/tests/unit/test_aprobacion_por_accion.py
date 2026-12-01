@@ -1,4 +1,4 @@
-"""Separación de funciones: quien inicia una historia no la aprueba (con la seguridad activa)."""
+"""Aprobar depende de la acción del rol: quien tiene «Aprobar historia» aprueba, también sus propias historias."""
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -9,21 +9,12 @@ from fastapi.testclient import TestClient
 from agentes.analista.api.errors import WorkflowApiError, install_error_handlers
 from agentes.analista.api.routes import historias, repositorio as rutas_repositorio
 from agentes.analista.api.routes.workflows import _validar_respuesta
-from agentes.analista.api.sesion import exigir_separacion_de_funciones
 from agentes.analista.core.workflow_models import POApprovalDecision, WorkflowStage
 from agentes.analista.memory.repositorio import RepositorioHU
 from agentes.seguridad.clave import FirmaSesion
 from agentes.seguridad.repositorio_seguridad import RepositorioSeguridad
 
 PO = {"id": "u-po", "nombre": "Product Owner", "acciones": ["historia.aprobar", "historia.devolver"]}
-
-
-def test_quien_inicio_la_historia_no_la_aprueba():
-    with pytest.raises(WorkflowApiError) as error:
-        exigir_separacion_de_funciones("u-po", PO)
-    assert error.value.status_code == 403 and "otra persona" in str(error.value)
-    exigir_separacion_de_funciones("u-analista", PO)
-    exigir_separacion_de_funciones(None, PO)  # historias anteriores a la regla: sin creador registrado
 
 
 def _runtime(creador):
@@ -39,15 +30,17 @@ def _decision(decision):
     return SimpleNamespace(kind="po_approval", interrupt_id="i-1", response=SimpleNamespace(decision=decision))
 
 
-def test_en_el_flujo_puede_devolver_su_historia_pero_no_aprobarla():
-    runtime = _runtime("u-po")
-    with pytest.raises(WorkflowApiError):
-        _validar_respuesta(runtime, uuid4(), _decision(POApprovalDecision.APPROVE), PO, separar=True)
-    assert _validar_respuesta(runtime, uuid4(), _decision(POApprovalDecision.RETURN_TO_ANALYST), PO, separar=True)
-    # Sin seguridad (desarrollo local) no aplica.
-    assert _validar_respuesta(runtime, uuid4(), _decision(POApprovalDecision.APPROVE), PO, separar=False)
-    # Otra persona sí la aprueba.
-    assert _validar_respuesta(_runtime("u-analista"), uuid4(), _decision(POApprovalDecision.APPROVE), PO, separar=True)
+ANALISTA = {"id": "u-analista", "nombre": "Analista", "acciones": ["historia.crear", "historia.devolver"]}
+
+
+def test_en_el_flujo_quien_tiene_aprobar_aprueba_incluso_su_historia():
+    assert _validar_respuesta(_runtime("u-po"), uuid4(), _decision(POApprovalDecision.APPROVE), PO)
+    assert _validar_respuesta(_runtime("u-analista"), uuid4(), _decision(POApprovalDecision.APPROVE), PO)
+    # Sin la acción de aprobar no se aprueba, aunque haya creado la historia; devolver sí.
+    with pytest.raises(WorkflowApiError) as error:
+        _validar_respuesta(_runtime("u-analista"), uuid4(), _decision(POApprovalDecision.APPROVE), ANALISTA)
+    assert error.value.status_code == 403
+    assert _validar_respuesta(_runtime("u-analista"), uuid4(), _decision(POApprovalDecision.RETURN_TO_ANALYST), ANALISTA)
 
 
 HU = {
@@ -81,7 +74,7 @@ def api(tmp_path):
     return cliente, como, analista, po
 
 
-def test_aprobar_por_fuera_del_flujo_exige_aprobar_y_que_no_sea_su_historia(api):
+def test_aprobar_por_fuera_del_flujo_exige_la_accion_de_aprobar(api):
     cliente, como, analista, po = api
     historia_id = str(uuid4())
     creada = cliente.put(f"/api/analista/historias/{historia_id}", headers=como(po),
@@ -90,9 +83,9 @@ def test_aprobar_por_fuera_del_flujo_exige_aprobar_y_que_no_sea_su_historia(api)
     hu = {**HU, "id": historia_id}
     # Quien solo edita no puede meterla al Repositorio de HU (sería aprobarla).
     assert cliente.post("/api/analista/repositorio/historias", headers=como(analista), json=hu).status_code == 403
-    # El PO que la creó tampoco.
+    # El PO que la creó sí la aprueba: tiene la acción de aprobar.
     propia = cliente.post("/api/analista/repositorio/historias", headers=como(po), json=hu)
-    assert propia.status_code == 403 and "otra persona" in propia.json()["error"]["message"]
+    assert propia.status_code == 201, propia.text
 
 
 def test_otro_product_owner_si_la_aprueba(api):

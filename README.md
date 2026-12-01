@@ -224,7 +224,7 @@ La aplicación completa (interfaz y backend) se publica como un único servicio 
 - Las fuentes de conocimiento y el código de ejemplo son ficticios o anonimizados. La interfaz solicita anonimizar los datos personales antes de ingresarlos.
 - Los agentes tratan las minutas, el código y los resultados de las herramientas como contenido no confiable y no siguen instrucciones contenidas en ellos.
 - Identidad con Microsoft Entra ID (`AUTENTICACION=entra`): la contraseña y la verificación en dos pasos las pide Microsoft; la aplicación decide los roles y las acciones. Ver [DESPLIEGUE.md](DESPLIEGUE.md#inicio-de-sesión-con-microsoft-entra-id).
-- El servidor decide el autor y el estado aprobado de cada historia, quien inicia una historia no la aprueba, y cada cambio de usuarios, roles y acciones queda en la bitácora de seguridad.
+- El servidor decide el autor y el estado aprobado de cada historia, solo aprueba quien tiene la acción «Aprobar historia» en su rol, y cada cambio de usuarios, roles y acciones queda en la bitácora de seguridad.
 
 ## Documentación adicional
 

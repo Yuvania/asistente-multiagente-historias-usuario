@@ -44,24 +44,21 @@ describe('WorkflowInterruptionForm', () => {
     });
   });
 
-  it('quien inició la historia no ve «Aprobar» y se le explica que la aprueba otra persona', async () => {
-    const usuario = { id: 'u-po', nombre: 'Ana', activo: true, roles: [],
+  it('quien tiene la acción de aprobar ve «Aprobar», aunque haya iniciado la historia; sin ella, no', async () => {
+    const conAprobar = { id: 'u-po', nombre: 'Ana', activo: true, roles: [],
       acciones: [ACCION.HISTORIA_APROBAR, ACCION.HISTORIA_DEVOLVER, ACCION.HISTORIA_RECHAZAR] };
-    vi.mocked(sesionApi.leer).mockResolvedValueOnce({ seguridad: true, usuario, autenticacion: 'local' });
-    const formulario = (creadorId) => (
+    vi.mocked(sesionApi.leer).mockResolvedValueOnce({ seguridad: true, usuario: conAprobar, autenticacion: 'local' });
+    render(
       <SesionProvider>
-        <WorkflowInterruptionForm interrupt={{ interrupt_id: 'po-9', kind: 'po_approval', payload: {} }} onResume={vi.fn()} creadorId={creadorId} />
-      </SesionProvider>
+        <WorkflowInterruptionForm interrupt={{ interrupt_id: 'po-9', kind: 'po_approval', payload: {} }} onResume={vi.fn()} />
+      </SesionProvider>,
     );
-    const { rerender } = render(formulario('u-po'));
-    expect(await screen.findByText(/la debe aprobar otra persona/)).toBeInTheDocument();
-    const opciones = () => within(screen.getByLabelText('Decisión')).getAllByRole('option').map((opcion) => opcion.value);
-    expect(opciones()).not.toContain('aprobar');
-    expect(opciones()).toContain('devolver_analista');
-
-    rerender(formulario('u-analista'));
-    expect(screen.queryByText(/la debe aprobar otra persona/)).not.toBeInTheDocument();
-    expect(opciones()).toContain('aprobar');
+    // La sesión se lee al montar: «Aprobar» aparece cuando llegan las acciones del usuario.
+    expect(await screen.findByRole('option', { name: 'Aprobar HU' })).toBeInTheDocument();
+    const opciones = within(screen.getByLabelText('Decisión')).getAllByRole('option').map((opcion) => opcion.value);
+    expect(opciones).toContain('devolver_analista');
+    // La decisión empieza vacía: nadie detiene ni rechaza un flujo por accidente.
+    expect(screen.getByLabelText('Decisión')).toHaveValue('');
   });
 
   it('requires explicit PO approval confirmation and supports return with a reason', async () => {

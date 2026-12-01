@@ -7,7 +7,7 @@ from fastapi import APIRouter, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentes.analista.api.sesion import (
-    exigir_accion, exigir_separacion_de_funciones, requiere_accion, seguridad_activa, usuario_actual,
+    exigir_accion, requiere_accion, usuario_actual,
 )
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU, detect_personal_data
@@ -116,11 +116,8 @@ def guardar_historia(payload: HuIn, request: Request) -> dict:
     repositorio = _repo(request)
     if repositorio.aprobada_en(payload.id) is None:
         # Entrar al Repositorio de HU es aprobarla: hace falta la acción de aprobar (editar solo actualiza una HU
-        # que ya está) y quien creó la historia no la aprueba (separación de funciones).
-        usuario = usuario_actual(request)
-        exigir_accion(usuario, ACCION.HISTORIA_APROBAR)
-        if seguridad_activa(request):
-            exigir_separacion_de_funciones((repositorio.obtener_historia(payload.id) or {}).get("createdById"), usuario)
+        # que ya está). Quien tiene esa acción puede aprobar también las historias que inició.
+        exigir_accion(usuario_actual(request), ACCION.HISTORIA_APROBAR)
     data = payload.model_dump(exclude={"confirmo_anonimizada"})
     return repositorio.guardar_hu(data)
 

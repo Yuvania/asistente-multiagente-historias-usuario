@@ -248,8 +248,8 @@ export const OPCION_MENU = [
     puntos: [
       'Usuarios: a cada persona se le asignan sus roles. Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.',
       'Roles y acciones: a cada rol se le marcan sus acciones, por ejemplo Aprobar historia.',
-      'Bitácora de seguridad: quién creó usuarios, cambió roles o acciones, cambió una contraseña o desactivó a alguien, y cuándo. No se edita ni se borra.',
-      'Quien inicia una historia no la aprueba: la aprueba otra persona con el rol de Product Owner.',
+      'Bitácora de seguridad: quién creó usuarios, cambió roles o acciones, cambió una contraseña o desactivó a alguien, y cuándo. No se edita desde la aplicación; si se reinicia (variable REINICIO_BITACORA), queda la entrada «Bitácora reiniciada».',
+      'Aprobar una historia: solo quien tiene la acción «Aprobar historia» en su rol (el Product Owner), incluso si él mismo la inició.',
       'Cerrar sesión cierra todas las sesiones abiertas de la persona (y, con Microsoft, también la de Microsoft).',
     ],
   },
@@ -452,7 +452,7 @@ export const PRODUCCION_ARQUITECTURA = [
   'Agentes en segundo plano: la API responde al instante, los flujos esperan en una cola (2 a la vez) y el avance se ve en vivo (SSE, con respaldo por consulta). Nadie tiene que quedarse mirando la pantalla.',
   'Resiliencia: presupuesto de tokens por agente, reintentos automáticos solo para fallos pasajeros, un tiempo máximo para dejar de insistir, aviso a quien creó la historia y fiabilidad por agente en Consumo del modelo.',
   'Secretos: ninguno en el código; las sesiones se firman con SESION_SECRETO propio, el token de GitHub avisa 14 días antes de vencer y las acciones de los workflows están fijadas por su commit.',
-  'Seguridad: inicio de sesión con Microsoft Entra ID (o usuario y contraseña en desarrollo) y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; el servidor decide el autor y el estado aprobada de cada historia; quien inicia una historia no la aprueba; sesión en cookie HttpOnly, cabeceras de seguridad (CSP, HSTS) y bitácora de seguridad; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
+  'Seguridad: inicio de sesión con Microsoft Entra ID (o usuario y contraseña en desarrollo) y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; el servidor decide el autor y el estado aprobada de cada historia; solo aprueba quien tiene la acción de aprobar; sesión en cookie HttpOnly, cabeceras de seguridad (CSP, HSTS) y bitácora de seguridad; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
   'Configuración por entorno y despliegue en contenedor: las claves y direcciones no están en el código.',
   'Calidad: pruebas de backend, frontend y de extremo a extremo en la integración continua, más las pruebas de estructura.',
 ];

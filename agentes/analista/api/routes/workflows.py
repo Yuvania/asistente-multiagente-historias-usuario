@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from agentes.analista.api.routes.documentos import servicio_documento
 from agentes.analista.api.errors import WorkflowApiError
 from agentes.analista.api.sesion import (
-    exigir_accion, exigir_separacion_de_funciones, requiere_accion, requiere_sesion, seguridad_activa, usuario_actual,
+    exigir_accion, requiere_accion, requiere_sesion, seguridad_activa, usuario_actual,
 )
 from agentes.seguridad.catalogo import ACCION
 from agentes.notificaciones.teams_service import TeamsService
@@ -569,16 +569,11 @@ def _avisar(request: Request, runtime: WorkflowRuntime, workflow_id: UUID, *, es
         logger.warning("aviso_fallido", extra={"event": "aviso_fallido", "error": type(exc).__name__})
 
 
-def _validar_respuesta(runtime: WorkflowRuntime, workflow_id: UUID, body: Any, usuario: dict[str, Any], *,
-                       separar: bool = False) -> str | None:
-    """Permiso y que la respuesta corresponda a la pausa pendiente. Devuelve qué esperaba el flujo.
-
-    ``separar``: con la seguridad activa, quien inició la historia no la aprueba.
-    """
+def _validar_respuesta(runtime: WorkflowRuntime, workflow_id: UUID, body: Any, usuario: dict[str, Any]) -> str | None:
+    """Permiso (la acción de su rol, por ejemplo Aprobar historia) y que la respuesta corresponda a la pausa
+    pendiente. Devuelve qué esperaba el flujo. Quien tiene la acción de aprobar puede aprobar sus propias historias."""
     snapshot = runtime.get(workflow_id)
     _exigir_permiso_respuesta(body, usuario)
-    if separar and body.kind == "po_approval" and body.response.decision == POApprovalDecision.APPROVE:
-        exigir_separacion_de_funciones(runtime.metadatos(workflow_id).get("creado_por_usuario"), usuario)
     expected_kind = _expected_interrupt_kind(snapshot)
     active = runtime.pending_interrupt(workflow_id)
     if expected_kind is None or active is None:
@@ -764,7 +759,7 @@ async def resume_workflow(
             raise WorkflowApiError(ErrorCode.WORKFLOW_NOT_WAITING, "Ya existe una operación activa para este workflow.",
                                    status_code=409, retryable=True)
         try:
-            internal_kind = _validar_respuesta(runtime, workflow_id, body, usuario, separar=seguridad_activa(request))
+            internal_kind = _validar_respuesta(runtime, workflow_id, body, usuario)
         except Exception as exc:
             raise _translate_runtime_error(exc) from exc
         decision_po = body.response if body.kind == "po_approval" else None
@@ -774,7 +769,7 @@ async def resume_workflow(
                             decision_po=decision_po))
     async with _exclusive_operation(request, workflow_id):
         try:
-            internal_kind = _validar_respuesta(runtime, workflow_id, body, usuario, separar=seguridad_activa(request))
+            internal_kind = _validar_respuesta(runtime, workflow_id, body, usuario)
             updated = await runtime.resume(workflow_id, body.response)
         except Exception as exc:
             raise _translate_runtime_error(exc) from exc

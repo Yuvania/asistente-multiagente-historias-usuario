@@ -91,16 +91,6 @@ def exigir_accion(usuario: dict[str, Any], *lista_codigo: str) -> None:
         raise WorkflowApiError(ErrorCode.PERMISO_DENEGADO, f"No tiene permiso para «{nombre}».", status_code=403)
 
 
-MENSAJE_SEPARACION = ("Usted inició esta historia: la debe aprobar otra persona con el rol de Product Owner. "
-                      "Puede devolverla o rechazarla.")
-
-
-def exigir_separacion_de_funciones(creador_id: str | None, usuario: dict[str, Any]) -> None:
-    """Separación de funciones: quien inició la historia (o el cambio) no la aprueba."""
-    if creador_id and creador_id == usuario.get("id"):
-        raise WorkflowApiError(ErrorCode.PERMISO_DENEGADO, MENSAJE_SEPARACION, status_code=403)
-
-
 def requiere_accion(*lista_codigo: str):
     desconocida = set(lista_codigo) - CODIGO_ACCION
     if not lista_codigo or desconocida:

@@ -4,7 +4,7 @@ El navegador manda la historia completa, pero hay campos que no le corresponden:
 
 - **Autor y fechas.** «Creada por» y «creada el» son los de la primera versión guardada; «modificada por» es
   la persona de la sesión y «modificada el», el día en que el servidor la guarda. ``createdById`` guarda el
-  usuario que la creó: con él se aplica la separación de funciones (quien crea no aprueba).
+  usuario que la creó (para saber de quién es cada historia).
 - **Estado «aprobada».** Solo la aprobación del Product Owner deja una HU aprobada, y esa aprobación queda en
   el Repositorio de HU. Si la HU no está ahí, el navegador no puede marcarla como aprobada; si está, sigue
   aprobada aunque el navegador mande otro estado. «Firmada» no se guarda: sale de sus documentos.
