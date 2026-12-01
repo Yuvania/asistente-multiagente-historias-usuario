@@ -13,6 +13,7 @@ export const EVENTO_SEGURIDAD = Object.freeze({
   rol_alta: 'Rol creado',
   rol_cambio: 'Rol cambiado',
   rol_baja: 'Rol eliminado',
+  bitacora_reiniciada: 'Bitácora reiniciada',
 });
 
 const fecha = (valor) => {

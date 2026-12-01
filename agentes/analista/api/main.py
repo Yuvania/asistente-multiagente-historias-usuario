@@ -22,7 +22,7 @@ from agentes.analista.api.routes.pruebas import router as pruebas_router
 from agentes.analista.api.routes.metricas import router as metricas_router
 from agentes.analista.api.routes.documentos import router as documentos_router
 from agentes.analista.api.routes.sistemas import router as sistemas_router
-from agentes.analista.memory.reinicio_datos import aplicar_reinicio
+from agentes.analista.memory.reinicio_datos import aplicar_reinicio, aplicar_reinicio_bitacora
 from agentes.sistemas.repositorio_sistema import RepositorioSistema
 from agentes.sistemas.sistema_service import SistemaService
 from agentes.notificaciones.teams_service import TeamsService
@@ -113,6 +113,11 @@ async def lifespan(app: FastAPI):
         aplicar_reinicio(app.state.repositorio.motor, almacenamiento=app.state.documentos.almacenamiento)
     except Exception as exc:
         logger.error("reinicio_datos_fallido", extra={"event": "reinicio_datos_fallido", "error": type(exc).__name__})
+    # REINICIO_BITACORA: vacía la bitácora de seguridad una sola vez por texto (deja constancia del reinicio).
+    try:
+        aplicar_reinicio_bitacora(app.state.repositorio.motor)
+    except Exception as exc:
+        logger.error("reinicio_bitacora_fallido", extra={"event": "reinicio_bitacora_fallido", "error": type(exc).__name__})
     # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo con sus fuentes ya revisadas.
     app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
     app.state.sistemas.sembrar_matricula()

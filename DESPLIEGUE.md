@@ -145,6 +145,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `ANALISTA_TURN_TIMEOUT_SECONDS` | No | Tiempo máximo por agente, en segundos (90 por defecto; 300 en `render.yaml`, el máximo). |
 | `ANALISTA_UMBRAL_SIMILITUD_VACIO` | No | Similitud (0 a 1, `0.9` por defecto) a partir de la cual un vacío se considera el mismo tema que una pregunta ya respondida. |
 | `REINICIO_DATOS` | No | Reinicio de los datos de prueba. Un texto nuevo (por ejemplo, la fecha) borra **una sola vez**, al arrancar: historias con sus revisiones, cambios, preguntas y bitácora; documentos (en la base y en Blob); consumo y métricas; lecciones; y los usuarios que no son de Entra (solo si existe un Administrador de Entra activo). Usuarios de Entra, roles, acciones, bitácora de seguridad y sistemas se conservan. Repetir el mismo texto no vuelve a borrar. |
+| `REINICIO_BITACORA` | No | Un texto nuevo vacía **una sola vez** la bitácora de seguridad y deja una entrada «Bitácora reiniciada». Repetir el mismo texto no vuelve a borrar. |
 | `GITHUB_PRUEBAS_TOKEN` | No | Token de GitHub para Mantenimiento › Pruebas automatizadas. |
 | `GITHUB_PRUEBAS_REPOSITORIO`, `GITHUB_PRUEBAS_RAMA` | No | Solo fuera de Render. En Render salen de `RENDER_GIT_REPO_SLUG` y `RENDER_GIT_BRANCH`. |
 | `TEAMS_WEBHOOK_URL`, `APP_URL`, `FLUJOS_SIMULTANEOS` | No | Ver «Primera vez». |

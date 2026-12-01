@@ -11,6 +11,9 @@ arrancar, si ese texto todavía no se aplicó, se borra:
 Se conservan los roles, las acciones, la bitácora de seguridad, los sistemas con sus fuentes, las pruebas
 automatizadas y las huellas del conocimiento (al cambiar el Repositorio, el conocimiento se recarga solo).
 El texto aplicado queda guardado: reiniciar el servicio no vuelve a borrar. Para otro reinicio se usa otro texto.
+
+Aparte, ``REINICIO_BITACORA`` (también un texto, una sola vez) vacía la bitácora de seguridad y deja una sola
+entrada «Bitácora reiniciada», para que conste desde cuándo empieza de nuevo.
 """
 from __future__ import annotations
 
@@ -25,6 +28,8 @@ from agentes.seguridad.catalogo import ROL_ADMINISTRADOR
 logger = logging.getLogger(__name__)
 
 VARIABLE = "REINICIO_DATOS"
+VARIABLE_BITACORA = "REINICIO_BITACORA"
+_PREFIJO_BITACORA = "bitacora:"
 # Tablas que se vacían. El orden de borrado no se escribe a mano: sale de las llaves foráneas de la base
 # (primero la tabla que apunta a otra; por ejemplo, leccion antes que solicitud_cambio).
 LISTA_TABLA_DATO = (
@@ -121,3 +126,26 @@ def aplicar_reinicio(motor, *, almacenamiento: Any = None, token: str | None = N
     archivo = _borrar_archivo(almacenamiento, lista_clave)
     logger.warning("reinicio_datos_aplicado", extra={"event": "reinicio_datos_aplicado", "status": f"{detalle}, archivos={archivo}"})
     return {**conteo, "archivos": archivo}
+
+
+def aplicar_reinicio_bitacora(motor, *, token: str | None = None) -> int | None:
+    """Vacía la bitácora de seguridad si ``REINICIO_BITACORA`` trae un texto nuevo. Devuelve cuántas entradas
+    borró, o None si no aplica. Deja una entrada «Bitácora reiniciada» de autor «Sistema»."""
+    token = (token if token is not None else os.environ.get(VARIABLE_BITACORA, "")).strip()[:70]
+    if not token:
+        return None
+    from agentes.seguridad.repositorio_seguridad import EVENTO_BITACORA_REINICIO, RepositorioSeguridad, bitacora_seguridad
+
+    if "bitacora_seguridad" not in set(inspect(motor).get_table_names()):
+        return None
+    clave = f"{_PREFIJO_BITACORA}{token}"
+    _metadata.create_all(motor)
+    with motor.begin() as conexion:
+        if conexion.execute(select(reinicio_aplicado.c.token).where(reinicio_aplicado.c.token == clave)).first():
+            return None
+        borrada = conexion.execute(delete(bitacora_seguridad)).rowcount or 0
+        RepositorioSeguridad._anotar(conexion, None, EVENTO_BITACORA_REINICIO, "Bitácora de seguridad",
+                                     f"Se vació la bitácora ({borrada} entradas) para empezar de nuevo.")
+        conexion.execute(insert(reinicio_aplicado).values(token=clave, aplicado_en=_ahora(), detalle=f"entradas={borrada}"))
+    logger.warning("reinicio_bitacora_aplicado", extra={"event": "reinicio_bitacora_aplicado", "status": f"entradas={borrada}"})
+    return borrada

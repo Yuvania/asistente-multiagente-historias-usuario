@@ -121,3 +121,19 @@ def test_if_the_database_refuses_nothing_is_deleted_and_files_stay(tmp_path, mon
         aplicar_reinicio(motor, almacenamiento=almacen, token="2026-12-01")
     assert _cantidad(motor, "documento_hu") == 1  # la transacción se deshizo
     assert almacen.borrado == []  # y los archivos no se tocaron
+
+
+def test_security_log_reset_leaves_one_entry_and_runs_once(tmp_path):
+    from agentes.analista.memory.reinicio_datos import aplicar_reinicio_bitacora
+
+    motor = _base(tmp_path)
+    antes = _cantidad(motor, "bitacora_seguridad")
+    assert antes > 0
+
+    assert aplicar_reinicio_bitacora(motor, token="2026-12-01") == antes
+    with motor.connect() as conexion:
+        [fila] = conexion.execute(select(bitacora_seguridad)).all()
+    assert (fila.evento, fila.autor) == ("bitacora_reiniciada", "Sistema")
+    # El mismo texto no vuelve a vaciarla, ni se confunde con el reinicio de datos.
+    assert aplicar_reinicio_bitacora(motor, token="2026-12-01") is None
+    assert aplicar_reinicio(motor, token="2026-12-01") is not None

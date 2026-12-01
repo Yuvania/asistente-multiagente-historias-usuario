@@ -108,3 +108,6 @@ services:
       # documentos, consumo y lecciones, y los usuarios que no son de Entra. Usuarios y roles de Entra se conservan.
       - key: REINICIO_DATOS
         sync: false
+      # Vaciar la bitácora de seguridad una sola vez (deja la entrada «Bitácora reiniciada»).
+      - key: REINICIO_BITACORA
+        sync: false
