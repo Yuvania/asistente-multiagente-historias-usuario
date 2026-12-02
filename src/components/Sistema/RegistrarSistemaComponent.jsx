@@ -9,12 +9,12 @@ import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { sistemasApi } from '../../services/sistemasApi';
 import { validarRepositorio } from '../../utils/formatoSistema';
 
-// Registrar un sistema: al guardar se lee su código y se proponen las fuentes para que el Product Owner las apruebe.
+// Crear un sistema: al guardar se lee su código y se generan sus fuentes; el sistema queda activo de una vez.
 const listaPaso = [
   ['Se lee el código', 'Se descarga una copia de solo lectura del repositorio: nunca se ejecuta ni se modifica.'],
-  ['Se proponen las fuentes', 'Glosario, reglas vigentes con su archivo y mapa de módulos, a partir del código.'],
-  ['El Product Owner revisa y aprueba', 'Cada propuesta se aprueba, se edita o se descarta. Nada entra sin aprobación.'],
-  ['El sistema queda disponible', 'Al publicarlo aparece al crear una HU. Si el código cambia, se avisa en esta pantalla.'],
+  ['Se generan las fuentes', 'Glosario, reglas y módulos, a partir del código. No hay nada que aprobar.'],
+  ['El sistema queda activo', 'Aparece al crear una HU desde ese momento.'],
+  ['Usted revisa y ajusta', 'Puede editar, eliminar o agregar términos. «Revisar el código» actualiza lo generado y no toca lo suyo.'],
 ];
 
 export const RegistrarSistemaComponent = () => {
@@ -38,8 +38,8 @@ export const RegistrarSistemaComponent = () => {
       const sistema = await sistemasApi.registrar({ ...dato, rama: dato.rama.trim() || 'main' });
       navegar(`/mantenimiento/sistemas/${sistema.id}`, { state: { revision: sistema.revision } });
     } catch (causa) {
-      console.warn('No se pudo registrar el sistema', causa?.message);
-      setError(causa?.message || 'No se pudo registrar el sistema.');
+      console.warn('No se pudo crear el sistema', causa?.message);
+      setError(causa?.message || 'No se pudo crear el sistema.');
       setGuardando(false);
     }
   };
@@ -47,8 +47,8 @@ export const RegistrarSistemaComponent = () => {
   return (
     <div className="sistema">
       <TituloPaginaComponent
-        title="Registrar sistema"
-        description="Indique el sistema y su repositorio. Se leerá el código para proponer el glosario, las reglas y el mapa de módulos."
+        title="Crear sistema"
+        description="Indique el sistema y su repositorio. Se leerá el código para generar el glosario, las reglas y los módulos."
       />
       <div className="sistema__columnas">
         <form className="sistema__formulario" onSubmit={guardar} noValidate>
@@ -69,11 +69,11 @@ export const RegistrarSistemaComponent = () => {
                 value={dato.rama} onChange={cambiar('rama')} />
             </div>
           </TarjetaComponent>
-          {error && <AlertaComponent type="danger" title="No se pudo registrar el sistema">{error}</AlertaComponent>}
+          {error && <AlertaComponent type="danger" title="No se pudo crear el sistema">{error}</AlertaComponent>}
           {guardando && <AlertaComponent type="info">Leyendo el código del repositorio… puede tardar hasta un minuto.</AlertaComponent>}
           <div className="mantenimiento__botones">
             <Link className="btn btn--outline btn--md" to="/mantenimiento/sistemas">Cancelar</Link>
-            <BotonComponent type="submit" disabled={guardando}>{guardando ? 'Registrando…' : 'Registrar y proponer fuentes'}</BotonComponent>
+            <BotonComponent type="submit" disabled={guardando}>{guardando ? 'Creando…' : 'Crear'}</BotonComponent>
           </div>
         </form>
         <TarjetaComponent title="Qué pasa después" className="sistema__pasos">

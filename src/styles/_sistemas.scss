@@ -1,56 +1,14 @@
 @use './variables' as *;
 
-// Mantenimiento › Sistemas: lista, registro y revisión de fuentes de cada sistema.
+// Mantenimiento › Sistemas: lista, creación y fuentes de cada sistema.
 .sistema {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 
-  &__nombre { font-weight: 600; }
   &__codigo { font-family: $font-mono; font-size: 0.8125rem; overflow-wrap: anywhere; }
-  &__clave { font-family: $font-mono; font-size: 0.8125rem; white-space: nowrap; }
-  &__ruta { margin-top: 0.125rem; font-family: $font-mono; font-size: 0.75rem; color: $color-text-muted; overflow-wrap: anywhere; }
-  &__tabla {
-    min-width: 1040px;
-
-    .badge { white-space: nowrap; }
-
-    td { vertical-align: top; }
-    td:nth-child(2) { min-width: 340px; }
-    td:last-child .sistema__acciones { flex-wrap: nowrap; justify-content: flex-end; }
-  }
-  &__numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  &__filtros, &__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  &__filtro {
-    min-height: 36px;
-    padding: 0 0.875rem;
-    border: 1px solid $color-border;
-    border-radius: $radius-sm;
-    background: $color-surface;
-    color: $color-text-secondary;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    cursor: pointer;
-
-    &--activo { border-color: $color-primary; background: $color-primary-light; color: $color-primary-text; }
-  }
-
-  &__aviso, &__cambio {
-    display: flex;
-    gap: 0.375rem;
-    align-items: center;
-    margin-top: 0.375rem;
-    font-size: 0.8125rem;
-    color: $color-warning-text;
-  }
-  &__cambio {
-    padding: 0.5rem 0.625rem;
-    border-radius: $radius-sm;
-    background: $color-warning-light;
-  }
-  &__fila-cambio td { background: $color-surface-alt; }
+  &__termino { min-width: 10rem; font-weight: 500; }
+  &__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
   &__columnas {
     display: grid;
@@ -79,23 +37,6 @@
     strong { color: $color-text-primary; }
   }
 
-  &__indicadores {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.75rem;
-  }
-  &__indicador {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 1rem;
-    border: 1px solid $color-border;
-    border-radius: $radius-md;
-    background: $color-surface;
-
-    strong { font-size: 1.375rem; font-weight: 600; }
-  }
-
   &__pestanas { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid $color-border; }
   &__pestana {
     min-height: 40px;
@@ -115,14 +56,4 @@
 
     &--activa { border-bottom-color: $color-primary; color: $color-text-primary; }
   }
-  &__pendiente {
-    min-width: 20px;
-    padding: 0 0.375rem;
-    border-radius: $radius-full;
-    background: $color-primary-light;
-    color: $color-primary-text;
-    font-size: 0.75rem;
-    text-align: center;
-  }
-  &__edicion { display: flex; flex-direction: column; gap: 0.5rem; min-width: 280px; }
 }

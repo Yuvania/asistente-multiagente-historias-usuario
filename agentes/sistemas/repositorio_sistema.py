@@ -1,8 +1,8 @@
 """Tablas de los sistemas y de sus fuentes (glosario, reglas y mapa de módulos).
 
-Un sistema se registra con su repositorio de código. Sus fuentes nacen como propuesta automática desde el
-código y el Product Owner las aprueba, edita o descarta. Solo un sistema publicado (``activo``) aparece al
-crear una historia de usuario.
+Un sistema se registra con su repositorio de código y queda activo: aparece al crear una historia de usuario.
+Sus fuentes se generan solas desde el código y quedan vigentes de inmediato, sin nada que aprobar. La persona
+puede editarlas, eliminarlas o agregar las suyas; la responsabilidad de revisar que estén bien es de ella.
 """
 from __future__ import annotations
 
@@ -15,14 +15,18 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects import mysql
 
-ESTADO_SISTEMA_BORRADOR = "borrador"  # registrado, nunca publicado
-ESTADO_SISTEMA_ACTIVO = "activo"  # publicado: aparece al crear una HU
+ESTADO_SISTEMA_ACTIVO = "activo"  # aparece al crear una HU
 
-ESTADO_FUENTE_POR_REVISAR = "por_revisar"
-ESTADO_FUENTE_APROBADA = "aprobada"
-ESTADO_FUENTE_DESCARTADA = "descartada"
-ESTADO_FUENTE_CAMBIO = "cambio"  # aprobada, pero el código ya dice otra cosa
-LISTA_ESTADO_PENDIENTE = (ESTADO_FUENTE_POR_REVISAR, ESTADO_FUENTE_CAMBIO)
+ESTADO_FUENTE_ACTIVA = "activa"  # vigente: la ven las personas (y, en la fase 2, los agentes)
+ESTADO_FUENTE_ELIMINADA = "eliminada"  # la persona la quitó: revisar el código no la vuelve a crear
+
+ORIGEN_CODIGO = "codigo"  # generada desde el código: revisar el código la actualiza
+ORIGEN_MANUAL = "manual"  # escrita o editada por una persona: revisar el código no la toca
+ORIGEN_CARGA_INICIAL = "carga_inicial"  # fuentes ya revisadas del proyecto: se tratan como manuales
+
+# Estados del flujo anterior (con aprobación). Al arrancar se pasan al flujo nuevo.
+_ESTADO_ANTERIOR_ACTIVA = ("por_revisar", "aprobada", "cambio")
+_ESTADO_ANTERIOR_ELIMINADA = ("descartada",)
 
 _metadata = MetaData()
 _Largo = Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
@@ -34,7 +38,7 @@ sistema = Table(
     Column("descripcion", String(500)),
     Column("repositorio_url", String(300)),
     Column("rama", String(100)),
-    Column("estado", String(20), nullable=False),
+    Column("estado", String(20), nullable=False),  # activo
     Column("commit_codigo", String(40)),
     Column("revisado_en", String(40)),  # última lectura del código
     Column("publicado_en", String(40)),
@@ -54,11 +58,11 @@ fuente_sistema = Table(
     Column("titulo", String(200), nullable=False),
     Column("texto", _Largo, nullable=False),
     Column("evidencia", String(300), nullable=False),  # «ruta · símbolo»
-    Column("valor", _Largo),  # valor aprobado (para avisar si el código cambia)
-    Column("valor_codigo", _Largo),  # valor que tiene hoy el código cuando difiere del aprobado
-    Column("confianza", Integer, nullable=False),
-    Column("estado", String(20), nullable=False),
-    Column("origen", String(20), nullable=False),  # codigo | carga_inicial | manual
+    Column("valor", _Largo),  # valor que tenía el código en la última lectura
+    Column("valor_codigo", _Largo),  # sin uso desde que no hay aprobación (se conserva por las bases existentes)
+    Column("confianza", Integer, nullable=False, default=0),  # sin uso: revisar las fuentes es de la persona
+    Column("estado", String(20), nullable=False),  # activa | eliminada
+    Column("origen", String(20), nullable=False),  # codigo | manual | carga_inicial
     Column("revisado_por", String(120)),
     Column("revisado_en", String(40)),
     Column("creado_en", String(40), nullable=False),
@@ -78,10 +82,22 @@ class RepositorioSistema:
     def __init__(self, motor) -> None:
         self.motor = motor
         _metadata.create_all(motor)
+        self._pasar_al_flujo_sin_aprobacion()
+
+    def _pasar_al_flujo_sin_aprobacion(self) -> None:
+        """Bases del flujo anterior: lo pendiente o aprobado queda vigente, lo descartado queda eliminado y todo
+        sistema queda activo. Es idempotente: en una base ya convertida no cambia nada."""
+        with self.motor.begin() as conexion:
+            conexion.execute(update(fuente_sistema).where(_F.estado.in_(_ESTADO_ANTERIOR_ACTIVA))
+                             .values(estado=ESTADO_FUENTE_ACTIVA, valor_codigo=None))
+            conexion.execute(update(fuente_sistema).where(_F.estado.in_(_ESTADO_ANTERIOR_ELIMINADA))
+                             .values(estado=ESTADO_FUENTE_ELIMINADA))
+            conexion.execute(update(sistema).where(_S.estado != ESTADO_SISTEMA_ACTIVO)
+                             .values(estado=ESTADO_SISTEMA_ACTIVO))
 
     # --- Sistemas ----------------------------------------------------------------------------------
     def insertar_sistema(self, datos: dict[str, Any]) -> dict[str, Any]:
-        fila = {"id": str(uuid.uuid4()), "estado": ESTADO_SISTEMA_BORRADOR, "creado_en": ahora(), **datos}
+        fila = {"id": str(uuid.uuid4()), "estado": ESTADO_SISTEMA_ACTIVO, "creado_en": ahora(), **datos}
         with self.motor.begin() as conexion:
             conexion.execute(insert(sistema).values(**fila))
         return self.obtener_sistema(fila["id"])
@@ -129,13 +145,18 @@ class RepositorioSistema:
         momento = ahora()
         # Todas las filas con las mismas columnas: un insert múltiple toma las claves de la primera.
         vacia = {columna.name: None for columna in fuente_sistema.columns}
-        fila = [{**vacia, "id": str(uuid.uuid4()), "creado_en": momento, **dato} for dato in lista]
+        fila = [{**vacia, "id": str(uuid.uuid4()), "creado_en": momento, "confianza": 0,
+                 "estado": ESTADO_FUENTE_ACTIVA, **dato} for dato in lista]
         with self.motor.begin() as conexion:
             conexion.execute(insert(fuente_sistema), fila)
 
     def actualizar_fuente(self, fuente_id: str, **valor: Any) -> None:
         with self.motor.begin() as conexion:
             conexion.execute(update(fuente_sistema).where(_F.id == fuente_id).values(**valor))
+
+    def borrar_fuente(self, fuente_id: str) -> None:
+        with self.motor.begin() as conexion:
+            conexion.execute(delete(fuente_sistema).where(_F.id == fuente_id))
 
     def eliminar_fuente_sistema(self, sistema_id: str) -> None:
         with self.motor.begin() as conexion:

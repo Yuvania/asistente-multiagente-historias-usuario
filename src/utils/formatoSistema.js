@@ -1,30 +1,37 @@
 // Textos de la pantalla Sistemas, sin React (con pruebas en __tests__).
 
-export const ETIQUETA_TIPO = Object.freeze({ regla: 'Reglas vigentes', glosario: 'Glosario', modulo: 'Mapa de módulos' });
+export const ETIQUETA_TIPO = Object.freeze({ glosario: 'Glosario', regla: 'Reglas', modulo: 'Módulos' });
 
-export const ESTADO_FUENTE = Object.freeze({
-  aprobada: { texto: 'Aprobada', variante: 'aprobada' },
-  por_revisar: { texto: 'Por revisar', variante: 'en_analisis' },
-  cambio: { texto: 'Cambió en el código', variante: 'pendiente' },
-  descartada: { texto: 'Descartada', variante: 'borrador' },
-});
+// Nombre de la columna principal en cada pestaña.
+export const NOMBRE_COLUMNA = Object.freeze({ glosario: 'Término', regla: 'Regla', modulo: 'Módulo' });
 
+// El sistema queda activo al registrarlo: sus fuentes se generan del código y la persona las ajusta si hace falta.
 export function estadoSistema(sistema) {
-  if (!sistema?.aparece_en_hu) {
-    const total = Object.values(sistema?.resumen ?? {}).reduce((suma, tipo) => suma + (tipo?.total ?? 0), 0);
-    return total ? { texto: 'Fuentes por revisar', variante: 'pendiente' } : { texto: 'Sin fuentes', variante: 'borrador' };
-  }
-  return { texto: 'Activo', variante: 'aprobada' };
+  return sistema?.aparece_en_hu === false
+    ? { texto: 'Inactivo', variante: 'borrador' }
+    : { texto: 'Activo', variante: 'aprobada' };
 }
 
-// «39 términos · 20 reglas · 8 módulos»: lo aprobado de cada tipo (o «Sin fuentes aprobadas»).
+// «39 términos · 20 reglas · 8 módulos» (o «Sin fuentes»).
 export function textoFuente(resumen = {}) {
   const parte = [
-    [resumen.glosario?.aprobadas ?? 0, 'término', 'términos'],
-    [resumen.regla?.aprobadas ?? 0, 'regla', 'reglas'],
-    [resumen.modulo?.aprobadas ?? 0, 'módulo', 'módulos'],
+    [resumen.glosario?.total ?? 0, 'término', 'términos'],
+    [resumen.regla?.total ?? 0, 'regla', 'reglas'],
+    [resumen.modulo?.total ?? 0, 'módulo', 'módulos'],
   ].filter(([cantidad]) => cantidad > 0).map(([cantidad, uno, varios]) => `${cantidad} ${cantidad === 1 ? uno : varios}`);
-  return parte.length ? parte.join(' · ') : 'Sin fuentes aprobadas';
+  return parte.length ? parte.join(' · ') : 'Sin fuentes';
+}
+
+// Resultado de «Revisar el código»: «3 nuevas · 2 actualizadas · 1 quitada» (lo agregado a mano no se toca).
+export function textoRevision(revision = {}) {
+  const parte = [
+    [revision.nuevas ?? 0, 'nueva', 'nuevas'],
+    [revision.actualizadas ?? 0, 'actualizada', 'actualizadas'],
+    [revision.quitadas ?? 0, 'quitada', 'quitadas'],
+  ].filter(([cantidad]) => cantidad > 0).map(([cantidad, uno, varios]) => `${cantidad} ${cantidad === 1 ? uno : varios}`);
+  return parte.length
+    ? `${parte.join(' · ')}. Lo que usted agregó o editó no se modificó.`
+    : 'No hubo cambios. Lo que usted agregó o editó no se modificó.';
 }
 
 // Valida la dirección del repositorio como el backend: https, sin usuario ni clave y sin parámetros.

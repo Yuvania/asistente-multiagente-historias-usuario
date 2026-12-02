@@ -2,14 +2,15 @@
 
 - Ver la lista y las fuentes: «Acceder a Sistemas y sus fuentes».
 - Registrar un sistema y volver a leer su código: «Registrar sistemas y revisar su código».
-- Aprobar, editar o descartar fuentes y publicar: «Aprobar, editar o descartar las fuentes de un sistema».
+- Agregar, editar o eliminar fuentes (glosario, reglas y módulos): «Agregar, editar o eliminar las fuentes de un
+  sistema». No hay nada que aprobar: lo generado desde el código queda vigente.
 - La lista de sistemas activos (para el selector de la HU) la puede leer cualquier sesión.
 """
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Path, Request, status
+from fastapi import APIRouter, Depends, Path, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentes.analista.api.sesion import requiere_accion, requiere_sesion, usuario_actual
@@ -32,12 +33,15 @@ class SistemaNuevo(BaseModel):
     rama: str = Field(default="main", max_length=100)
 
 
-class DecisionFuente(BaseModel):
+class FuenteDatos(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    accion: Literal["aprobar", "descartar", "aceptar_cambio", "mantener", "editar"]
-    titulo: str | None = Field(default=None, max_length=200)
-    texto: str | None = Field(default=None, max_length=4000)
+    titulo: str = Field(min_length=2, max_length=200)
+    texto: str = Field(min_length=3, max_length=4000)
+
+
+class FuenteNueva(FuenteDatos):
+    tipo: Literal["glosario", "regla", "modulo"]
 
 
 def _servicio(request: Request) -> SistemaService:
@@ -73,12 +77,19 @@ def revisar_codigo(sistema_id: _Id, request: Request, usuario: _Usuario) -> dict
     return _servicio(request).revisar_codigo(sistema_id, usuario)
 
 
-@router.patch("/sistemas/{sistema_id}/fuentes/{fuente_id}",
-              dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
-def decidir(sistema_id: _Id, fuente_id: _Id, datos: DecisionFuente, request: Request, usuario: _Usuario) -> dict[str, Any]:
-    return _servicio(request).decidir(sistema_id, fuente_id, datos.accion, usuario, datos.titulo, datos.texto)
+@router.post("/sistemas/{sistema_id}/fuentes", status_code=status.HTTP_201_CREATED,
+             dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
+def crear_fuente(sistema_id: _Id, datos: FuenteNueva, request: Request, usuario: _Usuario) -> dict[str, Any]:
+    return _servicio(request).crear_fuente(sistema_id, datos.tipo, datos.titulo, datos.texto, usuario)
 
 
-@router.post("/sistemas/{sistema_id}/publicar", dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
-def publicar(sistema_id: _Id, request: Request, usuario: _Usuario) -> dict[str, Any]:
-    return _servicio(request).publicar(sistema_id, usuario)
+@router.put("/sistemas/{sistema_id}/fuentes/{fuente_id}", dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
+def editar_fuente(sistema_id: _Id, fuente_id: _Id, datos: FuenteDatos, request: Request, usuario: _Usuario) -> dict[str, Any]:
+    return _servicio(request).editar_fuente(sistema_id, fuente_id, datos.titulo, datos.texto, usuario)
+
+
+@router.delete("/sistemas/{sistema_id}/fuentes/{fuente_id}", status_code=status.HTTP_204_NO_CONTENT,
+               dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
+def eliminar_fuente(sistema_id: _Id, fuente_id: _Id, request: Request, usuario: _Usuario) -> Response:
+    _servicio(request).eliminar_fuente(sistema_id, fuente_id, usuario)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { estadoSistema, textoFuente, validarRepositorio } from '../formatoSistema';
+import { estadoSistema, textoFuente, textoRevision, validarRepositorio } from '../formatoSistema';
 
 describe('formato de la pantalla Sistemas', () => {
-  it('resume las fuentes aprobadas en singular o plural', () => {
-    expect(textoFuente({ glosario: { aprobadas: 39 }, regla: { aprobadas: 1 }, modulo: { aprobadas: 0 } })).toBe('39 términos · 1 regla');
-    expect(textoFuente({})).toBe('Sin fuentes aprobadas');
+  it('resume las fuentes en singular o plural', () => {
+    expect(textoFuente({ glosario: { total: 39 }, regla: { total: 1 }, modulo: { total: 0 } })).toBe('39 términos · 1 regla');
+    expect(textoFuente({})).toBe('Sin fuentes');
   });
 
-  it('el estado dice si el sistema aparece al crear una HU', () => {
+  it('el sistema queda activo sin aprobación', () => {
     expect(estadoSistema({ aparece_en_hu: true }).texto).toBe('Activo');
-    expect(estadoSistema({ aparece_en_hu: false, resumen: { regla: { total: 3 } } }).texto).toBe('Fuentes por revisar');
-    expect(estadoSistema({ aparece_en_hu: false, resumen: {} }).texto).toBe('Sin fuentes');
+    expect(estadoSistema({}).texto).toBe('Activo');
+    expect(estadoSistema({ aparece_en_hu: false }).texto).toBe('Inactivo');
+  });
+
+  it('resume la revisión del código y aclara que lo manual no se tocó', () => {
+    expect(textoRevision({ nuevas: 3, actualizadas: 1, quitadas: 0 })).toMatch(/^3 nuevas · 1 actualizada\. Lo que usted/);
+    expect(textoRevision({})).toMatch(/^No hubo cambios/);
   });
 
   it('valida el repositorio como el servidor: https, sin clave ni parámetros', () => {

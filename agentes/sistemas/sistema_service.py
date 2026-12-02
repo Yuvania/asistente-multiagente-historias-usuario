@@ -1,13 +1,15 @@
-"""Alta de sistemas y revisión de sus fuentes.
+"""Alta de sistemas y sus fuentes (glosario, reglas y mapa de módulos).
 
-Flujo: se registra el sistema con su repositorio → se lee el código (solo lectura) y se proponen el glosario,
-las reglas y el mapa de módulos → el Product Owner aprueba, edita o descarta cada propuesta → publica. Un
-sistema publicado aparece al crear una HU. Cuando el código cambia («Revisar el código»), las reglas aprobadas
-cuyo valor ya no coincide quedan como «cambió en el código» hasta que alguien decida.
+Flujo: se registra el sistema con su repositorio y queda activo (aparece al crear una HU) → se lee el código
+(solo lectura) y se generan las fuentes, vigentes de inmediato, sin nada que aprobar. La persona puede editar
+o eliminar cualquiera y agregar las suyas; revisar que estén bien es responsabilidad de ella.
+
+«Revisar el código» vuelve a leerlo: agrega lo nuevo, actualiza lo que vino del código y quita lo que el
+código ya no tiene. No toca lo escrito o editado a mano ni vuelve a crear lo que la persona eliminó, y no
+agrega un término que ya exista con el mismo nombre (para no duplicarlo).
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -18,19 +20,19 @@ from typing import Any
 from agentes.conocimiento.repositorio_codigo import (
     PROJECT_ROOT, RAIZ_PREDETERMINADA, RepositorioCodigoError, ResultadoSincronizacion, sincronizar, validar_url,
 )
-from agentes.sistemas.extraccion import LISTA_TIPO, TIPO_GLOSARIO, TIPO_MODULO, TIPO_REGLA, Propuesta, proponer_fuente
+from agentes.sistemas.extraccion import LISTA_TIPO, Propuesta, proponer_fuente
 from agentes.sistemas.repositorio_sistema import (
-    ESTADO_FUENTE_APROBADA, ESTADO_FUENTE_CAMBIO, ESTADO_FUENTE_DESCARTADA, ESTADO_FUENTE_POR_REVISAR,
-    ESTADO_SISTEMA_ACTIVO, LISTA_ESTADO_PENDIENTE, RepositorioSistema, ahora,
+    ESTADO_FUENTE_ACTIVA, ESTADO_FUENTE_ELIMINADA, ESTADO_SISTEMA_ACTIVO, ORIGEN_CARGA_INICIAL, ORIGEN_CODIGO,
+    ORIGEN_MANUAL, RepositorioSistema, ahora,
 )
 
 logger = logging.getLogger(__name__)
 
 CARPETA_SISTEMA = "repositorio_sistema"
-SIN_CODIGO = "(ya no está en el código)"
 NOMBRE_SEMILLA = "Matrícula Demo"
 URL_SEMILLA = "https://github.com/Yuvania/sistema-matricula-demo.git"
-LISTA_ACCION_FUENTE = ("aprobar", "descartar", "aceptar_cambio", "mantener", "editar")
+# Lo que ve la persona de cada fuente: sin evidencia ni datos técnicos del código.
+CAMPO_VISIBLE = ("id", "tipo", "titulo", "texto", "origen")
 
 Sincronizador = Callable[[str, str, str], ResultadoSincronizacion]
 
@@ -50,6 +52,11 @@ def _quien(usuario: dict[str, Any] | None) -> str | None:
 
 def _limpio(texto: Any, maximo: int) -> str:
     return re.sub(r"\s+", " ", str(texto or "")).strip()[:maximo]
+
+
+def _clave_titulo(texto: Any) -> str:
+    """Para no duplicar: «Estudiante», «estudiante » y «ESTUDIANTE» son el mismo término."""
+    return _limpio(texto, 200).casefold()
 
 
 class SistemaService:
@@ -73,28 +80,16 @@ class SistemaService:
 
     def obtener(self, sistema_id: str) -> dict[str, Any]:
         item = self._exigir(sistema_id)
-        lista_fuente = self.repositorio.listar_fuente(sistema_id)
-        conteo: dict[str, dict[str, int]] = {}
-        for fuente in lista_fuente:
-            conteo.setdefault(fuente["tipo"], {}).setdefault(fuente["estado"], 0)
-            conteo[fuente["tipo"]][fuente["estado"]] += 1
-        orden = {ESTADO_FUENTE_CAMBIO: 0, ESTADO_FUENTE_POR_REVISAR: 1, ESTADO_FUENTE_APROBADA: 2, ESTADO_FUENTE_DESCARTADA: 3}
-        lista_fuente.sort(key=lambda fuente: (orden.get(fuente["estado"], 9), fuente["clave"]))
-        return {**self._con_resumen(item, conteo), "fuentes": {tipo: [f for f in lista_fuente if f["tipo"] == tipo]
-                                                               for tipo in LISTA_TIPO}}
+        vigente = [f for f in self.repositorio.listar_fuente(sistema_id) if f["estado"] == ESTADO_FUENTE_ACTIVA]
+        vigente.sort(key=lambda fuente: str(fuente["titulo"]).casefold())
+        conteo = {tipo: {ESTADO_FUENTE_ACTIVA: sum(1 for f in vigente if f["tipo"] == tipo)} for tipo in LISTA_TIPO}
+        return {**self._con_resumen(item, conteo), "fuentes": {
+            tipo: [{campo: f[campo] for campo in CAMPO_VISIBLE} for f in vigente if f["tipo"] == tipo]
+            for tipo in LISTA_TIPO}}
 
     def _con_resumen(self, item: dict[str, Any], conteo: dict[str, dict[str, int]]) -> dict[str, Any]:
-        resumen = {
-            tipo: {"aprobadas": conteo.get(tipo, {}).get(ESTADO_FUENTE_APROBADA, 0)
-                   + conteo.get(tipo, {}).get(ESTADO_FUENTE_CAMBIO, 0),
-                   "total": sum(cantidad for estado, cantidad in conteo.get(tipo, {}).items()
-                                if estado != ESTADO_FUENTE_DESCARTADA)}
-            for tipo in LISTA_TIPO
-        }
-        pendiente = sum(conteo.get(tipo, {}).get(ESTADO_FUENTE_POR_REVISAR, 0) for tipo in LISTA_TIPO)
-        cambio = sum(conteo.get(tipo, {}).get(ESTADO_FUENTE_CAMBIO, 0) for tipo in LISTA_TIPO)
-        return {**item, "resumen": resumen, "pendientes": pendiente, "cambios": cambio,
-                "aparece_en_hu": item["estado"] == ESTADO_SISTEMA_ACTIVO}
+        resumen = {tipo: {"total": conteo.get(tipo, {}).get(ESTADO_FUENTE_ACTIVA, 0)} for tipo in LISTA_TIPO}
+        return {**item, "resumen": resumen, "aparece_en_hu": item["estado"] == ESTADO_SISTEMA_ACTIVO}
 
     def _exigir(self, sistema_id: str) -> dict[str, Any]:
         item = self.repositorio.obtener_sistema(sistema_id)
@@ -134,13 +129,14 @@ class SistemaService:
             logger.warning("sistema_codigo_no_leido", extra={"event": "sistema_codigo_no_leido", "error": type(exc).__name__})
             aviso = f"No se pudo leer el código: {exc}" if isinstance(exc, RepositorioCodigoError) else \
                 "No se pudo leer el código del sistema."
-            return {**self.obtener(sistema_id), "revision": {"nuevas": 0, "cambios": 0, "aviso": aviso}}
-        nuevas, cambios = self._fusionar(sistema_id, lista_propuesta)
+            return {**self.obtener(sistema_id), "revision": {"nuevas": 0, "actualizadas": 0, "quitadas": 0, "aviso": aviso}}
+        nuevas, actualizadas, quitadas = self._fusionar(sistema_id, lista_propuesta)
         self.repositorio.actualizar_sistema(sistema_id, commit_codigo=(commit or None) and commit[:40],
                                             revisado_en=ahora())
         if not lista_propuesta:
-            aviso = "El código no tiene constantes, tipos ni módulos que proponer. Revise la rama o el repositorio."
-        return {**self.obtener(sistema_id), "revision": {"nuevas": nuevas, "cambios": cambios, "aviso": aviso}}
+            aviso = "El código no tiene constantes, tipos ni módulos para generar fuentes. Revise la rama o el repositorio."
+        return {**self.obtener(sistema_id), "revision": {
+            "nuevas": nuevas, "actualizadas": actualizadas, "quitadas": quitadas, "aviso": aviso}}
 
     def _raiz_codigo(self, item: dict[str, Any]) -> tuple[Path, str | None]:
         destino = f"{CARPETA_SISTEMA}/{item['id']}"
@@ -150,145 +146,163 @@ class SistemaService:
     def _sincronizar_git(self, url: str, rama: str, destino: str) -> ResultadoSincronizacion:
         return sincronizar(url, rama, project_root=self.project_root, destino_relativo=destino)
 
-    def _fusionar(self, sistema_id: str, lista_propuesta: list[Propuesta]) -> tuple[int, int]:
-        """Agrega lo nuevo como «por revisar» y marca «cambió» lo aprobado cuyo valor ya no coincide."""
+    def _fusionar(self, sistema_id: str, lista_propuesta: list[Propuesta]) -> tuple[int, int, int]:
+        """Aplica lo que dice el código hoy. Devuelve cuántas fuentes se agregaron, actualizaron y quitaron."""
         existente = self.repositorio.listar_fuente(sistema_id)
         por_simbolo = {(f["tipo"], f["simbolo"]): f for f in existente if f.get("simbolo")}
         por_clave = {(f["tipo"], f["clave"]): f for f in existente}
+        por_titulo = {(f["tipo"], _clave_titulo(f["titulo"])): f for f in existente}
         visto: set[str] = set()
         nueva: list[dict[str, Any]] = []
-        cambio = 0
+        actualizada = 0
         for propuesta in lista_propuesta:
             actual = (por_simbolo.get((propuesta.tipo, propuesta.simbolo or propuesta.evidencia))
-                      or por_clave.get((propuesta.tipo, propuesta.clave)))
+                      or por_clave.get((propuesta.tipo, propuesta.clave))
+                      or por_titulo.get((propuesta.tipo, _clave_titulo(propuesta.titulo))))
             if actual is None:
-                nueva.append({
+                fila = {
                     "sistema_id": sistema_id, "tipo": propuesta.tipo, "clave": propuesta.clave[:160],
                     "simbolo": (propuesta.simbolo or propuesta.evidencia)[:160], "titulo": propuesta.titulo[:200],
                     "texto": propuesta.texto, "evidencia": propuesta.evidencia[:300], "valor": propuesta.valor,
-                    "confianza": propuesta.confianza, "estado": ESTADO_FUENTE_POR_REVISAR, "origen": "codigo",
-                })
-                por_clave[(propuesta.tipo, propuesta.clave)] = {"id": None}
+                    "estado": ESTADO_FUENTE_ACTIVA, "origen": ORIGEN_CODIGO,
+                }
+                nueva.append(fila)
+                # Dentro de la misma lectura tampoco se repite un término con el mismo nombre.
+                por_clave[(propuesta.tipo, propuesta.clave)] = por_titulo[(propuesta.tipo, _clave_titulo(propuesta.titulo))] = {"id": None}
                 continue
             if actual.get("id") is None:
                 continue
             visto.add(actual["id"])
-            if actual["estado"] == ESTADO_FUENTE_POR_REVISAR:
-                self.repositorio.actualizar_fuente(actual["id"], texto=propuesta.texto, valor=propuesta.valor,
-                                                   evidencia=propuesta.evidencia[:300])
-            elif actual["estado"] in (ESTADO_FUENTE_APROBADA, ESTADO_FUENTE_CAMBIO):
-                if actual.get("valor") is None:
-                    self.repositorio.actualizar_fuente(actual["id"], valor=propuesta.valor)
-                elif propuesta.valor is not None and propuesta.valor != actual["valor"]:
-                    self.repositorio.actualizar_fuente(actual["id"], estado=ESTADO_FUENTE_CAMBIO,
-                                                       valor_codigo=propuesta.valor)
-                    cambio += 1
-                elif actual["estado"] == ESTADO_FUENTE_CAMBIO:
-                    self.repositorio.actualizar_fuente(actual["id"], estado=ESTADO_FUENTE_APROBADA, valor_codigo=None)
-        for fuente in existente:
-            # Una regla aprobada con valor cuya constante ya no aparece: el código la quitó.
-            if (fuente["tipo"] == TIPO_REGLA and fuente["id"] not in visto and fuente.get("valor") is not None
-                    and fuente["estado"] == ESTADO_FUENTE_APROBADA and fuente.get("simbolo", "").isupper()):
-                self.repositorio.actualizar_fuente(fuente["id"], estado=ESTADO_FUENTE_CAMBIO, valor_codigo=SIN_CODIGO)
-                cambio += 1
+            # Lo manual (o de la carga inicial) y lo que la persona eliminó no se toca.
+            if actual["origen"] != ORIGEN_CODIGO or actual["estado"] != ESTADO_FUENTE_ACTIVA:
+                continue
+            cambio = {"titulo": propuesta.titulo[:200], "texto": propuesta.texto,
+                      "evidencia": propuesta.evidencia[:300], "valor": propuesta.valor}
+            if any(actual.get(campo) != valor for campo, valor in cambio.items()):
+                self.repositorio.actualizar_fuente(actual["id"], **cambio)
+                actualizada += 1
+        quitada = 0
+        if lista_propuesta:  # si la lectura no trajo nada (rama equivocada), no se borra lo que había
+            for fuente in existente:
+                if (fuente["origen"] == ORIGEN_CODIGO and fuente["estado"] == ESTADO_FUENTE_ACTIVA
+                        and fuente["id"] not in visto):
+                    self.repositorio.borrar_fuente(fuente["id"])
+                    quitada += 1
         self.repositorio.insertar_fuente(nueva)
-        return len(nueva), cambio
+        return len(nueva), actualizada, quitada
 
-    # --- Revisión del Product Owner ----------------------------------------------------------------
-    def decidir(self, sistema_id: str, fuente_id: str, accion: str, usuario: dict[str, Any] | None,
-                titulo: str | None = None, texto: str | None = None) -> dict[str, Any]:
+    # --- Lo que hace la persona: agregar, editar y eliminar ------------------------------------------
+    def crear_fuente(self, sistema_id: str, tipo: str, titulo: str, texto: str,
+                     usuario: dict[str, Any] | None) -> dict[str, Any]:
+        self._exigir(sistema_id)
+        if tipo not in LISTA_TIPO:
+            raise SistemaError("Tipo de fuente no válido.")
+        titulo_limpio, texto_limpio = self._validar_texto(titulo, texto)
+        existente = self.repositorio.listar_fuente(sistema_id, tipo)
+        igual = next((f for f in existente if _clave_titulo(f["titulo"]) == _clave_titulo(titulo_limpio)
+                      or f["clave"] == titulo_limpio.casefold()[:160]), None)
+        marca = {"revisado_por": _quien(usuario), "revisado_en": ahora()}
+        if igual is not None and igual["estado"] == ESTADO_FUENTE_ACTIVA:
+            raise SistemaError(f"Ya existe «{igual['titulo']}». Edítelo en lugar de agregarlo otra vez.")
+        if igual is not None:
+            # Estaba eliminado: vuelve como manual con el texto nuevo.
+            self.repositorio.actualizar_fuente(igual["id"], titulo=titulo_limpio, texto=texto_limpio,
+                                               estado=ESTADO_FUENTE_ACTIVA, origen=ORIGEN_MANUAL, **marca)
+            return self._visible(self.repositorio.obtener_fuente(sistema_id, igual["id"]))
+        self.repositorio.insertar_fuente([{
+            "sistema_id": sistema_id, "tipo": tipo, "clave": titulo_limpio.casefold()[:160], "simbolo": None,
+            "titulo": titulo_limpio, "texto": texto_limpio, "evidencia": "Agregado a mano", "origen": ORIGEN_MANUAL,
+            **marca,
+        }])
+        creada = next(f for f in self.repositorio.listar_fuente(sistema_id, tipo)
+                      if f["clave"] == titulo_limpio.casefold()[:160])
+        return self._visible(creada)
+
+    def editar_fuente(self, sistema_id: str, fuente_id: str, titulo: str, texto: str,
+                      usuario: dict[str, Any] | None) -> dict[str, Any]:
+        fuente = self._exigir_fuente(sistema_id, fuente_id)
+        titulo_limpio, texto_limpio = self._validar_texto(titulo, texto)
+        otra = next((f for f in self.repositorio.listar_fuente(sistema_id, fuente["tipo"])
+                     if f["id"] != fuente_id and f["estado"] == ESTADO_FUENTE_ACTIVA
+                     and _clave_titulo(f["titulo"]) == _clave_titulo(titulo_limpio)), None)
+        if otra is not None:
+            raise SistemaError(f"Ya existe «{otra['titulo']}».")
+        # Al editarla pasa a ser manual: revisar el código ya no la cambia.
+        self.repositorio.actualizar_fuente(fuente_id, titulo=titulo_limpio, texto=texto_limpio, origen=ORIGEN_MANUAL,
+                                           revisado_por=_quien(usuario), revisado_en=ahora())
+        return self._visible(self.repositorio.obtener_fuente(sistema_id, fuente_id))
+
+    def eliminar_fuente(self, sistema_id: str, fuente_id: str, usuario: dict[str, Any] | None) -> None:
+        self._exigir_fuente(sistema_id, fuente_id)
+        # Se marca como eliminada (no se borra) para que revisar el código no la vuelva a crear.
+        self.repositorio.actualizar_fuente(fuente_id, estado=ESTADO_FUENTE_ELIMINADA,
+                                           revisado_por=_quien(usuario), revisado_en=ahora())
+
+    def _exigir_fuente(self, sistema_id: str, fuente_id: str) -> dict[str, Any]:
         self._exigir(sistema_id)
         fuente = self.repositorio.obtener_fuente(sistema_id, fuente_id)
-        if fuente is None:
+        if fuente is None or fuente["estado"] != ESTADO_FUENTE_ACTIVA:
             raise SistemaError("La fuente no existe.", no_encontrado=True)
-        if accion not in LISTA_ACCION_FUENTE:
-            raise SistemaError("Acción no válida.")
-        marca = {"revisado_por": _quien(usuario), "revisado_en": ahora()}
-        if accion == "editar":
-            titulo_limpio, texto_limpio = _limpio(titulo, 200), str(texto or "").strip()[:4000]
-            if len(titulo_limpio) < 2 or len(texto_limpio) < 3:
-                raise SistemaError("Escriba el título y el texto de la fuente.")
-            self.repositorio.actualizar_fuente(fuente_id, titulo=titulo_limpio, texto=texto_limpio, origen="manual", **marca)
-        elif accion == "aprobar":
-            self.repositorio.actualizar_fuente(fuente_id, estado=ESTADO_FUENTE_APROBADA, **marca)
-        elif accion == "descartar":
-            self.repositorio.actualizar_fuente(fuente_id, estado=ESTADO_FUENTE_DESCARTADA, **marca)
-        elif fuente["estado"] != ESTADO_FUENTE_CAMBIO:
-            raise SistemaError("Esta fuente no tiene un cambio del código por revisar.")
-        elif accion == "aceptar_cambio":
-            nuevo = fuente.get("valor_codigo")
-            texto_nuevo = fuente["texto"]
-            if nuevo and nuevo != SIN_CODIGO and fuente.get("valor"):
-                texto_nuevo = texto_nuevo.replace(str(fuente["valor"]), str(nuevo))
-            estado = ESTADO_FUENTE_DESCARTADA if nuevo == SIN_CODIGO else ESTADO_FUENTE_APROBADA
-            self.repositorio.actualizar_fuente(fuente_id, estado=estado, valor=None if nuevo == SIN_CODIGO else nuevo,
-                                               valor_codigo=None, texto=texto_nuevo, **marca)
-        else:  # mantener: el texto aprobado sigue vigente; se aceptará el valor del código como referencia
-            self.repositorio.actualizar_fuente(fuente_id, estado=ESTADO_FUENTE_APROBADA,
-                                               valor=fuente.get("valor_codigo") if fuente.get("valor_codigo") != SIN_CODIGO else None,
-                                               valor_codigo=None, **marca)
-        return self.repositorio.obtener_fuente(sistema_id, fuente_id)
+        return fuente
 
-    def publicar(self, sistema_id: str, usuario: dict[str, Any] | None) -> dict[str, Any]:
-        self._exigir(sistema_id)
-        lista = self.repositorio.listar_fuente(sistema_id)
-        pendiente = [f for f in lista if f["estado"] in LISTA_ESTADO_PENDIENTE]
-        if pendiente:
-            raise SistemaError(f"Revise primero las {len(pendiente)} fuentes pendientes.")
-        if not any(f["estado"] == ESTADO_FUENTE_APROBADA for f in lista):
-            raise SistemaError("Apruebe al menos una fuente antes de publicar.")
-        self.repositorio.actualizar_sistema(sistema_id, estado=ESTADO_SISTEMA_ACTIVO, publicado_en=ahora(),
-                                            publicado_por=_quien(usuario))
-        return self.obtener(sistema_id)
+    @staticmethod
+    def _validar_texto(titulo: str, texto: str) -> tuple[str, str]:
+        titulo_limpio, texto_limpio = _limpio(titulo, 200), str(texto or "").strip()[:4000]
+        if len(titulo_limpio) < 2:
+            raise SistemaError("Escriba el término.")
+        if len(texto_limpio) < 3:
+            raise SistemaError("Escriba la descripción.")
+        return titulo_limpio, texto_limpio
+
+    @staticmethod
+    def _visible(fuente: dict[str, Any]) -> dict[str, Any]:
+        return {campo: fuente[campo] for campo in CAMPO_VISIBLE}
 
     # --- Carga inicial -----------------------------------------------------------------------------
     def sembrar_matricula(self) -> None:
-        """Base nueva: registra Matrícula Demo con las fuentes ya revisadas del proyecto (publicado)."""
+        """Al arrancar: Matrícula Demo se crea como cualquier sistema, con lo que se lee de su código.
+
+        No hay fuentes preparadas a mano: en una organización con muchos sistemas nadie las mantendría.
+        Se lee la copia local del repositorio de ejemplo (la misma que revisa el Asesor Técnico), sin red.
+        En una base que todavía tiene la carga hecha a mano, esa carga se reemplaza por lo del código.
+        """
         if self.repositorio.hay_sistema():
+            self._reemplazar_carga_inicial()
             return
-        carpeta = self.project_root / "agentes" / "analista" / "fuentes"
-        try:
-            glosario = json.loads((carpeta / "glosario.json").read_text(encoding="utf-8"))
-            estandar = json.loads((carpeta / "estandares.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            logger.warning("sistema_semilla_no_disponible", extra={"event": "sistema_semilla_no_disponible", "error": type(exc).__name__})
-            return
-        valor_codigo = {p.simbolo: p.valor for p in proponer_fuente(self.project_root / RAIZ_PREDETERMINADA)
-                        if p.tipo == TIPO_REGLA} if (self.project_root / RAIZ_PREDETERMINADA).is_dir() else {}
         item = self.repositorio.insertar_sistema({
             "nombre": NOMBRE_SEMILLA, "descripcion": "Estudiantes, cursos, matrícula y notas",
             "repositorio_url": os.environ.get("ASESOR_REPOSITORIO_URL", "").strip() or URL_SEMILLA,
             "rama": os.environ.get("ASESOR_REPOSITORIO_RAMA", "").strip() or "main",
-            "estado": ESTADO_SISTEMA_ACTIVO, "publicado_en": ahora(), "publicado_por": "Carga inicial",
+            "estado": ESTADO_SISTEMA_ACTIVO,
             "creado_por": "Carga inicial",
         })
-        base = {"sistema_id": item["id"], "estado": ESTADO_FUENTE_APROBADA, "origen": "carga_inicial",
-                "confianza": 100, "revisado_por": "Carga inicial", "revisado_en": ahora()}
-        lista: list[dict[str, Any]] = []
-        for entrada in glosario:
-            ruta = re.search(r"web/src/[\w/.-]+", entrada.get("fuente", ""))
-            simbolo = re.search(r"\((\w+)", entrada.get("fuente", ""))
-            evidencia = f"{ruta.group(0)} · {simbolo.group(1)}" if ruta and simbolo else (ruta.group(0) if ruta else "Glosario")
-            termino = entrada["termino"]
-            lista.append({**base, "tipo": TIPO_GLOSARIO, "clave": termino.casefold()[:160],
-                          # Se compara con el código solo si el término es el nombre del tipo (Estudiante, Curso...).
-                          "simbolo": simbolo.group(1) if simbolo and simbolo.group(1).casefold() == termino.replace(" ", "").casefold() else None,
-                          "titulo": termino[:1].upper() + termino[1:], "texto": entrada["definicion"],
-                          "evidencia": evidencia[:300]})
-        for entrada in estandar:
-            identificador = entrada["id"]
-            texto = re.sub(r"^\[[^\]]+\]\s*", "", entrada["regla"])
-            texto = texto[:1].upper() + texto[1:]
-            if identificador.startswith("RN-"):
-                simbolo = entrada["referencia"].partition(" · ")[2] or None
-                lista.append({**base, "tipo": TIPO_REGLA, "clave": identificador, "simbolo": simbolo,
-                              "titulo": entrada["titulo"], "texto": texto, "evidencia": entrada["referencia"][:300],
-                              "valor": valor_codigo.get(simbolo) if simbolo else None})
-            elif identificador.startswith("SIM-"):
-                lista.append({**base, "tipo": TIPO_REGLA, "clave": identificador, "simbolo": None,
-                              "titulo": entrada["titulo"], "texto": f"Por confirmar con Negocio: {texto}",
-                              "evidencia": "No existe en el código"})
-            elif identificador.startswith("MODU-"):
-                lista.append({**base, "tipo": TIPO_MODULO, "clave": identificador, "simbolo": entrada["referencia"],
-                              "titulo": entrada["titulo"], "texto": texto, "evidencia": entrada["referencia"][:300]})
-        self.repositorio.insertar_fuente(lista)
+        self._leer_copia_local(item["id"])
+
+    def _reemplazar_carga_inicial(self) -> None:
+        """Quita lo de la carga a mano que nadie tocó y lo genera desde el código.
+
+        Lo que la persona editó ya es manual y se queda; lo que eliminó sigue eliminado (no vuelve).
+        """
+        for item in self.repositorio.listar_sistema():
+            lista = [f for f in self.repositorio.listar_fuente(item["id"])
+                     if f["origen"] == ORIGEN_CARGA_INICIAL and f["estado"] == ESTADO_FUENTE_ACTIVA]
+            if not lista:
+                continue
+            for fuente in lista:
+                self.repositorio.borrar_fuente(fuente["id"])
+            nuevas = self._leer_copia_local(item["id"])
+            logger.info("sistema_carga_inicial_reemplazada", extra={
+                "event": "sistema_carga_inicial_reemplazada", "quitadas": len(lista), "nuevas": nuevas})
+
+    def _leer_copia_local(self, sistema_id: str) -> int:
+        raiz = self.project_root / RAIZ_PREDETERMINADA
+        if not raiz.is_dir():
+            logger.warning("sistema_semilla_sin_codigo", extra={"event": "sistema_semilla_sin_codigo"})
+            return 0
+        try:
+            nuevas, _, _ = self._fusionar(sistema_id, proponer_fuente(raiz))
+        except OSError as exc:
+            logger.warning("sistema_semilla_no_leida", extra={"event": "sistema_semilla_no_leida", "error": type(exc).__name__})
+            return 0
+        self.repositorio.actualizar_sistema(sistema_id, revisado_en=ahora())
+        return nuevas

@@ -1,4 +1,4 @@
-"""Sistemas: propuesta de fuentes desde el código, revisión del Product Owner, avisos de cambio y API."""
+"""Sistemas: fuentes generadas desde el código (sin aprobación), cambios a mano y API."""
 from __future__ import annotations
 
 import shutil
@@ -16,7 +16,7 @@ from agentes.seguridad.catalogo import ACCION, LISTA_ROL_INICIAL
 from agentes.seguridad.clave import FirmaSesion
 from agentes.sistemas.extraccion import TIPO_GLOSARIO, TIPO_MODULO, TIPO_REGLA, humanizar, proponer_fuente
 from agentes.sistemas.repositorio_sistema import RepositorioSistema
-from agentes.sistemas.sistema_service import SIN_CODIGO, SistemaError, SistemaService
+from agentes.sistemas.sistema_service import SistemaError, SistemaService
 
 RAIZ = Path(__file__).resolve().parents[4]
 EJEMPLO = RAIZ / "ejemplos" / "matricula_demo"
@@ -32,8 +32,11 @@ def test_proposes_rules_terms_and_modules_with_evidence_from_typescript():
     assert regla["MAXIMO_CREDITO_PERIODO"].valor == "18"
     assert regla["MAXIMO_CREDITO_PERIODO"].evidencia == "web/src/models/regla.ts · MAXIMO_CREDITO_PERIODO"
     assert "Máximo de créditos" in regla["MAXIMO_CREDITO_PERIODO"].texto  # toma el comentario del código
-    assert glosario["estudiante"].texto.startswith("Datos: carne, nombre")
-    assert glosario["estadoestudiante"].texto == "Valores: Activo, Inactivo, Suspendido."
+    assert glosario["estudiante"].texto.startswith("Incluye: carne, nombre")
+    assert "fecha nacimiento" in glosario["estudiante"].texto  # campos en palabras, sin camelCase
+    assert glosario["estadoestudiante"].texto == "Puede ser: Activo, Inactivo, Suspendido."
+    assert "datoestudiante" not in glosario  # Pick<…> deriva de otro tipo: no es un término
+    assert "Valor actual: 18." in regla["MAXIMO_CREDITO_PERIODO"].texto
     assert "opciontab" not in glosario  # tipos de la interfaz no son términos del negocio
     assert "web/src/services/notaService.ts" in modulo  # sale de mapa_dependencias.md
 
@@ -51,7 +54,7 @@ def test_proposes_from_csharp_and_python_too(tmp_path):
     assert lista[(TIPO_REGLA, "MAXIMO_PRESTAMO")].valor == "3"
     assert lista[(TIPO_REGLA, "MAXIMO_PRESTAMO")].texto.startswith("Tope de préstamos por persona.")
     assert lista[(TIPO_REGLA, "DIA_PRESTAMO")].valor == "15"
-    assert lista[(TIPO_GLOSARIO, "prestamo")].texto == "Datos: Codigo, Fecha."
+    assert lista[(TIPO_GLOSARIO, "prestamo")].texto == "Incluye: codigo, fecha."
     assert (TIPO_REGLA, "IGNORADA") not in lista
 
 
@@ -78,69 +81,90 @@ def entorno(tmp_path):
     return servicio, codigo, estado, repositorio
 
 
-def _regla(detalle, clave):
-    return next(f for f in detalle["fuentes"]["regla"] if f["clave"] == clave)
+def _fuente(detalle, tipo, titulo):
+    return next(f for f in detalle["fuentes"][tipo] if f["titulo"] == titulo)
 
 
-def test_register_review_and_publish_a_new_system(entorno):
+def _titulos(detalle, tipo):
+    return [f["titulo"] for f in detalle["fuentes"][tipo]]
+
+
+def test_un_sistema_nuevo_queda_activo_con_sus_fuentes_vigentes(entorno):
     servicio, _, _, _ = entorno
-    usuario = {"nombre": "Product Owner"}
+    detalle = servicio.registrar({"nombre": "Biblioteca Demo", "repositorio_url": "https://github.com/org/biblioteca.git"},
+                                 {"nombre": "Product Owner"})
 
-    detalle = servicio.registrar({"nombre": "Biblioteca Demo", "repositorio_url": "https://github.com/org/biblioteca.git"}, usuario)
-
-    assert detalle["estado"] == "borrador" and detalle["aparece_en_hu"] is False
-    assert detalle["revision"]["nuevas"] > 0 and detalle["pendientes"] == detalle["revision"]["nuevas"]
-    assert servicio.listar_activo() == []
-    with pytest.raises(SistemaError, match="pendientes"):
-        servicio.publicar(detalle["id"], usuario)
-
-    for tipo in ("glosario", "regla", "modulo"):
-        for fuente in detalle["fuentes"][tipo]:
-            servicio.decidir(detalle["id"], fuente["id"], "aprobar" if tipo != "modulo" else "descartar", usuario)
-    publicado = servicio.publicar(detalle["id"], usuario)
-
-    assert publicado["estado"] == "activo" and publicado["publicado_por"] == "Product Owner"
+    assert detalle["estado"] == "activo" and detalle["aparece_en_hu"] is True
+    assert detalle["revision"]["nuevas"] > 0
     assert [s["nombre"] for s in servicio.listar_activo()] == ["Biblioteca Demo"]
-    assert publicado["resumen"]["modulo"]["total"] == 0  # lo descartado no cuenta
+    assert detalle["resumen"]["glosario"]["total"] == len(detalle["fuentes"]["glosario"]) > 0
+    termino = _fuente(detalle, "glosario", "Estudiante")
+    # Solo lo que ve la persona: sin evidencia, símbolo ni confianza.
+    assert set(termino) == {"id", "tipo", "titulo", "texto", "origen"} and termino["origen"] == "codigo"
 
 
-def test_a_changed_constant_is_flagged_until_someone_decides(entorno):
+def test_revisar_el_codigo_actualiza_lo_generado_y_no_toca_lo_manual(entorno):
     servicio, codigo, _, _ = entorno
     detalle = servicio.registrar({"nombre": "Matrícula", "repositorio_url": "https://github.com/org/matricula.git"}, None)
-    regla = _regla(detalle, "MAXIMO_CREDITO_PERIODO")
-    servicio.decidir(detalle["id"], regla["id"], "aprobar", None)
+    sistema_id = detalle["id"]
+    editada = servicio.editar_fuente(sistema_id, _fuente(detalle, "regla", "Edad minima")["id"],
+                                     "Edad mínima", "Se registra desde los 16 años.", None)
+    assert editada["origen"] == "manual"
+    servicio.eliminar_fuente(sistema_id, _fuente(detalle, "glosario", "Curso")["id"], None)
+    servicio.crear_fuente(sistema_id, "glosario", "Matrícula extraordinaria", "Matrícula fuera del período ordinario.", None)
 
     archivo = codigo / "web" / "src" / "models" / "regla.ts"
-    archivo.write_text(archivo.read_text(encoding="utf-8").replace("MAXIMO_CREDITO_PERIODO = 18", "MAXIMO_CREDITO_PERIODO = 20"),
-                       encoding="utf-8")
-    revisado = servicio.revisar_codigo(detalle["id"])
-    cambiada = _regla(revisado, "MAXIMO_CREDITO_PERIODO")
+    texto = archivo.read_text(encoding="utf-8")
+    texto = texto.replace("MAXIMO_CREDITO_PERIODO = 18", "MAXIMO_CREDITO_PERIODO = 20")
+    texto = texto.replace("export const EDAD_MINIMA", "export const EDAD_MINIMA_REGISTRO")
+    archivo.write_text(texto + "\nexport const MAXIMO_RETIRO = 2\n", encoding="utf-8")
+    revisado = servicio.revisar_codigo(sistema_id)
 
-    assert revisado["revision"]["cambios"] == 1 and revisado["cambios"] == 1
-    assert cambiada["estado"] == "cambio" and cambiada["valor"] == "18" and cambiada["valor_codigo"] == "20"
-    aceptada = servicio.decidir(detalle["id"], cambiada["id"], "aceptar_cambio", {"nombre": "PO"})
-    assert aceptada["estado"] == "aprobada" and aceptada["valor"] == "20" and "20" in aceptada["texto"]
-
-    # Si la constante desaparece, la regla aprobada también avisa.
-    archivo.write_text(archivo.read_text(encoding="utf-8").replace("export const MAXIMO_CREDITO_PERIODO = 20\n", ""),
-                       encoding="utf-8")
-    quitada = _regla(servicio.revisar_codigo(detalle["id"]), "MAXIMO_CREDITO_PERIODO")
-    assert quitada["estado"] == "cambio" and quitada["valor_codigo"] == SIN_CODIGO
-    assert servicio.decidir(detalle["id"], quitada["id"], "aceptar_cambio", None)["estado"] == "descartada"
+    assert revisado["revision"]["nuevas"] >= 1 and revisado["revision"]["actualizadas"] >= 1
+    assert "20" in _fuente(revisado, "regla", "Maximo credito periodo")["texto"]  # lo generado se actualiza
+    assert "Maximo retiro" in _titulos(revisado, "regla")  # lo nuevo se agrega
+    # Lo editado a mano no se toca aunque su constante cambió de nombre.
+    assert _fuente(revisado, "regla", "Edad mínima")["texto"] == "Se registra desde los 16 años."
+    assert "Curso" not in _titulos(revisado, "glosario")  # lo eliminado no vuelve
+    assert "Matrícula extraordinaria" in _titulos(revisado, "glosario")  # lo manual se conserva
 
 
-def test_editing_keeps_the_text_and_repeated_reviews_do_not_duplicate(entorno):
-    servicio, _, _, _ = entorno
+def test_no_duplica_un_termino_que_ya_existe_con_el_mismo_nombre(entorno):
+    servicio, codigo, _, _ = entorno
     detalle = servicio.registrar({"nombre": "Sistema A", "repositorio_url": "https://github.com/org/a.git"}, None)
-    regla = _regla(detalle, "EDAD_MINIMA")
-    editada = servicio.decidir(detalle["id"], regla["id"], "editar", None, "Edad mínima", "Se registra desde los 16 años.")
-    assert editada["titulo"] == "Edad mínima" and editada["origen"] == "manual"
+    total = len(detalle["fuentes"]["glosario"])
+    with pytest.raises(SistemaError, match="Ya existe"):
+        servicio.crear_fuente(detalle["id"], "glosario", "ESTUDIANTE", "Persona matriculada.", None)
 
+    # Un término manual con el mismo nombre que un tipo nuevo del código: el código no lo duplica.
+    servicio.crear_fuente(detalle["id"], "glosario", "Beca", "Descuento sobre la matrícula.", None)
+    modelo = codigo / "web" / "src" / "models" / "beca.ts"
+    modelo.write_text("export interface Beca {\n  porcentaje: number;\n}\n", encoding="utf-8")
+    revisado = servicio.revisar_codigo(detalle["id"])
+    assert _titulos(revisado, "glosario").count("Beca") == 1
+    assert _fuente(revisado, "glosario", "Beca")["texto"] == "Descuento sobre la matrícula."
+    assert len(revisado["fuentes"]["glosario"]) == total + 1
+
+
+def test_si_el_codigo_no_trae_nada_no_se_borra_lo_que_habia(entorno):
+    servicio, codigo, estado, _ = entorno
+    detalle = servicio.registrar({"nombre": "Sistema B", "repositorio_url": "https://github.com/org/b.git"}, None)
     total = sum(len(lista) for lista in detalle["fuentes"].values())
-    otra = servicio.revisar_codigo(detalle["id"])
-    assert otra["revision"]["nuevas"] == 0
-    assert sum(len(lista) for lista in otra["fuentes"].values()) == total
-    assert _regla(otra, "EDAD_MINIMA")["titulo"] == "Edad mínima"
+    estado["falla"] = True
+    fallo = servicio.revisar_codigo(detalle["id"])
+    assert "No se pudo leer el código" in fallo["revision"]["aviso"]
+    assert sum(len(lista) for lista in fallo["fuentes"].values()) == total
+
+
+def test_validaciones_al_agregar_y_editar(entorno):
+    servicio, _, _, _ = entorno
+    detalle = servicio.registrar({"nombre": "Sistema C", "repositorio_url": "https://github.com/org/c.git"}, None)
+    with pytest.raises(SistemaError, match="término"):
+        servicio.crear_fuente(detalle["id"], "glosario", " ", "Texto suficiente.", None)
+    with pytest.raises(SistemaError, match="descripción"):
+        servicio.crear_fuente(detalle["id"], "glosario", "Aula", "", None)
+    with pytest.raises(SistemaError, match="no existe"):
+        servicio.eliminar_fuente(detalle["id"], "00000000-0000-0000-0000-000000000000", None)
 
 
 def test_registration_validates_name_and_repository(entorno):
@@ -155,25 +179,69 @@ def test_registration_validates_name_and_repository(entorno):
 
     estado["falla"] = True
     sin_codigo = servicio.registrar({"nombre": "Sin acceso", "repositorio_url": "https://github.com/org/privado.git"}, None)
-    assert "No se pudo leer el código" in sin_codigo["revision"]["aviso"] and sin_codigo["pendientes"] == 0
+    assert "No se pudo leer el código" in sin_codigo["revision"]["aviso"]
 
 
-def test_new_database_seeds_matricula_demo_published_with_reviewed_sources(entorno):
+def test_new_database_seeds_matricula_demo_from_its_code(entorno, monkeypatch):
+    """La carga inicial sale del código, como cualquier sistema: nadie prepara fuentes a mano."""
     servicio, _, _, _ = entorno
+    monkeypatch.setattr("agentes.sistemas.sistema_service.RAIZ_PREDETERMINADA", "ejemplos/matricula_demo")
+    servicio.project_root = Path(__file__).resolve().parents[4]
     servicio.sembrar_matricula()
     servicio.sembrar_matricula()  # no se duplica
 
     [sistema] = servicio.listar()
-    assert sistema["nombre"] == "Matrícula Demo" and sistema["aparece_en_hu"] is True and sistema["pendientes"] == 0
+    assert sistema["nombre"] == "Matrícula Demo" and sistema["aparece_en_hu"] is True
     detalle = servicio.obtener(sistema["id"])
-    regla = _regla(detalle, "RN-MAT-01")
-    assert regla["simbolo"] == "MAXIMO_CREDITO_PERIODO" and regla["valor"] == "18"
-    assert sistema["resumen"]["glosario"]["aprobadas"] >= 30
+    assert {f["origen"] for lista in detalle["fuentes"].values() for f in lista} == {"codigo"}
+    assert _fuente(detalle, "regla", "Maximo credito periodo")["texto"].endswith("Valor actual: 18.")
+    assert _fuente(detalle, "glosario", "Estudiante")
+    assert detalle["resumen"]["modulo"]["total"] >= 10  # del mapa_dependencias.md del repositorio
 
-    # Revisar el código no duplica lo aprobado: solo propone lo que las fuentes no tenían.
-    revisado = servicio.revisar_codigo(sistema["id"])
-    assert revisado["revision"]["cambios"] == 0
-    assert all(f["clave"] not in ("MAXIMO_CREDITO_PERIODO", "EDAD_MINIMA") for f in revisado["fuentes"]["regla"])
+
+def test_la_carga_hecha_a_mano_se_reemplaza_por_el_codigo_sin_tocar_lo_editado(entorno, monkeypatch):
+    servicio, _, _, repositorio = entorno
+    monkeypatch.setattr("agentes.sistemas.sistema_service.RAIZ_PREDETERMINADA", "ejemplos/matricula_demo")
+    servicio.project_root = Path(__file__).resolve().parents[4]
+    item = servicio.repositorio.insertar_sistema({"nombre": "Matrícula Demo", "repositorio_url": "https://github.com/org/m.git",
+                                                  "rama": "main", "estado": "activo", "creado_por": "Carga inicial"})
+    base = {"sistema_id": item["id"], "tipo": "glosario", "simbolo": None, "evidencia": "Glosario", "origen": "carga_inicial"}
+    servicio.repositorio.insertar_fuente([
+        {**base, "clave": "a mano", "titulo": "A mano", "texto": "Sin tocar."},
+        {**base, "clave": "editado", "titulo": "Editado", "texto": "La persona lo cambió."},
+        {**base, "clave": "estudiante", "titulo": "Estudiante", "texto": "Eliminado por la persona.", "estado": "eliminada"},
+    ])
+    editado = next(f for f in servicio.repositorio.listar_fuente(item["id"]) if f["clave"] == "editado")
+    servicio.editar_fuente(item["id"], editado["id"], "Editado", "La persona lo cambió.", None)
+
+    servicio.sembrar_matricula()  # al arrancar
+
+    detalle = servicio.obtener(item["id"])
+    titulo = {f["titulo"]: f["origen"] for f in detalle["fuentes"]["glosario"]}
+    assert "A mano" not in titulo  # la carga a mano sin tocar se reemplaza por el código
+    assert titulo["Editado"] == "manual"  # lo editado se queda
+    assert "Estudiante" not in titulo  # lo eliminado no vuelve
+    assert titulo["Profesor"] == "codigo"
+    servicio.sembrar_matricula()
+    assert servicio.obtener(item["id"])["resumen"] == detalle["resumen"]  # una sola vez
+
+
+def test_una_base_del_flujo_anterior_queda_vigente_y_activa(entorno):
+    from sqlalchemy import update as actualizar
+
+    from agentes.sistemas.repositorio_sistema import fuente_sistema, sistema
+
+    servicio, _, _, repositorio = entorno
+    detalle = servicio.registrar({"nombre": "Viejo", "repositorio_url": "https://github.com/org/v.git"}, None)
+    lista = servicio.repositorio.listar_fuente(detalle["id"])
+    with repositorio.motor.begin() as conexion:
+        conexion.execute(actualizar(sistema).values(estado="borrador"))
+        conexion.execute(actualizar(fuente_sistema).where(fuente_sistema.c.id == lista[0]["id"]).values(estado="por_revisar"))
+        conexion.execute(actualizar(fuente_sistema).where(fuente_sistema.c.id == lista[1]["id"]).values(estado="descartada"))
+    RepositorioSistema(repositorio.motor)  # al arrancar se convierte
+    convertido = servicio.obtener(detalle["id"])
+    assert convertido["estado"] == "activo"
+    assert sum(len(x) for x in convertido["fuentes"].values()) == len(lista) - 1
 
 
 # --- API -------------------------------------------------------------------------------------------
@@ -197,25 +265,24 @@ def api(entorno):
     return cliente, seguridad
 
 
-def test_api_registers_reviews_and_publishes(api):
+def test_api_registra_y_permite_agregar_editar_y_eliminar_fuentes(api):
     cliente, _ = api
     base = "/api/analista/sistemas"
-    invalido = cliente.post(base, json={"nombre": "X", "repositorio_url": "https://github.com/org/x.git"})
-    assert invalido.status_code == 422
+    assert cliente.post(base, json={"nombre": "X", "repositorio_url": "https://github.com/org/x.git"}).status_code == 422
 
     creado = cliente.post(base, json={"nombre": "Biblioteca Demo", "repositorio_url": "https://github.com/org/b.git"})
     assert creado.status_code == 201, creado.text
-    detalle = creado.json()
-    assert cliente.get(f"{base}/activos").json() == {"sistemas": []}
-
-    rechazo = cliente.post(f"{base}/{detalle['id']}/publicar")
-    assert rechazo.status_code == 400 and "pendientes" in rechazo.json()["error"]["message"]
-    for tipo in ("glosario", "regla", "modulo"):
-        for fuente in detalle["fuentes"][tipo]:
-            respuesta = cliente.patch(f"{base}/{detalle['id']}/fuentes/{fuente['id']}", json={"accion": "aprobar"})
-            assert respuesta.status_code == 200
-    assert cliente.post(f"{base}/{detalle['id']}/publicar").json()["estado"] == "activo"
+    sistema_id = creado.json()["id"]
     assert [s["nombre"] for s in cliente.get(f"{base}/activos").json()["sistemas"]] == ["Biblioteca Demo"]
+
+    nuevo = cliente.post(f"{base}/{sistema_id}/fuentes", json={"tipo": "glosario", "titulo": "Préstamo", "texto": "Libro entregado a una persona."})
+    assert nuevo.status_code == 201 and nuevo.json()["origen"] == "manual"
+    fuente_id = nuevo.json()["id"]
+    editado = cliente.put(f"{base}/{sistema_id}/fuentes/{fuente_id}", json={"titulo": "Préstamo", "texto": "Libro prestado."})
+    assert editado.status_code == 200 and editado.json()["texto"] == "Libro prestado."
+    assert cliente.delete(f"{base}/{sistema_id}/fuentes/{fuente_id}").status_code == 204
+    assert cliente.delete(f"{base}/{sistema_id}/fuentes/{fuente_id}").status_code == 404
+    assert cliente.post(f"{base}/{sistema_id}/fuentes", json={"tipo": "otro", "titulo": "Aa", "texto": "Bbb"}).status_code == 422
     assert cliente.get(f"{base}/00000000-0000-0000-0000-000000000000").status_code == 404
 
 

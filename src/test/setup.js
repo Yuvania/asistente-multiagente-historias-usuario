@@ -34,8 +34,9 @@ vi.mock('../services/sistemasApi.js', () => ({
     obtener: vi.fn(),
     registrar: vi.fn(),
     revisarCodigo: vi.fn(),
-    decidir: vi.fn(),
-    publicar: vi.fn(),
+    crearFuente: vi.fn(),
+    editarFuente: vi.fn(),
+    eliminarFuente: vi.fn(),
   },
 }));
 

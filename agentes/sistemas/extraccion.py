@@ -1,13 +1,15 @@
-"""Propuesta automática de fuentes a partir del código de un sistema (solo lectura, sin ejecutar nada).
+"""Fuentes de un sistema generadas a partir de su código (solo lectura, sin ejecutar nada).
 
-Lee el texto de los archivos y propone tres tipos de fuente, cada una con su evidencia (``ruta · símbolo``):
+Basta con el enlace del repositorio: se lee el texto de los archivos y se generan tres tipos de fuente
+(la evidencia ``ruta · símbolo`` se guarda para comparar en la próxima lectura, pero no se muestra):
 
 - **Reglas:** constantes con nombre en mayúsculas (TypeScript/JavaScript ``export const``, C# ``const`` o
   ``static readonly``, Python a nivel de módulo). El valor queda guardado para avisar cuando cambie.
 - **Glosario:** tipos del dominio (``interface``, ``type``, ``class``, ``record``, ``enum``) con sus campos.
 - **Mapa de módulos:** las filas de ``mapa_dependencias.md`` si existe; si no, las pantallas y servicios.
 
-Es una propuesta: el Product Owner la revisa, la edita y la aprueba antes de que la usen los agentes.
+Los textos se escriben para la persona usuaria (palabras separadas, sin comillas ni tipos del lenguaje). Quedan
+vigentes de una vez: la persona los edita, los elimina o agrega lo que falte.
 """
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ _FILA_MAPA = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|")
 # Nombres que son de la interfaz o de la infraestructura, no del negocio.
 _SUFIJO_TECNICO = ("Props", "Component", "Service", "Error", "Exception", "Controller", "Page", "Context", "State")
 # Carpetas de interfaz o utilitarias: sus tipos no son términos del negocio.
+_TIPO_PRIMITIVO = frozenset({"string", "number", "boolean", "Date", "null", "undefined", "any", "unknown"})
 _CARPETA_TECNICA = frozenset({"components", "ui", "lib", "utils", "hooks", "layout"})
 
 
@@ -60,6 +63,19 @@ def humanizar(nombre: str) -> str:
         palabra = [parte.lower() for parte in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+", nombre)]
     texto = " ".join(palabra)
     return texto[:1].upper() + texto[1:]
+
+
+def _palabra(nombre: str) -> str:
+    """fechaNacimiento → «fecha nacimiento»: un campo como palabras, en minúscula."""
+    return humanizar(nombre).lower()
+
+
+def _valor_legible(valor: str) -> str:
+    """'I Cuatrimestre 2027' → I Cuatrimestre 2027: sin comillas de texto ni marcas del lenguaje."""
+    texto = valor.strip().removesuffix(" as const").strip()
+    if len(texto) >= 2 and texto[0] == texto[-1] and texto[0] in "'\"`":
+        texto = texto[1:-1]
+    return texto
 
 
 def _comentario_previo(lista_linea: list[str], indice: int) -> str:
@@ -139,7 +155,7 @@ def _regla_y_glosario(raiz: Path, ruta: Path, texto: str) -> tuple[list[Propuest
                 comentario = _comentario_previo(lista_linea, indice)
                 cuerpo = f"{comentario} " if comentario else ""
                 regla.append(Propuesta(
-                    TIPO_REGLA, nombre, humanizar(nombre), f"{cuerpo}Valor actual en el código: {valor}.".strip(),
+                    TIPO_REGLA, nombre, humanizar(nombre), f"{cuerpo}Valor actual: {_valor_legible(valor)}.".strip(),
                     f"{relativa} · {nombre}", simbolo=nombre, valor=valor, confianza=90 if comentario else 70,
                 ))
                 continue
@@ -149,15 +165,19 @@ def _regla_y_glosario(raiz: Path, ruta: Path, texto: str) -> tuple[list[Propuest
                 nombre = tipo.group(1)
                 comentario = _comentario_previo(lista_linea, indice)
                 if "{" not in linea and "=" in linea:
+                    alias = linea.split("=", 1)[1]
+                    if "<" in alias or "(" in alias:
+                        continue  # Pick<…>, funciones: derivados de otro tipo, no un término nuevo
                     # type X = 'a' | 'b': un conjunto de valores, no una estructura con campos.
-                    lista_campo = [valor.strip(" '\"`;") for valor in linea.split("=", 1)[1].split("|") if valor.strip(" '\"`;")]
-                    detalle = f"Valores: {', '.join(lista_campo)}." if lista_campo else ""
+                    lista_campo = [valor.strip(" '\"`;") for valor in alias.split("|")
+                                   if valor.strip(" '\"`;") and valor.strip(" ;") not in _TIPO_PRIMITIVO]
+                    detalle = f"Puede ser: {', '.join(lista_campo)}." if lista_campo else ""
                 else:
                     lista_campo = _campo(lista_linea, indice, sufijo)
-                    detalle = f"Datos: {', '.join(lista_campo)}." if lista_campo else ""
+                    detalle = f"Incluye: {', '.join(_palabra(campo) for campo in lista_campo)}." if lista_campo else ""
                 glosario.append(Propuesta(
                     TIPO_GLOSARIO, nombre.casefold(), humanizar(nombre),
-                    " ".join(parte for parte in (comentario, detalle) if parte) or f"Tipo «{nombre}» del sistema.",
+                    " ".join(parte for parte in (comentario, detalle) if parte) or "El código no lo describe: complete la descripción.",
                     f"{relativa} · {nombre}", simbolo=nombre, valor=", ".join(lista_campo) or None,
                     confianza=85 if comentario else 65,
                 ))
