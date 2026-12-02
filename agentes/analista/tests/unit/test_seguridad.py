@@ -204,3 +204,46 @@ def test_con_entra_se_crean_los_roles_pero_ningun_usuario_con_clave(tmp_path):
     repositorio_entra.inicializar()
     assert {r["nombre"] for r in repositorio_entra.listar_rol()} == {n for n, _, _ in LISTA_ROL_INICIAL}
     assert repositorio_entra.listar_usuario() == []
+
+
+def test_un_rol_inactivo_no_da_acciones_pero_las_conserva(repositorio):
+    po = _rol(repositorio, "Product Owner")
+    creado = repositorio.crear_usuario("ana", "Ana", "clave-ana-123", [po["id"]])
+    assert ACCION.HISTORIA_APROBAR in repositorio.obtener_usuario(creado["id"])["acciones"]
+
+    inactivo = repositorio.actualizar_rol(po["id"], activo=False)
+    assert inactivo["activo"] is False and ACCION.HISTORIA_APROBAR in inactivo["acciones"]
+    assert repositorio.obtener_usuario(creado["id"])["acciones"] == []
+
+    repositorio.actualizar_rol(po["id"], activo=True)
+    assert ACCION.HISTORIA_APROBAR in repositorio.obtener_usuario(creado["id"])["acciones"]
+    assert [item["detalle"] for item in repositorio.listar_bitacora()][:2] == ["Rol activado.", "Rol inactivado."]
+
+
+def test_el_administrador_no_se_inactiva(repositorio):
+    with pytest.raises(SeguridadError, match="no se puede inactivar"):
+        repositorio.actualizar_rol(_rol(repositorio, "Administrador")["id"], activo=False)
+
+
+def test_la_api_activa_e_inactiva_un_rol(repositorio):
+    cliente = _app(repositorio)
+    admin = _entrar(cliente, "admin", "clave-inicial-1")
+    consulta = _rol(repositorio, "Consulta")
+    respuesta = cliente.put(f"/api/analista/mantenimiento/roles/{consulta['id']}", headers=admin, json={"activo": False})
+    assert respuesta.status_code == 200 and respuesta.json()["activo"] is False
+    assert respuesta.json()["acciones"] == consulta["acciones"]  # cambiar el estado no toca las acciones
+
+
+def test_una_base_vieja_recibe_la_columna_activo_de_rol(tmp_path):
+    from sqlalchemy import text
+
+    motor = crear_motor(tmp_path / "vieja.db")
+    if motor.dialect.name != "sqlite":
+        pytest.skip("La tabla vieja se arma a mano con SQL de SQLite.")
+    with motor.begin() as conexion:
+        conexion.execute(text(
+            "CREATE TABLE rol (id VARCHAR(36) PRIMARY KEY, nombre VARCHAR(80) NOT NULL UNIQUE, "
+            "descripcion VARCHAR(300) NOT NULL, creado_en VARCHAR(40) NOT NULL)"))
+        conexion.execute(text("INSERT INTO rol VALUES ('r-1', 'Consulta', '', '2026-01-01')"))
+    repo = RepositorioSeguridad(motor)
+    assert [(r["nombre"], r["activo"]) for r in repo.listar_rol()] == [("Consulta", True)]

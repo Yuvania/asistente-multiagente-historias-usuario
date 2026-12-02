@@ -82,7 +82,7 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     await page.evaluate((datos) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([datos])), firmada);
 
     await page.goto('/historias', { waitUntil: 'domcontentloaded' });
-    const tarjeta = page.locator('.story-card').filter({ hasText: HISTORIA.title });
+    const tarjeta = page.getByRole('table', { name: 'Historias de usuario' }).getByRole('row').filter({ hasText: HISTORIA.title });
     await expect(tarjeta.getByText('Firmada')).toBeVisible();
     await expect(tarjeta.getByText('Con adenda')).toBeVisible();
     await expect(tarjeta.getByRole('button', { name: 'Editar' })).toHaveCount(0);

@@ -83,7 +83,7 @@ export const listaRuta = Object.freeze([
     ruta: 'historias',
     componente: ListaHistoriaUsuarioComponent,
     accion: ACCION.HISTORIA_VER,
-    // «Nueva historia» está en el listado: crear queda junto a lo que se crea.
+    // «Crear» está en el listado: crear queda junto a lo que se crea.
     menu: { etiqueta: 'Historias de usuario', corta: 'Historias', titulo: 'Ver y crear historias de usuario', icono: FileText, orden: 20, barraMovil: true },
   },
   {

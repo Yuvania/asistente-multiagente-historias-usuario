@@ -1,28 +1,39 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Eye, PlusCircle } from 'lucide-react';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
+import { BotonIconoComponent } from '../Comun/BotonIconoComponent';
 import { AlertaComponent } from '../Comun/AlertaComponent';
+import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
+import { SelectorComponent } from '../Comun/SelectorComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
+import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
+import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { Permitido } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { sistemasApi } from '../../services/sistemasApi';
-import { estadoSistema, textoFuente } from '../../utils/formatoSistema';
+import { estadoSistema } from '../../utils/formatoSistema';
+import { fechaCorta, normalizarTexto } from '../../utils/paginacionHistoria';
 
-// Mantenimiento › Sistemas: los sistemas que pueden recibir HU, con sus fuentes aprobadas y lo que falta revisar.
-const listaFiltro = [
-  { id: 'todos', etiqueta: 'Todos' },
-  { id: 'activos', etiqueta: 'Activos' },
-  { id: 'atencion', etiqueta: 'Requieren atención' },
+const FILTRO_VACIO = Object.freeze({ nombre: '', estado: '' });
+const OPCION_ESTADO = [
+  { value: '', label: 'Todos' },
+  { value: 'activos', label: 'Activos (aparecen al crear HU)' },
+  { value: 'atencion', label: 'Requieren atención' },
 ];
 
+const requiereAtencion = (item) => !item.aparece_en_hu || item.pendientes > 0 || item.cambios > 0;
+
+// Mantenimiento › Sistemas: filtros y tabla paginada. El repositorio y las fuentes aprobadas se ven en el detalle.
 export const ListaSistemaComponent = () => {
   const navegar = useNavigate();
   const [listaSistema, setListaSistema] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [filtro, setFiltro] = useState('todos');
+  const [borrador, setBorrador] = useState(FILTRO_VACIO);
+  const [filtro, setFiltro] = useState(FILTRO_VACIO);
 
   useEffect(() => {
     const control = new AbortController();
@@ -37,94 +48,84 @@ export const ListaSistemaComponent = () => {
     return () => control.abort();
   }, []);
 
-  const requiereAtencion = (item) => !item.aparece_en_hu || item.pendientes > 0 || item.cambios > 0;
-  const listaVisible = useMemo(() => listaSistema.filter((item) => (
-    filtro === 'todos' || (filtro === 'activos' ? item.aparece_en_hu : requiereAtencion(item))
-  )), [listaSistema, filtro]);
-  const conteo = {
-    todos: listaSistema.length,
-    activos: listaSistema.filter((item) => item.aparece_en_hu).length,
-    atencion: listaSistema.filter(requiereAtencion).length,
-  };
+  const filtrada = useMemo(() => listaSistema.filter((item) => {
+    if (filtro.nombre && !normalizarTexto(item.nombre).includes(normalizarTexto(filtro.nombre))) return false;
+    if (filtro.estado === 'activos') return Boolean(item.aparece_en_hu);
+    if (filtro.estado === 'atencion') return requiereAtencion(item);
+    return true;
+  }), [listaSistema, filtro]);
+  const pagina = usePaginacionLocal(filtrada);
+
+  const columnas = [
+    {
+      titulo: 'Acciones',
+      className: 'tabla-paginada__acciones',
+      render: (item) => (
+        <div className="acciones-historia">
+          <BotonIconoComponent
+            icon={Eye}
+            etiqueta={`${item.pendientes > 0 || item.cambios > 0 ? 'Revisar' : 'Ver'} fuentes de ${item.nombre}`}
+            onClick={() => navegar(`/mantenimiento/sistemas/${item.id}`)}
+          />
+        </div>
+      ),
+    },
+    { titulo: 'Sistema', clave: 'nombre' },
+    {
+      titulo: 'Estado',
+      render: (item) => {
+        const estado = estadoSistema(item);
+        return (
+          <span className="tabla-paginada__estado">
+            <InsigniaComponent variant={estado.variante}>{estado.texto}</InsigniaComponent>
+            {(item.cambios > 0 || item.pendientes > 0) && (
+              <span className="sistema__aviso">
+                <AlertTriangle size={14} aria-hidden="true" />
+                {[item.cambios > 0 && `${item.cambios} cambiaron en el código`, item.pendientes > 0 && `${item.pendientes} por revisar`]
+                  .filter(Boolean).join(' · ')}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
+    { titulo: 'Fecha de creación', className: 'tabla-paginada__fecha', render: (item) => fechaCorta(item.creado_en) },
+  ];
 
   return (
     <div className="sistema">
       <TituloPaginaComponent
         title="Sistemas"
-        description="Los sistemas que pueden recibir historias de usuario. Cada uno tiene su código y sus propias fuentes de conocimiento."
+        description="Los sistemas que pueden recibir historias de usuario. Solo los publicados aparecen al crear una HU."
         action={(
           <Permitido accion={ACCION.SISTEMA_ADMINISTRAR}>
-            <BotonComponent icon={Plus} onClick={() => navegar('/mantenimiento/sistemas/nuevo')}>Registrar sistema</BotonComponent>
+            <BotonComponent icon={PlusCircle} onClick={() => navegar('/mantenimiento/sistemas/nuevo')}>Crear</BotonComponent>
           </Permitido>
         )}
       />
-      <AlertaComponent type="info">
-        Al crear una historia de usuario solo aparecen los sistemas <strong>publicados</strong>. Los agentes usan
-        las fuentes aprobadas; lo nuevo que se detecte en el código espera su revisión.
-      </AlertaComponent>
 
-      <div className="sistema__filtros" role="group" aria-label="Filtrar sistemas">
-        {listaFiltro.map((opcion) => (
-          <button
-            key={opcion.id}
-            type="button"
-            className={`sistema__filtro ${filtro === opcion.id ? 'sistema__filtro--activo' : ''}`}
-            aria-pressed={filtro === opcion.id}
-            onClick={() => setFiltro(opcion.id)}
-          >
-            {opcion.etiqueta} ({conteo[opcion.id]})
-          </button>
-        ))}
-      </div>
+      <FiltroBusquedaComponent
+        etiqueta="Filtros de sistemas"
+        onBuscar={() => setFiltro({ ...borrador })}
+        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
+      >
+        <CampoTextoComponent label="Nombre del sistema" id="filtro-sistema-nombre" value={borrador.nombre} maxLength={120}
+          placeholder="Parte del nombre" onChange={(evento) => setBorrador({ ...borrador, nombre: evento.target.value })} />
+        <SelectorComponent label="Estado" id="filtro-sistema-estado" value={borrador.estado} options={OPCION_ESTADO}
+          onChange={(evento) => setBorrador({ ...borrador, estado: evento.target.value })} />
+      </FiltroBusquedaComponent>
 
       {error && <AlertaComponent type="danger" title="No se pudieron cargar los sistemas">{error}</AlertaComponent>}
-      <div className="mantenimiento__tabla-envoltura">
-        <table className="mantenimiento__tabla">
-          <thead>
-            <tr><th>Sistema</th><th>Repositorio de código</th><th>Fuentes aprobadas</th><th>Estado</th><th><span className="sr-only">Acciones</span></th></tr>
-          </thead>
-          <tbody>
-            {cargando && <tr><td colSpan={5} className="form-hint">Cargando sistemas…</td></tr>}
-            {!cargando && listaVisible.length === 0 && (
-              <tr><td colSpan={5} className="form-hint">No hay sistemas que coincidan con el filtro.</td></tr>
-            )}
-            {listaVisible.map((item) => {
-              const estado = estadoSistema(item);
-              return (
-                <tr key={item.id}>
-                  <td>
-                    <div className="sistema__nombre">{item.nombre}</div>
-                    {item.descripcion && <div className="mantenimiento__secundario">{item.descripcion}</div>}
-                  </td>
-                  <td>
-                    <div className="sistema__codigo">{item.repositorio_url}</div>
-                    <div className="mantenimiento__secundario">Rama {item.rama || 'main'}</div>
-                  </td>
-                  <td>
-                    <div>{textoFuente(item.resumen)}</div>
-                    {(item.cambios > 0 || item.pendientes > 0) && (
-                      <div className="sistema__aviso">
-                        <AlertTriangle size={14} aria-hidden="true" />
-                        {[item.cambios > 0 && `${item.cambios} cambiaron en el código`, item.pendientes > 0 && `${item.pendientes} por revisar`]
-                          .filter(Boolean).join(' · ')}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <InsigniaComponent variant={estado.variante}>{estado.texto}</InsigniaComponent>
-                    <div className="mantenimiento__secundario">{item.aparece_en_hu ? 'Aparece al crear HU' : 'No aparece al crear HU'}</div>
-                  </td>
-                  <td>
-                    <Link className="btn btn--outline btn--sm" to={`/mantenimiento/sistemas/${item.id}`}>
-                      {item.pendientes > 0 || item.cambios > 0 ? 'Revisar fuentes' : 'Ver fuentes'}
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <TablaPaginadaComponent
+        etiqueta="Sistemas"
+        columnas={columnas}
+        registros={pagina.registros}
+        paginaInfo={pagina.paginaInfo}
+        cargando={cargando}
+        onCambiarPagina={pagina.cambiarPagina}
+        onCambiarCantidad={pagina.cambiarCantidad}
+        mensajeVacio="No hay sistemas que coincidan con los filtros."
+      />
     </div>
   );
 };

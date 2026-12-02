@@ -10,7 +10,7 @@ import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { Permitido, useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { sistemasApi } from '../../services/sistemasApi';
-import { ESTADO_FUENTE, ETIQUETA_TIPO } from '../../utils/formatoSistema';
+import { ESTADO_FUENTE, ETIQUETA_TIPO, estadoSistema, textoFuente } from '../../utils/formatoSistema';
 import { CargandoComponent } from '../Comun/CargandoComponent';
 
 // Fuentes de un sistema: lo que se propuso desde el código, para aprobar, editar o descartar, y publicar.
@@ -209,11 +209,32 @@ export const FuenteSistemaComponent = () => {
         <Indicador etiqueta="Glosario" resumen={sistema.resumen?.glosario} detalle="términos aprobados" />
         <Indicador etiqueta="Mapa de módulos" resumen={sistema.resumen?.modulo} detalle="módulos aprobados" />
       </div>
-      <p className="mantenimiento__secundario">
-        Repositorio <span className="sistema__codigo">{sistema.repositorio_url}</span> · rama {sistema.rama || 'main'}
-        {sistema.revisado_en && ` · código revisado el ${new Date(sistema.revisado_en).toLocaleString('es-CR')}`}
-        {' · '}{sistema.aparece_en_hu ? 'Aparece al crear HU' : 'Aún no aparece al crear HU'}
-      </p>
+      <section className="card detalle-datos" aria-labelledby="sistema-datos-titulo">
+        <h2 id="sistema-datos-titulo" className="detalle-datos__titulo">Datos generales</h2>
+        <dl className="detalle-datos__lista">
+          <div className="detalle-datos__campo">
+            <dt>Sistema</dt>
+            <dd>{sistema.nombre}</dd>
+          </div>
+          <div className="detalle-datos__campo">
+            <dt>Estado</dt>
+            <dd><InsigniaComponent variant={estadoSistema(sistema).variante}>{estadoSistema(sistema).texto}</InsigniaComponent></dd>
+          </div>
+          <div className="detalle-datos__campo">
+            <dt>Al crear una HU</dt>
+            <dd>{sistema.aparece_en_hu ? 'Aparece' : 'Aún no aparece'}</dd>
+          </div>
+          <div className="detalle-datos__campo detalle-datos__campo--ancho">
+            <dt>Repositorio de código</dt>
+            <dd><span className="sistema__codigo">{sistema.repositorio_url}</span> · rama {sistema.rama || 'main'}
+              {sistema.revisado_en && ` · revisado el ${new Date(sistema.revisado_en).toLocaleString('es-CR')}`}</dd>
+          </div>
+          <div className="detalle-datos__campo detalle-datos__campo--ancho">
+            <dt>Fuentes aprobadas</dt>
+            <dd>{textoFuente(sistema.resumen)}</dd>
+          </div>
+        </dl>
+      </section>
 
       <div role="tablist" aria-label="Tipo de fuente" className="sistema__pestanas">
         {LISTA_TIPO.map((valor) => {

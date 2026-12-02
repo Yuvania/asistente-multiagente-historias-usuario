@@ -65,7 +65,7 @@ export const MantenimientoUsuariosComponent = () => {
 export const MantenimientoRolesComponent = () => {
   const { seguridad, listaRol, listaAccion, error, cargarRol } = useSeguridad();
   return (
-    <PaginaSeguridad titulo="Roles y acciones" descripcion="Elija un rol y marque las acciones que permite. Un cambio aplica de inmediato."
+    <PaginaSeguridad titulo="Roles y acciones" descripcion="Cree roles y asígneles acciones. Un rol inactivo deja de dar sus acciones. Los cambios aplican de inmediato."
       seguridad={seguridad} error={error}>
       <RolesMantenimientoComponent listaRol={listaRol} listaAccion={listaAccion} alCambiar={cargarRol} />
     </PaginaSeguridad>

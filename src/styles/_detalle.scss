@@ -1,3 +1,5 @@
+@use './variables' as *;
+
 // Detalle de una HU: menú de secciones a la izquierda y una sección visible a la vez.
 .detalle-estado {
   display: flex;
@@ -141,4 +143,65 @@
   line-height: 1.55;
   color: var(--color-text-secondary);
   white-space: pre-wrap;
+}
+
+// Encabezado del detalle: el número de la HU a la izquierda y quién la creó y modificó a la derecha.
+.detalle-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+
+  &__principal { display: flex; flex-direction: column; gap: 0.25rem; margin-right: auto; min-width: 0; }
+  &__etiqueta { font-size: 0.75rem; color: var(--color-text-muted); }
+  &__codigo {
+    margin: 0;
+    font-family: $font-mono;
+    font-size: 1.375rem;
+    font-weight: 500;
+    color: var(--color-secondary-text);
+  }
+
+  &__auditoria {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.35rem 0.75rem;
+    margin: 0;
+    font-size: 0.8125rem;
+
+    dt { color: var(--color-text-muted); }
+    dd { margin: 0; color: var(--color-text-primary); }
+  }
+}
+
+// Datos generales de la HU: título, estado, sistema, tipo y fuente.
+.detalle-datos {
+  margin-bottom: 1.25rem;
+
+  &__titulo { margin: 0 0 0.85rem; font-size: 1rem; font-weight: 600; }
+
+  &__lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem 1.5rem;
+    margin: 0;
+  }
+
+  &__campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    dt { font-size: 0.75rem; color: var(--color-text-muted); }
+    dd { margin: 0; font-size: 0.9375rem; color: var(--color-text-primary); }
+
+    &--ancho { grid-column: 1 / -1; }
+  }
+
+  &__estado { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
 }

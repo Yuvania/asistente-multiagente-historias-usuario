@@ -53,13 +53,15 @@ bitacora_seguridad = Table(
     Index("ix_bitacora_seguridad_fecha", "fecha"),
 )
 # Columnas agregadas después de crear la tabla (create_all no altera tablas existentes).
-_COLUMNA_NUEVA = {"usuario": ("entra_oid", "version_sesion")}
+_COLUMNA_NUEVA = {"usuario": ("entra_oid", "version_sesion"), "rol": ("activo",)}
 rol = Table(
     "rol", _metadata,
     Column("id", _GUID, primary_key=True),
     Column("nombre", String(80), nullable=False, unique=True),
     Column("descripcion", String(300), nullable=False, default=""),
     Column("creado_en", String(40), nullable=False),
+    # Un rol inactivo no da acciones a nadie, pero conserva sus acciones y sus usuarios para volver a activarlo.
+    Column("activo", Boolean, nullable=False, default=True, server_default=text("1")),
 )
 usuario_rol = Table(
     "usuario_rol", _metadata,
@@ -189,7 +191,8 @@ class RepositorioSeguridad:
                 .where(usuario_rol.c.usuario_id == usuario_id).order_by(rol.c.nombre)).all()
             lista_accion = conexion.execute(
                 select(rol_accion.c.accion).distinct().join(usuario_rol, usuario_rol.c.rol_id == rol_accion.c.rol_id)
-                .where(usuario_rol.c.usuario_id == usuario_id)).scalars().all()
+                .join(rol, rol.c.id == rol_accion.c.rol_id)
+                .where(usuario_rol.c.usuario_id == usuario_id, rol.c.activo == True)).scalars().all()  # noqa: E712
         return {
             "id": fila.id, "usuario": fila.usuario, "nombre": fila.nombre, "activo": bool(fila.activo),
             "roles": [{"id": r.id, "nombre": r.nombre} for r in lista_rol],
@@ -365,7 +368,9 @@ class RepositorioSeguridad:
         consulta = (
             select(usuario.c.id).join(usuario_rol, usuario_rol.c.usuario_id == usuario.c.id)
             .join(rol_accion, rol_accion.c.rol_id == usuario_rol.c.rol_id)
-            .where(usuario.c.activo == True, rol_accion.c.accion == ACCION.ROL_ADMINISTRAR).limit(1)  # noqa: E712 (SQL Server no admite IS 1)
+            .join(rol, rol.c.id == usuario_rol.c.rol_id)
+            .where(usuario.c.activo == True, rol.c.activo == True,  # noqa: E712
+                   rol_accion.c.accion == ACCION.ROL_ADMINISTRAR).limit(1)  # noqa: E712 (SQL Server no admite IS 1)
         )
         if conexion.execute(consulta).first() is None:
             raise SeguridadError("El cambio dejaría el sistema sin nadie que pueda administrar roles. No se aplicó.")
@@ -382,6 +387,7 @@ class RepositorioSeguridad:
                 acciones_por_rol.setdefault(fila.rol_id, []).append(fila.accion)
         return [{
             "id": fila.id, "nombre": fila.nombre, "descripcion": fila.descripcion or "",
+            "activo": bool(fila.activo), "creado_en": fila.creado_en,
             "acciones": sorted(acciones_por_rol.get(fila.id, [])),
             "usuarios": lista_conteo.count(fila.id),
         } for fila in lista_fila]
@@ -410,10 +416,14 @@ class RepositorioSeguridad:
 
     def actualizar_rol(
         self, rol_id: str, *, nombre: str | None = None, descripcion: str | None = None,
-        lista_accion: list[str] | None = None, autor: dict[str, Any] | None = None,
+        lista_accion: list[str] | None = None, activo: bool | None = None, autor: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         antes = self._obtener_rol(rol_id)
         valores: dict[str, Any] = {}
+        if activo is not None and activo != antes["activo"]:
+            if not activo and antes["nombre"] == ROL_ADMINISTRADOR:
+                raise SeguridadError("El rol Administrador no se puede inactivar.")
+            valores["activo"] = bool(activo)
         if nombre is not None:
             if not nombre.strip():
                 raise SeguridadError("Escriba el nombre del rol.")
@@ -432,6 +442,8 @@ class RepositorioSeguridad:
                     cambio.append(f"Nombre: «{antes['nombre']}» → «{valores['nombre']}».")
                 if "descripcion" in valores and valores["descripcion"] != antes["descripcion"]:
                     cambio.append("Descripción cambiada.")
+                if "activo" in valores:
+                    cambio.append("Rol activado." if valores["activo"] else "Rol inactivado.")
                 if lista_accion is not None:
                     cambio.append(_diferencia("Acciones", _nombre_accion(antes["acciones"]), _nombre_accion(lista_accion)))
                 detalle = " ".join(item for item in cambio if item)

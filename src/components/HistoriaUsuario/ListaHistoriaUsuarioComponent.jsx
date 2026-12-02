@@ -1,179 +1,194 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PlusCircle } from 'lucide-react';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
-import { TarjetaHistoriaUsuarioComponent } from './TarjetaHistoriaUsuarioComponent';
+import { AlertaComponent } from '../Comun/AlertaComponent';
+import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
+import { SelectorComponent } from '../Comun/SelectorComponent';
+import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { TablaPaginadaComponent, CANTIDAD_POR_PAGINA } from '../Comun/TablaPaginadaComponent';
+import { InsigniaComponent, InsigniaEstadoComponent } from '../Comun/InsigniaEstadoComponent';
 import { DialogoEliminarHistoriaComponent } from './DialogoEliminarHistoriaComponent';
-import { useEliminarHistoria } from '../../hooks/useEliminarHistoria';
-import { EVENTO_SINCRONIZADO, getStoredStories } from '../../utils/storage';
-import { etiquetaHistoria } from '../../utils/plantillaHu';
-import { PlusCircle, Search, Filter, LayoutGrid, List } from 'lucide-react';
-import { EstadoVacioComponent } from '../Comun/EstadoVacioComponent';
+import { AccionesHistoriaComponent } from './AccionesHistoriaComponent';
 import { HuEnProcesoComponent } from './HuEnProcesoComponent';
+import { useEliminarHistoria } from '../../hooks/useEliminarHistoria';
+import { useSistemaActivo } from '../../hooks/useSistemaActivo';
+import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
+import { EVENTO_SINCRONIZADO, esperarEscrituras, getStoredStories, sincronizacionActiva } from '../../utils/storage';
+import { historiasApi, repositorioErrorMessage } from '../../services/repositorioApi';
+import { etiquetaHistoria } from '../../utils/plantillaHu';
+import { estadoVisible, tieneAdenda } from '../../utils/documentosHu';
+import {
+  FILTRO_HISTORIA_VACIO, OPCION_ESTADO_HISTORIA, fechaCorta, filtrarHistoria, listaAnio,
+} from '../../utils/paginacionHistoria';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
-import { estadoVisible, tieneAdenda } from '../../utils/documentosHu';
 
-const CLAVE_VISTA = 'historias_usuario_vista';
-
-const leerVista = () => {
-  try {
-    return localStorage.getItem(CLAVE_VISTA) === 'lista' ? 'lista' : 'cuadro';
-  } catch (error) {
-    console.error('No se pudo leer la vista guardada:', error);
-    return 'cuadro';
-  }
-};
-
+// Listado de historias: filtros (Código, Título, Estado, Sistema y Año) con Limpiar y Buscar, y una tabla paginada.
+// En la aplicación real la página la arma el servidor (no se descargan todas las historias); sin backend
+// (pruebas, desarrollo local) se pagina la caché del navegador con los mismos filtros.
 export const ListaHistoriaUsuarioComponent = () => {
   const navigate = useNavigate();
   const { puede } = useSesion();
-  const [stories, setStories] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [vista, setVista] = useState(leerVista);
+  const { listaNombre: listaSistema } = useSistemaActivo();
+  const enServidor = sincronizacionActiva();
 
-  const cambiarVista = (nueva) => {
-    setVista(nueva);
-    try {
-      localStorage.setItem(CLAVE_VISTA, nueva);
-    } catch (error) {
-      console.error('No se pudo guardar la vista elegida:', error);
-    }
-  };
+  const [borrador, setBorrador] = useState(FILTRO_HISTORIA_VACIO);
+  const [filtro, setFiltro] = useState(FILTRO_HISTORIA_VACIO);
+  const [pagina, setPagina] = useState(1);
+  const [cantidad, setCantidad] = useState(CANTIDAD_POR_PAGINA[0]);
+  const [respuesta, setRespuesta] = useState({ registros: [], paginaInfo: null, listaAnio: [] });
+  const [cargando, setCargando] = useState(enServidor);
+  const [error, setError] = useState('');
+  const [recarga, setRecarga] = useState(0);
 
+  // Sin backend: la caché local, filtrada y paginada en el navegador.
+  const [listaLocal, setListaLocal] = useState(() => (enServidor ? [] : getStoredStories()));
   useEffect(() => {
-    const refrescar = () => setStories(getStoredStories());
-    refrescar();
+    if (enServidor) return undefined;
+    const refrescar = () => setListaLocal(getStoredStories());
     window.addEventListener(EVENTO_SINCRONIZADO, refrescar);
     return () => window.removeEventListener(EVENTO_SINCRONIZADO, refrescar);
-  }, []);
+  }, [enServidor]);
+  const filtradaLocal = useMemo(() => filtrarHistoria(listaLocal, filtro), [listaLocal, filtro]);
+  const local = usePaginacionLocal(filtradaLocal, cantidad);
 
-  const { storyToDelete, isDeleting, deleteError, requestDelete, cancelDelete, confirmDelete } = useEliminarHistoria(() => {
-    setStories(getStoredStories());
+  useEffect(() => {
+    if (!enServidor) return undefined;
+    const control = new AbortController();
+    setCargando(true);
+    setError('');
+    historiasApi.pagina({ ...filtro, pagina, cantidad }, { signal: control.signal })
+      .then((datos) => setRespuesta({
+        registros: datos?.registros ?? [], paginaInfo: datos?.paginaInfo ?? null, listaAnio: datos?.listaAnio ?? [],
+      }))
+      .catch((fallo) => {
+        // Una petición cancelada (cambió el filtro o la página) no es un error para la persona.
+        if (control.signal.aborted || fallo?.name === 'AbortError') return;
+        console.warn('No se pudo cargar el listado de historias', fallo?.message);
+        setError(repositorioErrorMessage(fallo));
+      })
+      .finally(() => { if (!control.signal.aborted) setCargando(false); });
+    return () => control.abort();
+  }, [enServidor, filtro, pagina, cantidad, recarga]);
+
+  // Si otra pestaña o dispositivo cambió las historias, se vuelve a pedir la página actual.
+  useEffect(() => {
+    if (!enServidor) return undefined;
+    const refrescar = () => setRecarga((valor) => valor + 1);
+    window.addEventListener(EVENTO_SINCRONIZADO, refrescar);
+    return () => window.removeEventListener(EVENTO_SINCRONIZADO, refrescar);
+  }, [enServidor]);
+
+  const eliminar = useEliminarHistoria(() => {
+    // En el servidor, la página se vuelve a pedir cuando el borrado ya llegó a la base de datos.
+    if (enServidor) esperarEscrituras().then(() => setRecarga((valor) => valor + 1));
+    else setListaLocal(getStoredStories());
   });
 
-  const handleView = (id) => {
-    navigate(`/historias/${id}`);
+  const cambiarCampo = (campo) => (evento) => setBorrador((previo) => ({ ...previo, [campo]: evento.target.value }));
+  const buscar = useCallback(() => {
+    setFiltro({ ...borrador });
+    setPagina(1);
+    local.cambiarPagina(1);
+  }, [borrador, local]);
+  const limpiar = () => {
+    setBorrador(FILTRO_HISTORIA_VACIO);
+    setFiltro(FILTRO_HISTORIA_VACIO);
+    setPagina(1);
+  };
+  const cambiarCantidad = (nueva) => {
+    setCantidad(nueva);
+    setPagina(1);
+    local.cambiarCantidad(nueva);
   };
 
-  const handleRequestChange = (id) => {
-    navigate(`/historias/${id}/solicitar-cambio`);
-  };
+  const registros = enServidor ? respuesta.registros : local.registros;
+  const paginaInfo = enServidor ? respuesta.paginaInfo : local.paginaInfo;
+  const opcionAnio = enServidor ? respuesta.listaAnio : listaAnio(listaLocal);
+  const hayFiltro = Object.values(filtro).some(Boolean);
 
-  const handleEdit = (id) => {
-    navigate(`/historias/${id}/editar`);
-  };
-
-  const filteredStories = stories.filter((story) => {
-    const matchesSearch =
-      story.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      etiquetaHistoria(story).toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'con_adenda' ? tieneAdenda(story) : estadoVisible(story) === statusFilter);
-
-    return matchesSearch && matchesStatus;
-  });
+  const columnas = [
+    {
+      titulo: 'Acciones',
+      className: 'tabla-paginada__acciones',
+      render: (story) => (
+        <AccionesHistoriaComponent
+          story={story}
+          onVer={() => navigate(`/historias/${story.id}`)}
+          onEditar={() => navigate(`/historias/${story.id}/editar`)}
+          onSolicitarCambio={() => navigate(`/historias/${story.id}/solicitar-cambio`)}
+          onEliminar={eliminar.requestDelete}
+        />
+      ),
+    },
+    {
+      titulo: 'Número de HU',
+      className: 'tabla-paginada__codigo',
+      render: (story) => etiquetaHistoria(story),
+    },
+    { titulo: 'Título', clave: 'title', className: 'tabla-paginada__texto' },
+    {
+      titulo: 'Estado',
+      render: (story) => (
+        <span className="tabla-paginada__estado">
+          <InsigniaEstadoComponent status={estadoVisible(story)} />
+          {tieneAdenda(story) && <InsigniaComponent variant="adenda">Con adenda</InsigniaComponent>}
+        </span>
+      ),
+    },
+    { titulo: 'Sistema', render: (story) => story.system || '—' },
+    { titulo: 'Fecha de creación', className: 'tabla-paginada__fecha', render: (story) => fechaCorta(story.createdAt) },
+  ];
 
   return (
     <div>
       <TituloPaginaComponent
         title="Historias de Usuario"
-        description="Gestione y consulte todas las Historias de Usuario generadas y registradas."
+        description="Consulte, filtre y abra las historias registradas."
         action={puede(ACCION.HISTORIA_CREAR) && (
-          <BotonComponent
-            variant="primary"
-            icon={PlusCircle}
-            onClick={() => navigate('/historias/nueva')}
-          >
-            Nueva historia
+          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => navigate('/historias/nueva')}>
+            Crear
           </BotonComponent>
         )}
       />
 
       <HuEnProcesoComponent />
 
-      {/* Filter and Search Bar */}
-      <div className="card" style={{ marginBottom: '1.5rem', padding: '1rem 1.25rem' }}>
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
-            <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
-            <input
-              type="text"
-              className="input"
-              placeholder="Buscar por título o código ID..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ paddingLeft: '2.4rem' }}
-            />
-          </div>
+      <FiltroBusquedaComponent etiqueta="Filtros de historias" onBuscar={buscar} onLimpiar={limpiar}>
+        <CampoTextoComponent label="Código" id="filtro-codigo" value={borrador.codigo} onChange={cambiarCampo('codigo')}
+          placeholder="HU-MAT-EST-001" maxLength={60} />
+        <CampoTextoComponent label="Título" id="filtro-titulo" value={borrador.titulo} onChange={cambiarCampo('titulo')}
+          placeholder="Parte del título" maxLength={200} />
+        <SelectorComponent label="Estado" id="filtro-estado" value={borrador.estado} onChange={cambiarCampo('estado')}
+          options={OPCION_ESTADO_HISTORIA} />
+        <SelectorComponent label="Sistema" id="filtro-sistema" value={borrador.sistema} onChange={cambiarCampo('sistema')}
+          options={[{ value: '', label: 'Todos' }, ...listaSistema.map((nombre) => ({ value: nombre, label: nombre }))]} />
+        <SelectorComponent label="Año" id="filtro-anio" value={borrador.anio} onChange={cambiarCampo('anio')}
+          options={[{ value: '', label: 'Todos' }, ...opcionAnio.map((anio) => ({ value: String(anio), label: String(anio) }))]} />
+      </FiltroBusquedaComponent>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Filter size={18} style={{ color: 'var(--color-text-muted)' }} />
-            <select
-              className="select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ width: 'auto', minWidth: '180px' }}
-            >
-              <option value="all">Todos los estados</option>
-              <option value="borrador">Borrador</option>
-              <option value="en_analisis">En análisis</option>
-              <option value="pendiente_de_informacion">Pendiente de información</option>
-              <option value="generada">Generada</option>
-              <option value="revisada">Revisada</option>
-              <option value="aprobada">Aprobada (sin firmar)</option>
-              <option value="firmada">Firmada</option>
-              <option value="con_adenda">Con adenda</option>
-            </select>
-          </div>
+      {error && <AlertaComponent type="danger" title="No se pudo cargar el listado">{error}</AlertaComponent>}
 
-          <div className="view-toggle" role="group" aria-label="Tipo de vista">
-            <button type="button" className="view-toggle__button" aria-pressed={vista === 'cuadro'} onClick={() => cambiarVista('cuadro')}>
-              <LayoutGrid size={16} /> Cuadros
-            </button>
-            <button type="button" className="view-toggle__button" aria-pressed={vista === 'lista'} onClick={() => cambiarVista('lista')}>
-              <List size={16} /> Lista
-            </button>
-          </div>
-        </div>
-      </div>
+      <TablaPaginadaComponent
+        etiqueta="Historias de usuario"
+        columnas={columnas}
+        registros={registros}
+        paginaInfo={paginaInfo ?? undefined}
+        cargando={cargando}
+        onCambiarPagina={enServidor ? setPagina : local.cambiarPagina}
+        onCambiarCantidad={cambiarCantidad}
+        mensajeVacio={hayFiltro ? 'No hay historias que coincidan con los filtros.' : 'Aún no se ha creado ninguna historia de usuario.'}
+      />
 
-      {filteredStories.length === 0 ? (
-        <EstadoVacioComponent
-          title="No se encontraron Historias de Usuario"
-          description={
-            searchTerm || statusFilter !== 'all'
-              ? 'Intente modificar los filtros de búsqueda.'
-              : 'Aún no se ha creado ninguna historia de usuario.'
-          }
-          actionText="Crear la primera historia"
-          onAction={() => navigate('/historias/nueva')}
-        />
-      ) : (
-        <div className={vista === 'lista' ? 'story-list' : 'grid-3'}>
-          {filteredStories.map((story) => (
-            <TarjetaHistoriaUsuarioComponent
-              key={story.id}
-              story={story}
-              onView={handleView}
-              onEdit={handleEdit}
-              onRequestChange={handleRequestChange}
-              onDelete={requestDelete}
-              variante={vista}
-            />
-          ))}
-        </div>
-      )}
-
-      {storyToDelete && (
+      {eliminar.storyToDelete && (
         <DialogoEliminarHistoriaComponent
-          story={storyToDelete}
-          isDeleting={isDeleting}
-          error={deleteError}
-          onCancel={cancelDelete}
-          onConfirm={confirmDelete}
+          story={eliminar.storyToDelete}
+          isDeleting={eliminar.isDeleting}
+          error={eliminar.deleteError}
+          onCancel={eliminar.cancelDelete}
+          onConfirm={eliminar.confirmDelete}
         />
       )}
     </div>

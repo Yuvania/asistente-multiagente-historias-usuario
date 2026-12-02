@@ -37,11 +37,13 @@ test.describe('Seguridad', { tag: '@seguridad' }, () => {
   test('las acciones de un rol se muestran por nombre y no por código', { tag: '@roles' }, async ({ page }) => {
     await page.goto('/seguridad/roles', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: 'Roles y acciones' })).toBeVisible();
-    await page.getByRole('button', { name: /Product Owner/ }).click();
-    const editor = page.getByRole('form', { name: 'Acciones de Product Owner' });
-    await expect(editor.getByLabel('Aprobar historia')).toBeChecked();
-    await expect(editor.getByLabel('Crear historia')).not.toBeChecked();
-    await expect(editor.getByLabel('Ejecutar pruebas automatizadas')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Roles' }).getByText('Product Owner')).toBeVisible();
+    await page.getByRole('button', { name: 'Acciones del rol Product Owner' }).click();
+    const editor = page.getByRole('dialog', { name: 'Acciones del rol: Product Owner' });
+    await editor.getByLabel('Nombre de la acción').fill('historia');
+    await editor.getByRole('button', { name: /Buscar/ }).click();
+    await expect(editor.getByLabel('Asignar Aprobar historia')).toBeChecked();
+    await expect(editor.getByLabel('Asignar Crear historia')).not.toBeChecked();
     await expect(editor.getByText('historia.aprobar')).toHaveCount(0);
   });
 });

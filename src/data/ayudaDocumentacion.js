@@ -242,8 +242,9 @@ export const OPCION_MENU = [
     texto: 'Todo lo de las historias, desde el listado:',
     puntos: [
       'Ver el listado y las que están en proceso, para retomarlas o descartarlas.',
-      'Crear una historia nueva con el asistente de los agentes.',
-      'Ver el detalle, editar y solicitar un cambio sobre una HU aprobada.',
+      'El listado es una tabla paginada (10, 25, 50 o 100 por página) con filtros por Código, Título, Estado, Sistema y Año: se aplican con Buscar y Limpiar los quita. Muestra Acciones, Número de HU, Título, Estado, Sistema y Fecha de creación.',
+      'Crear (botón arriba a la derecha) abre el asistente de los agentes para una historia nueva.',
+      'Ver el detalle, editar y solicitar un cambio sobre una HU aprobada. El detalle muestra arriba el número de la HU, quién la creó y quién la modificó; el título, el estado y el sistema están en «Datos generales».',
       'En el detalle › Documentos: descargar la HU en Word o PDF, adjuntar la HU firmada y sus adendas.',
       'Una HU firmada ya no se edita ni admite cambios: si cambia la funcionalidad se crea una HU nueva; si el cambio es solo de forma se adjunta una adenda con su lección aprendida (obligatoria).',
       'El listado muestra «Firmada» y «Con adenda», y se puede filtrar por ellos.',
@@ -254,7 +255,7 @@ export const OPCION_MENU = [
     texto: 'Quién entra y qué puede hacer. El menú tiene como máximo dos niveles: Seguridad › la opción.',
     puntos: [
       'Usuarios: a cada persona se le asignan sus roles. Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.',
-      'Roles y acciones: a cada rol se le marcan sus acciones, por ejemplo Aprobar historia.',
+      'Roles y acciones: tabla paginada con filtros por nombre y estado. Crear y Editar piden solo el nombre; el ícono «Acciones del rol» abre todas las acciones con su casilla y su estado (Asignada o No asignada), con filtros por nombre y asignación. Un rol se puede inactivar (deja de dar sus acciones, pero las conserva) o eliminar; el Administrador no.',
       'Aprobar una historia: solo quien tiene la acción «Aprobar historia» en su rol (el Product Owner), incluso si él mismo la inició.',
       'Cerrar sesión cierra todas las sesiones abiertas de la persona (y, con Microsoft, también la de Microsoft).',
     ],
@@ -263,7 +264,7 @@ export const OPCION_MENU = [
     titulo: 'Mantenimiento',
     texto: 'Cómo está funcionando el sistema: Mantenimiento › la opción.',
     puntos: [
-      'Sistemas: registrar los sistemas que reciben historias con su repositorio de código, revisar las fuentes que se proponen desde el código (glosario, reglas vigentes y mapa de módulos), aprobarlas y publicar. Solo los sistemas publicados aparecen en el campo «Sistema» de una HU, y si el código cambia se avisa qué regla revisar.',
+      'Sistemas: tabla paginada con filtros por nombre y estado; Crear registra un sistema con su repositorio de código (el repositorio y las fuentes aprobadas se ven en sus «Datos generales»). Permite revisar las fuentes que se proponen desde el código (glosario, reglas vigentes y mapa de módulos), aprobarlas y publicar. Solo los sistemas publicados aparecen en el campo «Sistema» de una HU, y si el código cambia se avisa qué regla revisar.',
       'Pruebas automatizadas: ejecutar las pruebas y ver los resultados con el diagnóstico del Agente de Pruebas.',
       'Consumo del modelo: cuántos tokens y cuánto dinero gasta cada historia, cada agente y cada día.',
       'Observabilidad: alertas, cuánto tarda cada paso y cómo terminó cada historia, y el tope de gasto del mes.',

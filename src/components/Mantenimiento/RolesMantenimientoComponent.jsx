@@ -1,202 +1,188 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ListChecks, Pencil, PlusCircle, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
+import { SelectorComponent } from '../Comun/SelectorComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
+import { BotonIconoComponent } from '../Comun/BotonIconoComponent';
 import { AlertaComponent } from '../Comun/AlertaComponent';
+import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
+import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
+import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
 import { ACCION } from '../../config/acciones';
+import { normalizarTexto } from '../../utils/paginacionHistoria';
+import { DialogoRolComponent } from './DialogoRolComponent';
+import { DialogoAccionesRolComponent } from './DialogoAccionesRolComponent';
 
-const NUEVO = Object.freeze({ id: '', nombre: '', descripcion: '', acciones: [] });
+const ROL_ADMINISTRADOR = 'Administrador';
+const FILTRO_VACIO = Object.freeze({ nombre: '', estado: '' });
+const OPCION_ESTADO = [
+  { value: '', label: 'Todos' }, { value: 'activo', label: 'Activo' }, { value: 'inactivo', label: 'Inactivo' },
+];
 
-// Acciones del catálogo agrupadas por módulo, en el orden en que llegan.
-const agruparPorModulo = (listaAccion) => listaAccion.reduce((grupos, accion) => {
-  const grupo = grupos.find((item) => item.modulo === accion.modulo);
-  if (grupo) grupo.lista.push(accion);
-  else grupos.push({ modulo: accion.modulo, lista: [accion] });
-  return grupos;
-}, []);
-
-// Elegir un rol y asignarle o quitarle acciones. Solo se muestra el nombre de cada acción.
+// Roles y acciones (como en KADSI): filtros, tabla paginada y, por fila, Editar (nombre), Acciones del rol,
+// Activar o Inactivar y Eliminar. Crear y Editar piden solo el nombre; las acciones se asignan en su propia ventana.
 export const RolesMantenimientoComponent = ({ listaRol, listaAccion, alCambiar }) => {
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const editable = puede(ACCION.ROL_ADMINISTRAR);
-  const [seleccion, setSeleccion] = useState('');
-  const [edicion, setEdicion] = useState(null);
-  const [error, setError] = useState('');
+  const [borrador, setBorrador] = useState(FILTRO_VACIO);
+  const [filtro, setFiltro] = useState(FILTRO_VACIO);
+  const [dialogoNombre, setDialogoNombre] = useState(null); // { rol } para editar o { rol: null } para crear
+  const [rolAcciones, setRolAcciones] = useState(null);
   const [aviso, setAviso] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const grupos = useMemo(() => agruparPorModulo(listaAccion), [listaAccion]);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (edicion && !edicion.id) return;
-    const rol = listaRol.find((item) => item.id === seleccion) ?? listaRol[0];
-    if (rol) {
-      setSeleccion(rol.id);
-      setEdicion({ ...rol });
-    }
-    // Solo cuando cambia la lista o la selección; la edición en curso no se pisa al escribir.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listaRol, seleccion]);
+  const filtrada = useMemo(() => listaRol.filter((rol) => {
+    if (filtro.nombre && !normalizarTexto(rol.nombre).includes(normalizarTexto(filtro.nombre))) return false;
+    if (filtro.estado === 'activo') return rol.activo !== false;
+    if (filtro.estado === 'inactivo') return rol.activo === false;
+    return true;
+  }), [listaRol, filtro]);
+  const pagina = usePaginacionLocal(filtrada);
 
-  const elegir = (rol) => {
+  const avisar = (texto) => {
     setError('');
+    setAviso(texto);
+  };
+  const fallar = (fallo, texto) => {
+    console.error(texto, fallo);
     setAviso('');
-    setEdicion({ ...rol });
-    setSeleccion(rol.id);
+    setError(fallo?.message || texto);
   };
 
-  const nuevo = () => {
-    setError('');
-    setAviso('');
-    setSeleccion('');
-    setEdicion({ ...NUEVO });
-  };
-
-  const alternar = (codigo) => setEdicion((actual) => ({
-    ...actual,
-    acciones: actual.acciones.includes(codigo)
-      ? actual.acciones.filter((item) => item !== codigo)
-      : [...actual.acciones, codigo],
-  }));
-
-  const alternarModulo = (grupo, marcar) => setEdicion((actual) => {
-    const codigos = grupo.lista.map((accion) => accion.codigo);
-    const resto = actual.acciones.filter((codigo) => !codigos.includes(codigo));
-    return { ...actual, acciones: marcar ? [...resto, ...codigos] : resto };
-  });
-
-  const guardar = async (evento) => {
-    evento.preventDefault();
-    if (!edicion.nombre.trim()) {
-      setError('Escriba el nombre del rol.');
-      return;
-    }
-    setGuardando(true);
-    setError('');
+  const cambiarEstado = async (rol) => {
+    const activar = rol.activo === false;
+    const aceptado = await confirmar({
+      titulo: activar ? 'Activar rol' : 'Inactivar rol',
+      mensaje: activar
+        ? `Las personas con el rol «${rol.nombre}» volverán a tener sus acciones.`
+        : `Las personas con el rol «${rol.nombre}» dejarán de tener sus acciones. El rol conserva sus acciones y sus usuarios.`,
+      textoConfirmar: activar ? 'Activar' : 'Inactivar',
+      textoCancelar: 'Cancelar',
+      peligro: !activar,
+    });
+    if (!aceptado) return;
     try {
-      const datos = { nombre: edicion.nombre.trim(), descripcion: edicion.descripcion.trim(), acciones: edicion.acciones };
-      const guardado = edicion.id
-        ? await mantenimientoApi.actualizarRol(edicion.id, datos)
-        : await mantenimientoApi.crearRol(datos);
-      setAviso(edicion.id ? 'Cambios guardados. Aplican de inmediato a los usuarios con este rol.' : `Rol «${guardado.nombre}» creado.`);
-      setEdicion({ ...guardado });
-      setSeleccion(guardado.id);
+      await mantenimientoApi.actualizarRol(rol.id, { activo: activar });
+      avisar(`Rol «${rol.nombre}» ${activar ? 'activado' : 'inactivado'}.`);
       await alCambiar();
     } catch (fallo) {
-      console.error('No se pudo guardar el rol:', fallo);
-      setError(fallo?.message || 'No se pudo guardar el rol.');
-    } finally {
-      setGuardando(false);
+      fallar(fallo, 'No se pudo cambiar el estado del rol.');
     }
   };
 
-  const eliminar = async () => {
+  const eliminar = async (rol) => {
     const aceptado = await confirmar({
       titulo: 'Eliminar rol',
-      mensaje: `Se eliminará el rol «${edicion.nombre}»${edicion.usuarios ? ` y se quitará a ${edicion.usuarios} usuario(s)` : ''}.`,
+      mensaje: `Se eliminará el rol «${rol.nombre}»${rol.usuarios ? ` y se quitará a ${rol.usuarios} usuario(s)` : ''}.`,
       textoConfirmar: 'Eliminar',
       textoCancelar: 'Conservar',
       peligro: true,
     });
     if (!aceptado) return;
     try {
-      await mantenimientoApi.eliminarRol(edicion.id);
-      setAviso(`Rol «${edicion.nombre}» eliminado.`);
-      setEdicion(null);
-      setSeleccion('');
+      await mantenimientoApi.eliminarRol(rol.id);
+      avisar(`Rol «${rol.nombre}» eliminado.`);
       await alCambiar();
     } catch (fallo) {
-      console.error('No se pudo eliminar el rol:', fallo);
-      setError(fallo?.message || 'No se pudo eliminar el rol.');
+      fallar(fallo, 'No se pudo eliminar el rol.');
     }
   };
 
-  return (
-    <div className="mantenimiento mantenimiento--roles">
-      <div className="card mantenimiento__lista-rol">
-        <ul aria-label="Roles">
-          {listaRol.map((rol) => (
-            <li key={rol.id}>
-              <button
-                type="button"
-                className={`mantenimiento__rol ${rol.id === edicion?.id ? 'mantenimiento__rol--activo' : ''}`}
-                aria-pressed={rol.id === edicion?.id}
-                onClick={() => elegir(rol)}
-              >
-                <span>{rol.nombre}</span>
-                <span className="form-hint">{rol.usuarios} usuario(s)</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {editable && <BotonComponent variant="secondary" icon={Plus} onClick={nuevo} className="mantenimiento__nuevo">Nuevo rol</BotonComponent>}
-      </div>
-
-      {edicion && (
-        <form className="card mantenimiento__editor" onSubmit={guardar} aria-label={edicion.id ? `Acciones de ${edicion.nombre}` : 'Nuevo rol'}>
-          {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
-          <div className="mantenimiento__campos">
-            <CampoTextoComponent
-              label="Nombre del rol"
-              id="mant-rol-nombre"
-              required
-              disabled={!editable}
-              maxLength={80}
-              value={edicion.nombre}
-              onChange={(evento) => setEdicion({ ...edicion, nombre: evento.target.value })}
-            />
-            <CampoTextoComponent
-              label="Descripción"
-              id="mant-rol-descripcion"
-              disabled={!editable}
-              maxLength={300}
-              value={edicion.descripcion}
-              onChange={(evento) => setEdicion({ ...edicion, descripcion: evento.target.value })}
-            />
+  const columnas = [
+    {
+      titulo: 'Acciones',
+      className: 'tabla-paginada__acciones',
+      render: (rol) => {
+        const esAdministrador = rol.nombre === ROL_ADMINISTRADOR;
+        const activo = rol.activo !== false;
+        return (
+          <div className="acciones-historia">
+            {editable && <BotonIconoComponent icon={Pencil} etiqueta={`Editar rol ${rol.nombre}`} onClick={() => setDialogoNombre({ rol })} />}
+            <BotonIconoComponent icon={ListChecks} etiqueta={`Acciones del rol ${rol.nombre}`} onClick={() => setRolAcciones(rol)} />
+            {editable && !esAdministrador && (
+              <BotonIconoComponent
+                icon={activo ? ToggleRight : ToggleLeft}
+                etiqueta={`${activo ? 'Inactivar' : 'Activar'} rol ${rol.nombre}`}
+                onClick={() => cambiarEstado(rol)}
+              />
+            )}
+            {editable && !esAdministrador && (
+              <BotonIconoComponent icon={Trash2} variant="danger" etiqueta={`Eliminar rol ${rol.nombre}`} onClick={() => eliminar(rol)} />
+            )}
           </div>
-          {grupos.map((grupo) => {
-            const marcadas = grupo.lista.filter((accion) => edicion.acciones.includes(accion.codigo)).length;
-            return (
-              <fieldset key={grupo.modulo} className="mantenimiento__grupo">
-                <legend>
-                  {grupo.modulo}
-                  {editable && (
-                    <button
-                      type="button"
-                      className="mantenimiento__todas"
-                      onClick={() => alternarModulo(grupo, marcadas < grupo.lista.length)}
-                    >
-                      {marcadas < grupo.lista.length ? 'Marcar todas' : 'Quitar todas'}
-                    </button>
-                  )}
-                </legend>
-                {grupo.lista.map((accion) => (
-                  <label key={accion.codigo} className="mantenimiento__casilla">
-                    <input
-                      type="checkbox"
-                      disabled={!editable}
-                      checked={edicion.acciones.includes(accion.codigo)}
-                      onChange={() => alternar(accion.codigo)}
-                    />
-                    <span>{accion.nombre}</span>
-                  </label>
-                ))}
-              </fieldset>
-            );
-          })}
-          {error && <AlertaComponent type="danger" title="No se pudo guardar">{error}</AlertaComponent>}
-          {editable && (
-            <div className="mantenimiento__botones">
-              {edicion.id && (
-                <BotonComponent variant="danger" icon={Trash2} onClick={eliminar} disabled={guardando}>Eliminar rol</BotonComponent>
-              )}
-              <BotonComponent type="submit" variant="primary" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
-            </div>
-          )}
-        </form>
+        );
+      },
+    },
+    { titulo: 'Nombre del rol', clave: 'nombre' },
+    {
+      titulo: 'Estado',
+      render: (rol) => (rol.activo === false
+        ? <InsigniaComponent variant="borrador">Inactivo</InsigniaComponent>
+        : <InsigniaComponent variant="aprobada">Activo</InsigniaComponent>),
+    },
+  ];
+
+  return (
+    <div className="mantenimiento">
+      {editable && (
+        <div className="mantenimiento__crear">
+          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => setDialogoNombre({ rol: null })}>Crear</BotonComponent>
+        </div>
+      )}
+      {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
+      {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
+
+      <FiltroBusquedaComponent
+        etiqueta="Filtros de roles"
+        onBuscar={() => setFiltro({ ...borrador })}
+        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
+      >
+        <CampoTextoComponent label="Nombre del rol" id="filtro-rol-nombre" value={borrador.nombre} maxLength={80}
+          placeholder="Parte del nombre" onChange={(evento) => setBorrador({ ...borrador, nombre: evento.target.value })} />
+        <SelectorComponent label="Estado" id="filtro-rol-estado" value={borrador.estado} options={OPCION_ESTADO}
+          onChange={(evento) => setBorrador({ ...borrador, estado: evento.target.value })} />
+      </FiltroBusquedaComponent>
+
+      <TablaPaginadaComponent
+        etiqueta="Roles"
+        columnas={columnas}
+        registros={pagina.registros}
+        paginaInfo={pagina.paginaInfo}
+        onCambiarPagina={pagina.cambiarPagina}
+        onCambiarCantidad={pagina.cambiarCantidad}
+        mensajeVacio="No hay roles que coincidan con los filtros."
+      />
+
+      {dialogoNombre && (
+        <DialogoRolComponent
+          rol={dialogoNombre.rol}
+          onCerrar={() => setDialogoNombre(null)}
+          onGuardado={async (guardado, creado) => {
+            setDialogoNombre(null);
+            avisar(creado
+              ? `Rol «${guardado.nombre}» creado. Asígnele acciones con el ícono «Acciones del rol».`
+              : `Rol «${guardado.nombre}» actualizado.`);
+            await alCambiar();
+          }}
+        />
+      )}
+      {rolAcciones && (
+        <DialogoAccionesRolComponent
+          rol={rolAcciones}
+          listaAccion={listaAccion}
+          editable={editable}
+          onCerrar={() => setRolAcciones(null)}
+          onGuardado={async (guardado) => {
+            setRolAcciones(null);
+            avisar(`Acciones de «${guardado.nombre}» guardadas. Aplican de inmediato a los usuarios con este rol.`);
+            await alCambiar();
+          }}
+        />
       )}
     </div>
   );

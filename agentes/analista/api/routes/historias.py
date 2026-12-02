@@ -4,12 +4,13 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Path, Request, Response, status
+from fastapi import APIRouter, Body, Path, Query, Request, Response, status
 
 from agentes.analista.api.errors import WorkflowApiError
 from agentes.analista.api.sesion import requiere_accion, seguridad_activa, usuario_actual
 from agentes.analista.core.models import ErrorCode
 from agentes.historias.campos_servidor import EstadoNoPermitidoError, campos_del_servidor
+from agentes.historias.paginacion import CANTIDAD_PREDETERMINADA, FiltroHistoria, paginar_historia
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU
 from agentes.analista.api.routes.documentos import servicio_documento
@@ -45,6 +46,28 @@ def listar(request: Request) -> list[dict[str, Any]]:
     resumen = servicio.resumen_todas()
     vacio = {"firmada": False, "firmada_en": None, "adendas": 0}
     return [{**item, CAMPO_RESUMEN: resumen.get(str(item.get("id")), vacio)} for item in lista]
+
+
+@router.get("/historias/pagina", dependencies=[requiere_accion(ACCION.HISTORIA_VER)])
+def listar_pagina(
+    request: Request,
+    pagina: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    cantidad: Annotated[int, Query(ge=1, le=100)] = CANTIDAD_PREDETERMINADA,
+    codigo: Annotated[str, Query(max_length=60)] = "",
+    titulo: Annotated[str, Query(max_length=200)] = "",
+    estado: Annotated[str, Query(max_length=40)] = "",
+    sistema: Annotated[str, Query(max_length=120)] = "",
+    anio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> dict[str, Any]:
+    """Una página de historias con filtros: solo el resumen de cada fila y los datos del paginador."""
+    servicio = servicio_documento(request)
+    resumen = servicio.resumen_todas() if servicio is not None else {}
+    return paginar_historia(
+        _repo(request).listar_historias(),
+        filtro=FiltroHistoria(codigo=codigo.strip(), titulo=titulo.strip(), estado=estado.strip(),
+                              sistema=sistema.strip(), anio=anio),
+        pagina=pagina, cantidad=cantidad, resumen_documento=resumen, campo_documento=CAMPO_RESUMEN,
+    )
 
 
 # La historia de trabajo se guarda en cada paso: al crearla, responder, editarla o decidir sobre ella.

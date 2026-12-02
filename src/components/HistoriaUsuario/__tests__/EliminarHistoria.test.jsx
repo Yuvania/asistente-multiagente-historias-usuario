@@ -115,22 +115,23 @@ describe('eliminar historias', () => {
     expect(screen.queryByRole('button', { name: /^Eliminar$/i })).not.toBeInTheDocument();
   });
 
-  it('permite cambiar entre cuadros y lista, recuerda la vista y sigue eliminando', async () => {
+  it('filtra con Buscar, vuelve a todas con Limpiar y sigue eliminando desde la tabla', async () => {
     const user = userEvent.setup();
     renderAt('/historias');
-    const lista = await screen.findByRole('button', { name: /Lista/i });
-    expect(lista).toHaveAttribute('aria-pressed', 'false');
-    await user.click(lista);
-    expect(lista).toHaveAttribute('aria-pressed', 'true');
-    expect(localStorage.getItem('historias_usuario_vista')).toBe('lista');
-    expect(document.querySelector('.story-list')).not.toBeNull();
-    expect(document.querySelector('.grid-3')).toBeNull();
+    const tabla = await screen.findByRole('table', { name: 'Historias de usuario' });
+    const total = within(tabla).getAllByRole('row').length;
+
+    await user.type(screen.getByLabelText('Código'), 'HU-777');
+    await user.click(screen.getByRole('button', { name: /Buscar/ }));
+    expect(within(tabla).getAllByRole('row')).toHaveLength(2); // encabezado + la historia buscada
 
     await user.click(screen.getByRole('button', { name: /Eliminar historia HU-777/i }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Eliminar historia$/i }));
     await waitFor(() => expect(storedIds()).not.toContain('HU-777'));
+    expect(await within(tabla).findByText('No hay historias que coincidan con los filtros.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Cuadros/i }));
-    expect(document.querySelector('.grid-3')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: /Limpiar/ }));
+    expect(screen.getByLabelText('Código')).toHaveValue('');
+    await waitFor(() => expect(within(tabla).getAllByRole('row')).toHaveLength(total - 1));
   });
 });

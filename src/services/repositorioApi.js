@@ -21,6 +21,13 @@ export const repositorioApi = Object.freeze({
 // Historias de trabajo del equipo: se guardan en la base de datos y se comparten entre dispositivos.
 export const historiasApi = Object.freeze({
   list: ({ signal } = {}) => request('/historias', { signal }),
+  // Una página del listado con filtros: solo el resumen de cada fila y los datos del paginador.
+  pagina: (parametro = {}, { signal } = {}) => {
+    const consulta = new URLSearchParams(
+      Object.entries(parametro).filter(([, valor]) => valor !== '' && valor !== null && valor !== undefined),
+    );
+    return request(`/historias/pagina?${consulta.toString()}`, { signal });
+  },
   save: (story, { signal } = {}) => request(`/historias/${encodeURIComponent(story.id)}`, { method: 'PUT', body: story, signal }),
   remove: (id, { signal } = {}) => request(`/historias/${encodeURIComponent(id)}`, { method: 'DELETE', signal }),
 });

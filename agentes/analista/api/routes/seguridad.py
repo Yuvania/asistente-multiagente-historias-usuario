@@ -50,6 +50,7 @@ class RolDatos(BaseModel):
     nombre: str | None = Field(default=None, max_length=80)
     descripcion: str | None = Field(default=None, max_length=300)
     acciones: list[str] | None = Field(default=None, max_length=200)
+    activo: bool | None = None
 
 
 def _seguridad(request: Request):
@@ -228,7 +229,8 @@ def crear_rol(body: RolDatos, request: Request,
 def actualizar_rol(rol_id: str, body: RolDatos, request: Request,
                    actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> dict[str, Any]:
     return _seguridad(request).actualizar_rol(
-        rol_id, nombre=body.nombre, descripcion=body.descripcion, lista_accion=body.acciones, autor=actual)
+        rol_id, nombre=body.nombre, descripcion=body.descripcion, lista_accion=body.acciones, activo=body.activo,
+        autor=actual)
 
 
 @router.delete("/mantenimiento/roles/{rol_id}", status_code=status.HTTP_204_NO_CONTENT,

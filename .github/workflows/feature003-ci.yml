@@ -135,3 +135,4 @@ jobs:
           agentes/analista/tests/unit/test_reintento_y_aviso.py
           agentes/analista/tests/unit/test_reinicio_datos.py
           agentes/analista/tests/unit/test_repositorio_comparar.py
+          agentes/analista/tests/unit/test_paginacion_historia.py

@@ -35,6 +35,12 @@ export async function simularApiVacia(page, { listaHistoria = [] } = {}) {
   await page.route('**/api/analista/repositorio/lecciones**', (route) => json(route, []));
   await page.route('**/api/analista/pendientes', (route) => json(route, { por_decidir: [], avisos: [], total: 0 }));
   await page.route('**/api/analista/historias/*/documentos', (route) => json(route, DOCUMENTOS_VACIO));
+  // El listado paginado: una sola página con las historias de la prueba.
+  await page.route('**/api/analista/historias/pagina**', (route) => json(route, {
+    registros: listaHistoria,
+    paginaInfo: { paginaActual: 1, cantidadPorPagina: 10, cantidadPaginas: 1, total: listaHistoria.length },
+    listaAnio: [],
+  }));
 }
 
 // Documentos de una HU sin nada adjunto y con el almacenamiento configurado.

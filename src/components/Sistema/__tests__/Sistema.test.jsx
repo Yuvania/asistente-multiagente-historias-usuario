@@ -35,11 +35,15 @@ describe('Mantenimiento › Sistemas', () => {
     conRutas('/mantenimiento/sistemas');
 
     const fila = (await screen.findByText('Matrícula Demo')).closest('tr');
-    expect(within(fila).getByText('2 términos · 2 reglas')).toBeInTheDocument();
+    expect(within(fila).getByText('Activo')).toBeInTheDocument();
     expect(within(fila).getByText(/1 cambiaron en el código/)).toBeInTheDocument();
-    expect(within(fila).getByText('Aparece al crear HU')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Activos \(1\)/ }));
+    // El repositorio y las fuentes aprobadas se ven en el detalle, no en la tabla.
+    expect(within(fila).queryByText('2 términos · 2 reglas')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Estado'), 'activos');
+    await user.click(screen.getByRole('button', { name: /Buscar/ }));
     expect(screen.queryByText('Biblioteca Demo')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Limpiar/ }));
+    expect(await screen.findByText('Biblioteca Demo')).toBeInTheDocument();
   });
 
   it('valida el repositorio antes de registrar y abre las fuentes propuestas', async () => {

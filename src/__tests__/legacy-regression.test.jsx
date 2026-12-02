@@ -43,7 +43,7 @@ describe('legacy regression (Historias de Usuario)', () => {
   ])('keeps page and navigation available at %s', async (path, heading) => {
     renderAt(path);
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).toBeInTheDocument();
   });
 
   it('keeps the dashboard action navigating to the existing Stepper', async () => {
@@ -60,7 +60,8 @@ describe('legacy regression (Historias de Usuario)', () => {
     await user.click(screen.getByRole('button', { name: /Ver listado completo de historias/i }));
     expect(await screen.findByRole('heading', { name: /^Historias de Usuario$/i })).toBeInTheDocument();
 
-    await user.type(screen.getByPlaceholderText(/Buscar por título o código ID/i), 'HU-101');
+    await user.type(screen.getByLabelText('Código'), 'HU-101');
+    await user.click(screen.getByRole('button', { name: /Buscar/ }));
     expect(screen.getAllByRole('button', { name: 'Ver' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Ver' }));
     expect(await screen.findByRole('heading', { name: /HU-101/ })).toBeInTheDocument();

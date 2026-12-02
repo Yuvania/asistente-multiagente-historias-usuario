@@ -14,6 +14,13 @@ export const habilitarSincronizacion = (habilitada = true) => {
   sincronizacionHabilitada = habilitada;
 };
 
+// La aplicación real lee de la base de datos (por ejemplo, el listado paginado de historias); sin ella
+// (pruebas, desarrollo sin backend) se trabaja con la caché local.
+export const sincronizacionActiva = () => sincronizacionHabilitada;
+
+// Espera a que se terminen de enviar los cambios pendientes (por ejemplo, antes de volver a pedir una página).
+export const esperarEscrituras = () => colaEscritura;
+
 // Cuenta las escrituras locales: si cambia mientras se lee la base, la lectura ya quedó vieja.
 let contadorEscritura = 0;
 

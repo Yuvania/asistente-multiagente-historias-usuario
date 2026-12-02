@@ -215,6 +215,14 @@ Salieron de las pruebas de robustez (requerimiento de otro sistema, inyección d
 - **Relevancia de las fuentes:** la búsqueda híbrida se filtra por similitud coseno (consulta vectorial aparte)
   con `CONOCIMIENTO_SIMILITUD_MINIMA` (0,30 por defecto; 0 la desactiva). El log `busqueda_relevancia` da los
   números para calibrarla.
+- **Listados paginados:** `TablaPaginadaComponent` es la tabla de todos los listados que crecen. Historias se pagina
+  en el servidor (`GET /historias/pagina` con `pagina`, `cantidad` 10/25/50/100, `codigo`, `titulo`, `estado`, `sistema`
+  y `anio`; lógica en `agentes/historias/paginacion.py`): devuelve solo el resumen de cada fila y `paginaInfo`. Roles,
+  Sistemas y las acciones de un rol son listas cortas y se paginan en el navegador (`usePaginacionLocal`). Sin backend
+  (pruebas y desarrollo) el listado de historias pagina la caché local con los mismos filtros
+  (`src/utils/paginacionHistoria.js`). Pendiente: el detalle y la edición todavía leen la caché completa de historias.
+- **Roles activos e inactivos:** la columna `rol.activo` (se agrega sola a una base existente). Un rol inactivo no da
+  acciones a nadie pero conserva las suyas y sus usuarios; el Administrador no se inactiva ni se elimina.
 - **HU duplicada:** en el primer análisis, `core/hu_parecida.py` compara el requerimiento por embeddings con las
   últimas 100 HU aprobadas (título, requerimiento y «quiero»; una sola llamada). Si la más parecida supera
   `HU_PARECIDA_SIMILITUD_MINIMA` (0,80 por defecto), va en `analyst_response.hu_parecida` y el Paso 2 avisa, con
