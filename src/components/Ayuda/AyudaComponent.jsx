@@ -1,12 +1,11 @@
 import React from 'react';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { SeccionesConPestanasComponent } from '../HistoriaUsuario/detalle/SeccionesConPestanasComponent';
-import { TarjetaItemsAyudaComponent } from './TarjetaItemsAyudaComponent';
 import { EjemploHuAyudaComponent } from './EjemploHuAyudaComponent';
 import { EquipoAyudaComponent } from './EquipoAyudaComponent';
 import { ArquitecturaAyudaComponent } from './ArquitecturaAyudaComponent';
 import { GobernanzaAyudaComponent } from './GobernanzaAyudaComponent';
-import { PRUEBAS_AUTOMATIZADAS } from '../../data/ayudaDocumentacion';
+import { PruebasAyudaComponent } from './PruebasAyudaComponent';
 
 // Lo de uso diario (pasos del asistente, acciones sobre una HU, lo que falta definir y el diseño) está en el
 // manual de usuario en PDF; aquí queda lo que explica el sistema.
@@ -15,17 +14,7 @@ const SECCIONES = [
   { id: 'ejemplo', titulo: 'Ejemplo de HU generada', contenido: <EjemploHuAyudaComponent /> },
   // Documento de gobernanza de la IA: fichas de los agentes, política de uso, baja confianza y amenazas.
   { id: 'gobernanza', titulo: 'Gobernanza', contenido: <GobernanzaAyudaComponent /> },
-  {
-    id: 'pruebas',
-    titulo: 'Pruebas automatizadas',
-    contenido: (
-      <TarjetaItemsAyudaComponent
-        title="Pruebas automatizadas con Playwright"
-        subtitle="Qué prueban, dónde corren y cómo se configuran"
-        items={PRUEBAS_AUTOMATIZADAS}
-      />
-    ),
-  },
+  { id: 'pruebas', titulo: 'Pruebas automatizadas', contenido: <PruebasAyudaComponent /> },
   { id: 'equipo', titulo: 'Equipo', contenido: <EquipoAyudaComponent /> },
 ];
 

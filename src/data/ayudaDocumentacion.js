@@ -148,52 +148,28 @@ export const RESUMEN_ARQUITECTURA = [
 ];
 
 // --- Pruebas automatizadas (Mantenimiento › Pruebas automatizadas) ----------------------
-export const PRUEBAS_AUTOMATIZADAS = [
-  {
-    titulo: 'Qué son',
-    texto: 'Pruebas de Playwright que abren la aplicación en un navegador real y la recorren como una persona: ingresar, crear una historia, decidir pendientes, administrar roles, exportar y el propio tablero. Cada caso corre en web, tablet y móvil.',
-  },
-  {
-    titulo: 'Dónde corren',
-    texto: 'En GitHub Actions, no en Render: así no le quitan memoria a la aplicación en vivo y las evidencias no se borran con cada despliegue. GitHub levanta la aplicación con Docker (la misma imagen de Render) y la API simulada: no gastan cuota del modelo ni crean datos.',
-  },
-  {
-    titulo: 'Cómo se ejecutan',
-    texto: 'Mantenimiento › Pruebas automatizadas → Nueva ejecución: elija la opción del menú (Toda la aplicación, Notificaciones, Historias de usuario, Seguridad o Mantenimiento) y después qué probar dentro de ella (todo o una pantalla), el ambiente y el navegador, y presione Ejecutar pruebas. Solo hay una ejecución a la vez; el tablero muestra el avance y, al terminar, los casos con su error.',
-    puntos: [
-      'Ambiente Pruebas: la aplicación en un contenedor de GitHub, con la API simulada.',
-      'Ambiente Producción: solo la prueba rápida sin sesión, contra la aplicación publicada: el servicio responde, la pantalla de ingreso abre y la API pide sesión. No inicia sesión ni cambia datos, así que no necesita usuarios de QA.',
-      '«Volver a ejecutar los fallidos» repite solo los casos que fallaron.',
-      'Evidencias en GitHub: reporte HTML, JUnit y, de cada fallo, captura, video y traza.',
-    ],
-  },
-  {
-    titulo: 'Agente de Pruebas: por qué falló',
-    texto: 'Cuando un caso falla, el Agente de Pruebas lee la evidencia (error, pasos, página, consola y API) y abre la aplicación con un navegador real por Playwright MCP para confirmar la causa. En el resultado de cada caso deja qué falló, la causa probable, la evidencia, una sugerencia y si es un error de la aplicación, una prueba desactualizada o un problema del ambiente.',
-    puntos: [
-      'Solo diagnostica: no cambia nada y decide una persona.',
-      'El backend le permite 10 herramientas del navegador (navegar, leer, clic, escribir, consola y red) y solo la dirección de la aplicación de prueba.',
-      'Diagnostica como máximo 3 casos por ejecución para cuidar la cuota del modelo.',
-    ],
-  },
-  {
-    titulo: 'Configuración (una sola vez)',
-    texto: 'Lo hace quien administra el repositorio desde el que Render despliega.',
-    puntos: [
-      'GitHub → Settings → Developer settings → Fine-grained tokens: un token solo para ese repositorio, con permiso Actions: Read and write.',
-      'Render → Environment: GITHUB_PRUEBAS_TOKEN con ese token. El repositorio y la rama se toman solos de Render.',
-      'Para el Agente de Pruebas: en GitHub → Settings → Secrets and variables → Actions, el secret AZURE_OPENAI_API_KEY y la variable AZURE_OPENAI_ENDPOINT.',
-      'Cambiar de repositorio (por ejemplo, del de un compañero al propio) = cambiar el token.',
-    ],
-  },
-  {
-    titulo: 'Sin GitHub: en cualquier computadora',
-    texto: 'Con Docker: docker compose up --build levanta la aplicación en http://localhost:10000 y docker compose --profile pruebas run --rm pruebas corre las pruebas (con --grep @basicas, solo una suite). Las evidencias quedan en la carpeta reportes-pruebas.',
-  },
-  {
-    titulo: 'Agregar una prueba',
-    texto: 'Un archivo e2e/<modulo>.spec.js con la etiqueta de su opción del menú y la de su pantalla (tag: [\'@seguridad\', \'@roles\']). Una suite nueva se registra en agentes/pruebas/catalogo_pruebas.py, con su opción del menú, y en las opciones del workflow; una prueba de estructura revisa que las tres listas coincidan.',
-  },
+// Ayuda › Pruebas automatizadas: los pasos del diagrama (uno por número), corto.
+export const PASO_PRUEBAS = [
+  'En Mantenimiento › Pruebas automatizadas elige qué probar y presiona Ejecutar pruebas.',
+  'La API no corre las pruebas: arranca el workflow en GitHub Actions con un token de GitHub.',
+  'Playwright abre un navegador real y recorre la aplicación (la misma imagen de Render, con la API simulada) en web, tablet y móvil.',
+  'Si un caso falla, el Agente de Pruebas usa Playwright MCP: un navegador que el agente maneja como herramienta.',
+  'Con él abre la aplicación de prueba y lee la página, la consola y las llamadas a la API.',
+  'Azure OpenAI le ayuda a explicar la causa: error de la aplicación, prueba desactualizada o ambiente.',
+  'Las evidencias de cada fallo (captura, video y traza) quedan en GitHub.',
+  'El tablero lee el resumen y muestra cada caso con su resultado y su diagnóstico.',
+];
+
+export const PLAYWRIGHT_Y_MCP = [
+  { que: 'Playwright', quien: 'GitHub Actions', para: 'Correr las pruebas escritas (carpeta e2e) como lo haría una persona.' },
+  { que: 'Playwright MCP', quien: 'Agente de Pruebas', para: 'Investigar un fallo: navegar y leer la aplicación de prueba. Solo 10 herramientas de lectura y navegación, y solo esa dirección.' },
+];
+
+export const PUNTO_PRUEBAS = [
+  'Corren en GitHub, no en Render: no le quitan memoria a la aplicación, no gastan cuota del modelo ni crean datos.',
+  'El agente solo diagnostica (máximo 3 casos por ejecución): no cambia nada y decide una persona.',
+  'En Producción solo corre la prueba rápida sin sesión: no inicia sesión ni cambia datos.',
+  'Configuración (una vez): GITHUB_PRUEBAS_TOKEN en Render, con permiso de Actions sobre el repositorio (detalle en DESPLIEGUE.md).',
 ];
 
 export const CAPA_ARQUITECTURA = [

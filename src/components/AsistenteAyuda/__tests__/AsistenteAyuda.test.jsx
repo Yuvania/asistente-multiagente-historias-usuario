@@ -115,6 +115,16 @@ describe('página de Ayuda', () => {
     ['Paleta de colores', 'Cómo se hace un cambio', 'Repositorio de pruebas del Asesor Técnico', 'Qué hace cada opción del menú']
       .forEach((titulo) => expect(within(panel).queryByText(titulo)).not.toBeInTheDocument());
 
+    // Pruebas automatizadas: diagrama, pasos numerados y la diferencia entre Playwright y Playwright MCP.
+    await user.click(screen.getByRole('tab', { name: /Pruebas automatizadas/ }));
+    const pruebasTab = screen.getByRole('tabpanel');
+    expect(within(pruebasTab).getByRole('img', { name: 'Cómo corren las pruebas automatizadas' })).toBeInTheDocument();
+    expect(within(pruebasTab).getAllByRole('listitem').length).toBeGreaterThanOrEqual(8);
+    const playwright = within(pruebasTab).getByRole('table', { name: 'Playwright y Playwright MCP' });
+    expect(within(playwright).getByRole('rowheader', { name: 'Playwright MCP' })).toBeInTheDocument();
+    expect(within(playwright).getByText('Agente de Pruebas')).toBeInTheDocument();
+    expect(within(pruebasTab).queryByText('Configuración (una sola vez)')).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('tab', { name: /Ejemplo de HU generada/ }));
     expect(screen.getByRole('img', { name: /historia de usuario generada/i })).toBeInTheDocument();
 

@@ -1,34 +1,12 @@
 import React from 'react';
+import { Caja, Flecha as FlechaBase, Grupo, Punta } from './DiagramaPiezaComponent';
 
 // Diagrama de las tecnologías y cómo se hablan. Cada número es una fila de la tabla «Cómo se hablan».
 // Las flechas son rectas y no se cruzan: cada pieza de la aplicación habla con los servicios de su misma fila.
 // Colores solo con variables del tema (marca «Ciruela corporativa»), así se ve igual en modo claro y oscuro.
 
-const Caja = ({ x, y, ancho, alto, titulo, detalle, variante = '' }) => (
-  <g>
-    <rect className={`diagrama__caja ${variante}`} x={x} y={y} width={ancho} height={alto} rx="8" />
-    <text className="diagrama__titulo" x={x + ancho / 2} y={y + (detalle ? alto / 2 - 4 : alto / 2 + 5)} textAnchor="middle">{titulo}</text>
-    {detalle && (
-      <text className="diagrama__detalle" x={x + ancho / 2} y={y + alto / 2 + 15} textAnchor="middle">{detalle}</text>
-    )}
-  </g>
-);
-
-const Grupo = ({ x, y, ancho, alto, titulo }) => (
-  <g>
-    <rect className="diagrama__grupo" x={x} y={y} width={ancho} height={alto} rx="12" />
-    <text className="diagrama__grupo-titulo" x={x + 14} y={y + 20}>{titulo}</text>
-  </g>
-);
-
-// Flecha con su número en el medio; doble si la conversación va y vuelve.
-const Flecha = ({ d, numero, nx, ny, doble = false }) => (
-  <g>
-    <path className="diagrama__flecha" d={d} markerEnd="url(#diagrama-punta)" markerStart={doble ? 'url(#diagrama-punta-inicio)' : undefined} />
-    <circle className="diagrama__numero" cx={nx} cy={ny} r="11" />
-    <text className="diagrama__numero-texto" x={nx} y={ny + 4} textAnchor="middle">{numero}</text>
-  </g>
-);
+const P = 'arquitectura';
+const Flecha = (props) => <FlechaBase prefijo={P} {...props} />;
 
 export const DiagramaArquitecturaComponent = () => (
   <figure className="ayuda-diagrama">
@@ -41,14 +19,7 @@ export const DiagramaArquitecturaComponent = () => (
           trazas a Application Insights; los agentes usan Azure OpenAI, Azure AI Search, Azure SQL y el repositorio de
           código del sistema. GitHub Actions prueba y publica cada cambio.
         </desc>
-        <defs>
-          <marker id="diagrama-punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path className="diagrama__punta" d="M0 0 L10 5 L0 10 z" />
-          </marker>
-          <marker id="diagrama-punta-inicio" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path className="diagrama__punta" d="M10 0 L0 5 L10 10 z" />
-          </marker>
-        </defs>
+        <Punta prefijo={P} />
 
         {/* Personas */}
         <Caja x={20} y={55} ancho={135} alto={80} titulo="Personas" detalle="Negocio · PO · analista" variante="diagrama__caja--persona" />
