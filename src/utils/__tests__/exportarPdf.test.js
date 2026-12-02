@@ -29,6 +29,13 @@ describe('exportar PDF', () => {
     expect(contenido.referencias.find(([r]) => r === 'Solicitante')[1]).toBe(PENDIENTE);
   });
 
+  it('las firmas solo muestran lo que escribió la persona; quien creó la HU no se toma como Product Owner', () => {
+    const sinFirma = armarContenido({ ...historia, signers: {}, createdBy: 'Administrador Prueba' });
+    expect(sinFirma.firmas[0]).toEqual(['Elaborado y Product Owner:', PENDIENTE]);
+    expect(sinFirma.firmas.flat()).not.toContain('Administrador Prueba');
+    expect(armarContenido(historia).firmas[0]).toEqual(['Elaborado y Product Owner:', 'Persona A']);
+  });
+
   it('genera un PDF de al menos una página y un nombre seguro', () => {
     const doc = construirPdf(historia);
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);

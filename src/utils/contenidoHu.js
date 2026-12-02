@@ -42,10 +42,8 @@ export function armarContenido(historia) {
     beneficios: limpiarLista(hu.benefits),
     // Una fila por entrada de la bitácora: Fecha | Tipo | Origen | Comentario | Estado.
     observaciones: filasBitacora(hu),
-    firmas: ROLES_FIRMA.map((rol) => [
-      `${rol.rotulo}:`,
-      valorOPendiente(firmante[rol.clave] || (rol.clave === 'elaborado' ? hu.createdBy : '')),
-    ]),
+    // Cada firma la escribe la persona: quien crea la HU no es necesariamente el Product Owner (puede ser Negocio).
+    firmas: ROLES_FIRMA.map((rol) => [`${rol.rotulo}:`, valorOPendiente(firmante[rol.clave])]),
     criterios: (hu.acceptanceCriteria ?? []).map((criterio) => {
       const partes = [
         ['Dado que', criterio.given],
