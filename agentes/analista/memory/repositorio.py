@@ -81,6 +81,8 @@ hu_aprobada = Table(
     # Impacto, decisiones, dependencias, pendientes técnicos, devoluciones del PO y beneficios (JSON).
     Column("seguimiento", _Largo),
     Column("aprobada_en", String(40), nullable=False),
+    # Sistema al que pertenece: sus HU aprobadas son las «HU similares» de ese sistema y de ningún otro.
+    Column("sistema_id", String(36)),
 )
 solicitud_cambio = Table(
     "solicitud_cambio", _metadata,
@@ -134,6 +136,7 @@ workflow_guardado = Table(
     Column("punto_control", _Largo),
     Column("creado_en", String(40), nullable=False),
     Column("actualizado_en", String(40), nullable=False),
+    Column("sistema_id", String(36)),  # sistema registrado de la HU (para el aviso de HU duplicada)
     Index("ix_workflow_guardado_estado", "estado"),
 )
 
@@ -203,7 +206,7 @@ def _verificar_esquema(motor) -> None:
 
 
 # Columnas agregadas después de crear la tabla: create_all no altera tablas existentes.
-_COLUMNA_NUEVA = {"hu_aprobada": ("seguimiento",), "workflow_guardado": ("creado_por_usuario",)}
+_COLUMNA_NUEVA = {"hu_aprobada": ("seguimiento", "sistema_id"), "workflow_guardado": ("creado_por_usuario", "sistema_id")}
 
 
 def _agregar_columnas_nuevas(motor) -> None:
@@ -298,6 +301,8 @@ class RepositorioHU:
             "seguimiento": json.dumps(hu.get("seguimiento") or {}, ensure_ascii=False),
             "aprobada_en": aprobada_en,
         }
+        if hu.get("sistema_id"):
+            valores["sistema_id"] = str(hu["sistema_id"])[:36]
         with self.motor.begin() as conexion:
             existe = conexion.execute(select(hu_aprobada.c.id).where(hu_aprobada.c.id == hu["id"])).first()
             if existe:
@@ -320,6 +325,8 @@ class RepositorioHU:
             "punto_control": json.dumps(registro.get("punto_control"), ensure_ascii=False),
             "actualizado_en": ahora,
         }
+        if registro.get("sistema_id"):
+            valores["sistema_id"] = str(registro["sistema_id"])[:36]
         with self.motor.begin() as conexion:
             existe = conexion.execute(
                 select(workflow_guardado.c.id).where(workflow_guardado.c.id == registro["id"])).first()
@@ -407,14 +414,75 @@ class RepositorioHU:
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
 
-    def listar_hu_para_comparar(self, limite: int = 100) -> list[dict[str, Any]]:
-        """Las HU aprobadas más recientes, con lo necesario para compararlas con un requerimiento nuevo."""
+    def listar_hu_para_comparar(self, limite: int = 100, sistema_id: str | None = None) -> list[dict[str, Any]]:
+        """Las HU aprobadas más recientes del sistema, con lo necesario para compararlas con un requerimiento nuevo.
+
+        Sin sistema no hay con qué comparar: una HU de otro sistema nunca es «la misma HU».
+        """
+        if not sistema_id:
+            return []
         consulta = select(
             hu_aprobada.c.id, hu_aprobada.c.codigo, hu_aprobada.c.titulo, hu_aprobada.c.requerimiento,
-            hu_aprobada.c.historia,
-        ).order_by(hu_aprobada.c.aprobada_en.desc()).limit(limite)
+            hu_aprobada.c.historia, hu_aprobada.c.aclaraciones,
+        ).where(hu_aprobada.c.sistema_id == sistema_id).order_by(hu_aprobada.c.aprobada_en.desc()).limit(limite)
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
+
+    def listar_en_proceso_para_comparar(self, sistema_id: str | None, limite: int = 100) -> list[dict[str, Any]]:
+        """Las HU que se están redactando para el mismo sistema (sin terminar ni cancelar)."""
+        if not sistema_id:
+            return []
+        consulta = select(workflow_guardado.c.id, workflow_guardado.c.titulo, workflow_guardado.c.formulario).where(
+            workflow_guardado.c.sistema_id == sistema_id,
+            workflow_guardado.c.estado.in_(("esperando", "en_ejecucion", "error")),
+            workflow_guardado.c.modo == "pre_grooming",
+        ).order_by(workflow_guardado.c.actualizado_en.desc()).limit(limite)
+        lista: list[dict[str, Any]] = []
+        with self.motor.connect() as conexion:
+            for fila in conexion.execute(consulta):
+                try:
+                    formulario = json.loads(fila.formulario or "{}")
+                except ValueError:
+                    logger.info("workflow_formulario_ilegible")
+                    formulario = {}
+                lista.append({"id": fila.id, "codigo": (str(formulario.get("codigoHu") or "").strip()[:60] or None),
+                              "titulo": fila.titulo, "requerimiento": str(formulario.get("description") or "")[:4000],
+                              "historia": "{}"})
+        return lista
+
+    def sistema_de_hu(self, hu_id: str) -> str | None:
+        with self.motor.connect() as conexion:
+            fila = conexion.execute(select(hu_aprobada.c.sistema_id).where(hu_aprobada.c.id == hu_id)).first()
+        return fila[0] if fila else None
+
+    def hu_sin_sistema(self) -> list[dict[str, Any]]:
+        """HU aprobadas antes de guardar el sistema, con el nombre que tenía su formulario o su copia de trabajo."""
+        with self.motor.connect() as conexion:
+            lista_id = [fila.id for fila in conexion.execute(
+                select(hu_aprobada.c.id).where(hu_aprobada.c.sistema_id.is_(None)))]
+            resultado: list[dict[str, Any]] = []
+            for hu_id in lista_id:
+                nombre = ""
+                fila = conexion.execute(select(historia.c.datos).where(historia.c.id == hu_id)).first()
+                if fila is not None:
+                    try:
+                        nombre = str(json.loads(fila.datos).get("system") or "")
+                    except ValueError:
+                        logger.info("historia_ilegible_sin_sistema")
+                if not nombre:
+                    fila = conexion.execute(
+                        select(workflow_guardado.c.formulario).where(workflow_guardado.c.id == hu_id)).first()
+                    if fila is not None:
+                        try:
+                            nombre = str(json.loads(fila.formulario or "{}").get("system") or "")
+                        except ValueError:
+                            logger.info("workflow_formulario_ilegible")
+                resultado.append({"id": hu_id, "sistema": nombre})
+        return resultado
+
+    def asignar_sistema_hu(self, hu_id: str, sistema_id: str) -> None:
+        with self.motor.begin() as conexion:
+            conexion.execute(update(hu_aprobada).where(hu_aprobada.c.id == hu_id).values(sistema_id=sistema_id))
 
     def aprobada_en(self, hu_id: str) -> str | None:
         """Cuándo aprobó el PO la HU, o None si no está en el Repositorio de HU (nunca se aprobó)."""

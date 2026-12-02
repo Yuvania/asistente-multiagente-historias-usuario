@@ -88,7 +88,6 @@ def _local_sources() -> list[SourceRecord]:
     """Read allowlisted fixtures and approved repository entries without executing code."""
     loader = AuthorizedSourceLoader()
     records = loader.load_json_sources()
-    records.extend(loader.load_demo_code())
     try:
         histories, lessons = load_memory_entries()
     except Exception as exc:
@@ -325,10 +324,8 @@ def _valid_source_ref(metadata: Mapping[str, Any]) -> bool:
             and metadata.get("approval_status") == "aprobada"
         )
     fixture_names = {
-        "glosario": "glosario.json",
         "estandares": "estandares.json",
         "checklist": "checklist_vacios.json",
-        "hu_aprobadas": "hu_similares.json",
     }
     filename = fixture_names.get(str(namespace))
     return bool(

@@ -56,20 +56,14 @@ def _stable_json_id(record: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
 
 
+# Solo lo común a todos los sistemas (de la organización). El glosario, las reglas y las HU de cada sistema
+# viven en la base de datos (``agentes/sistemas``): no hay archivos preparados a mano por sistema.
 _JSON_SOURCES: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...]]] = {
-    "glosario": (
-        "glosario.json", "glosario", ("termino", "definicion", "fuente", "terminos"), (),
-    ),
     "estandares": (
         "estandares.json", "estandares", ("id", "titulo", "regla", "referencia", "terminos"), (),
     ),
     "checklist": (
         "checklist_vacios.json", "checklist", ("id", "categoria", "descripcion", "terminos"), (),
-    ),
-    # Estas HU son ejemplos ficticios. Comparten el espacio de HU aprobadas
-    # por compatibilidad de namespaces, pero nunca se etiquetan como aprobadas.
-    "hu_similares": (
-        "hu_similares.json", "hu_aprobadas", ("id", "titulo", "resumen", "aclaraciones", "similitud", "terminos"), (),
     ),
 }
 
@@ -85,11 +79,6 @@ def _validate_json_record(name: str, item: Any) -> dict[str, Any]:
         raise SourceError("El archivo JSON no cumple el esquema autorizado.")
     if not isinstance(item["terminos"], list) or any(not isinstance(x, str) for x in item["terminos"]):
         raise SourceError("El archivo JSON no cumple el esquema autorizado.")
-    if name == "hu_similares":
-        if not isinstance(item["aclaraciones"], list) or any(not isinstance(x, str) for x in item["aclaraciones"]):
-            raise SourceError("El archivo JSON no cumple el esquema autorizado.")
-        if isinstance(item["similitud"], bool) or not isinstance(item["similitud"], (int, float)) or not 0 <= item["similitud"] <= 1:
-            raise SourceError("El archivo JSON no cumple el esquema autorizado.")
     for key in optional:
         if key in item and not isinstance(item[key], list):
             raise SourceError("El archivo JSON no cumple el esquema autorizado.")
@@ -147,7 +136,7 @@ class AuthorizedSourceLoader:
             records.append(SourceRecord(
                 namespace=namespace,
                 source_id=source_id,
-                source_kind="simulated_reference" if name == "hu_similares" else "simulated_fixture",
+                source_kind="simulated_fixture",
                 source_ref=f"agentes/analista/fuentes/{filename}#{source_id}",
                 origin=f"JSON ficticio: {filename}",
                 text=text,

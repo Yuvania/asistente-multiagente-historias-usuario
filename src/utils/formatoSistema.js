@@ -1,9 +1,9 @@
 // Textos de la pantalla Sistemas, sin React (con pruebas en __tests__).
 
-export const ETIQUETA_TIPO = Object.freeze({ glosario: 'Glosario', regla: 'Reglas', modulo: 'Módulos' });
+export const ETIQUETA_TIPO = Object.freeze({ glosario: 'Glosario', regla: 'Reglas' });
 
 // Nombre de la columna principal en cada pestaña.
-export const NOMBRE_COLUMNA = Object.freeze({ glosario: 'Término', regla: 'Regla', modulo: 'Módulo' });
+export const NOMBRE_COLUMNA = Object.freeze({ glosario: 'Término', regla: 'Regla' });
 
 // El sistema queda activo al registrarlo: sus fuentes se generan del código y la persona las ajusta si hace falta.
 export function estadoSistema(sistema) {
@@ -12,12 +12,11 @@ export function estadoSistema(sistema) {
     : { texto: 'Activo', variante: 'aprobada' };
 }
 
-// «39 términos · 20 reglas · 8 módulos» (o «Sin fuentes»).
+// «39 términos · 20 reglas» (o «Sin fuentes»).
 export function textoFuente(resumen = {}) {
   const parte = [
     [resumen.glosario?.total ?? 0, 'término', 'términos'],
     [resumen.regla?.total ?? 0, 'regla', 'reglas'],
-    [resumen.modulo?.total ?? 0, 'módulo', 'módulos'],
   ].filter(([cantidad]) => cantidad > 0).map(([cantidad, uno, varios]) => `${cantidad} ${cantidad === 1 ? uno : varios}`);
   return parte.length ? parte.join(' · ') : 'Sin fuentes';
 }

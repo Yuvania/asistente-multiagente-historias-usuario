@@ -10,14 +10,15 @@ DEFINICION = DefinicionAgente(
     propiedad=PropiedadAgente(
         autonomia="Decide qué estándares y HU similares consultar y si la historia requiere corrección.",
         razonamiento="Evalúa la historia contra los estándares y el checklist de calidad.",
-        herramienta="Estándares, checklist y HU similares por su servidor MCP.",
+        herramienta="Reglas y HU similares del sistema de la HU; estándares y checklist de la organización.",
         memoria="Análisis aclarado, historia anterior, observaciones de la ronda previa y Repositorio de HU.",
     ),
-    herramienta={"consultar_estandares", "aplicar_checklist_vacios", "buscar_hu_similares"},
+    herramienta={"consultar_estandares", "aplicar_checklist_vacios", "buscar_hu_similares", "consultar_reglas_sistema"},
     fuente={
         "estandares": {"simulated_fixture"},
         "checklist": {"simulated_fixture"},
-        "hu_aprobadas": {"simulated_reference", "approved_history"},
+        "hu_aprobadas": {"approved_history"},
+        "reglas": {"system_source"},
     },
     maximo_ronda=1,
     # Escribe la historia que se aprueba: se le exige más.

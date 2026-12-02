@@ -9,6 +9,7 @@ export const NOMBRE_AGENTE = Object.freeze({
 
 export const NOMBRE_HERRAMIENTA = Object.freeze({
   consultar_glosario: 'el glosario',
+  consultar_reglas_sistema: 'las reglas del sistema',
   buscar_hu_similares: 'HU similares',
   consultar_estandares: 'los estándares',
   aplicar_checklist_vacios: 'el checklist de vacíos',

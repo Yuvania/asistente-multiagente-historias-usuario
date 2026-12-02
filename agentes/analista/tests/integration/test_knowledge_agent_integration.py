@@ -132,22 +132,59 @@ async def test_redactor_plans_and_gets_its_evidence_only_through_its_mcp_server(
     async def analyst(_state):
         return _ready_analysis()
 
+    conocimiento = _conocimiento_del_sistema()
     runtime = WorkflowRuntime(analyst=analyst, advisor=_assessment, knowledge_retriever=retriever)
     result = await runtime.execute(WorkflowCreateRequest(
-        mode=FlowMode.PRE_GROOMING, requirement="Consultar vigencia de póliza",
+        mode=FlowMode.PRE_GROOMING, requirement="Consultar vigencia de póliza", sistema_id=SISTEMA,
     ))
 
     assert result.current_stage == WorkflowStage.PO_APPROVAL
     assert result.status == WorkflowStatus.INTERRUPTED
     assert not queue
-    assert {namespace for _role, namespace, _query, _limit in retriever.calls} == {"estandares", "checklist", "hu_aprobadas"}
+    # Lo común sale del RAG; las HU similares, de la base y solo del sistema de la HU.
+    assert {namespace for _role, namespace, _query, _limit in retriever.calls} == {"estandares", "checklist"}
     assert all(role == AgentId.WRITER_REVIEWER for role, _namespace, _query, _limit in retriever.calls)
+    assert conocimiento.sistema and set(conocimiento.sistema) == {SISTEMA}
     # La evidencia que el agente eligió llega a su prompt final de redacción y de revisión.
     assert "STD-PRUEBA" in prompts[1] and "HU-PRUEBA" in prompts[1] and "CHK-PRUEBA" in prompts[1]
     # La revisión reutiliza la evidencia de la redacción: no vuelve a planificar (3 llamadas, no 4).
     assert len(prompts) == 3
     assert "FASE DE PLANIFICACIÓN" not in prompts[2]
     assert "STD-PRUEBA" in prompts[2] and "HU-PRUEBA" in prompts[2] and "CHK-PRUEBA" in prompts[2]
+
+
+SISTEMA = "00000000-0000-4000-8000-0000000000b1"
+
+
+class ConocimientoFalso:
+    """Glosario, reglas y HU del sistema (en producción salen de la base, filtrados por el sistema de la HU)."""
+
+    def __init__(self):
+        self.sistema = []
+
+    def buscar_fuente(self, sistema_id, tipo, consulta, limite):
+        from agentes.sistemas.conocimiento_sistema import ResultadoBusqueda
+
+        self.sistema.append(sistema_id)
+        return ResultadoBusqueda([], "palabras", 0)
+
+    def buscar_hu(self, sistema_id, consulta, limite, excluir=()):
+        from agentes.sistemas.conocimiento_sistema import ResultadoBusqueda
+
+        self.sistema.append(sistema_id)
+        return ResultadoBusqueda([{
+            "id": "hu-1", "codigo": "HU-PRUEBA", "titulo": "HU parecida", "requerimiento": "Consulta de vigencia",
+            "historia": {"asA": "persona", "iWant": "consultar vigencia", "soThat": "saber"}, "aclaraciones": [],
+            "similitud": 0.5,
+        }], "palabras", 1)
+
+
+def _conocimiento_del_sistema():
+    from agentes.sistemas.conocimiento_sistema import establecer_conocimiento_sistema
+
+    falso = ConocimientoFalso()
+    establecer_conocimiento_sistema(falso)
+    return falso
 
 
 def _approved_repository():
@@ -189,16 +226,18 @@ async def test_change_manager_reads_only_approved_namespaces_through_its_mcp_ser
     ]
     monkeypatch.setattr(change_manager, "AzureOpenAIService", _fake_opencode(AgentId.CHANGE_MANAGER, queue, prompts))
     retriever = RetrieverSpy()
+    conocimiento = _conocimiento_del_sistema()
     runtime = WorkflowRuntime(repository=_approved_repository(), knowledge_retriever=retriever)
     result = await runtime.execute(WorkflowCreateRequest(
         mode=FlowMode.POST_GROOMING, approved_story_id=APPROVED_ID,
-        change_request="Consultar movimientos del mes",
+        change_request="Consultar movimientos del mes", sistema_id=SISTEMA,
     ))
 
     assert result.current_stage == WorkflowStage.HUMAN_DECISION
     assert result.status == WorkflowStatus.INTERRUPTED
-    assert {namespace for _role, namespace, _query, _limit in retriever.calls} == {"hu_aprobadas", "lecciones"}
+    assert {namespace for _role, namespace, _query, _limit in retriever.calls} == {"lecciones"}
     assert all(role == AgentId.CHANGE_MANAGER for role, _namespace, _query, _limit in retriever.calls)
+    assert set(conocimiento.sistema) == {SISTEMA}  # las HU aprobadas, solo del sistema de la HU que cambia
     assert "consultar_asesor_tecnico" in prompts[0]  # el Gestor puede pedir criterio técnico
     assert "HU-PRUEBA" in prompts[1] and "LEC-PRUEBA" in prompts[1]
     assert "herramientas no permitidas" in prompts[1]  # el glosario no es del Gestor

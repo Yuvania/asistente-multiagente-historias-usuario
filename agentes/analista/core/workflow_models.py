@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator, model
 
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.models import AgentTurnResponse, Question, campo_confianza, campo_motivo_confianza
-from agentes.conocimiento.repositorio_codigo import es_ruta_codigo
+from agentes.conocimiento.repositorio_codigo import es_archivo_codigo
 
 
 class FlowMode(StrEnum):
@@ -255,6 +255,9 @@ class EvidenceReference(BaseModel):
     evidence: str = Field(min_length=1, max_length=1000)
 
 
+FUENTE_REGLA_SISTEMA = "reglas_del_sistema"  # reglas vigentes del sistema de la HU (base de datos)
+
+
 class SourceCitation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -271,7 +274,12 @@ class SourceCitation(BaseModel):
 
     @model_validator(mode="after")
     def validate_allowlisted_source(self) -> "SourceCitation":
-        is_demo_file = es_ruta_codigo(self.source_ref) and self.source_id == self.source_ref
+        # Código del repositorio del sistema: ruta relativa a su raíz (archivo completo, o fragmento «ruta#L12»).
+        is_code_file = es_archivo_codigo(self.source_ref) and (
+            self.source_id == self.source_ref
+            or (self.source_id.startswith(self.source_ref + "#L") and self.source_id[len(self.source_ref) + 2:].isdigit())
+        )
+        is_system_rule = self.source_ref == FUENTE_REGLA_SISTEMA and self.source_id.startswith("regla:")
         standard_prefix = "agentes/analista/fuentes/estandares.json#"
         is_standards_file = (
             self.source_ref.startswith(standard_prefix)
@@ -282,7 +290,7 @@ class SourceCitation(BaseModel):
             self.source_ref == "agentes/analista/fuentes/estandares.json"
             and self.source_id.startswith("estandares:")
         )
-        if not (is_demo_file or is_standards_file or is_legacy_standards_file):
+        if not (is_code_file or is_system_rule or is_standards_file or is_legacy_standards_file):
             raise ValueError("La cita no pertenece a las fuentes técnicas allowlisted.")
         return self
 
@@ -427,6 +435,9 @@ class WorkflowCreateRequest(BaseModel):
     # Lo pone el backend con el usuario de la sesión (para no aprobar la historia propia).
     creado_por_usuario: str | None = Field(default=None, max_length=60)
     formulario: dict[str, str] | None = Field(default=None, max_length=20)
+    # Lo pone el backend: el sistema registrado de la HU (por el nombre del formulario, o el de la HU aprobada en
+    # un cambio). Los agentes solo consultan el glosario, las reglas, las HU y el código de ese sistema.
+    sistema_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("formulario")
     @classmethod
@@ -461,7 +472,10 @@ class WorkflowCreateRequest(BaseModel):
             approved_story_id=self.approved_story_id,
             change_request=self.change_request,
         )
-        return state.model_dump(mode="json")  # type: ignore[return-value]
+        datos = state.model_dump(mode="json")
+        if self.sistema_id:
+            datos["sistema_id"] = self.sistema_id
+        return datos  # type: ignore[return-value]
 
 
 class WorkflowStateContract(BaseModel):
@@ -498,6 +512,8 @@ class WorkflowState(TypedDict, total=False):
     requirement_input: str | None
     approved_story_id: str | None
     change_request: str | None
+    # Sistema registrado de la HU: lo que consultan los agentes se filtra por él (lo fija el backend).
+    sistema_id: str | None
     current_stage: WorkflowStage
     active_agent: AgentId
     status: WorkflowStatus

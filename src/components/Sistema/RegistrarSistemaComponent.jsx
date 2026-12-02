@@ -12,8 +12,8 @@ import { validarRepositorio } from '../../utils/formatoSistema';
 // Crear un sistema: al guardar se lee su código y se generan sus fuentes; el sistema queda activo de una vez.
 const listaPaso = [
   ['Se lee el código', 'Se descarga una copia de solo lectura del repositorio: nunca se ejecuta ni se modifica.'],
-  ['Se generan las fuentes', 'Glosario, reglas y módulos, a partir del código. No hay nada que aprobar.'],
-  ['El sistema queda activo', 'Aparece al crear una HU desde ese momento.'],
+  ['Se generan las fuentes', 'Glosario y reglas, a partir del código. No hay nada que aprobar.'],
+  ['El sistema queda activo', 'Aparece al crear una HU. Sus agentes consultan este glosario, estas reglas, su código y sus HU aprobadas.'],
   ['Usted revisa y ajusta', 'Puede editar, eliminar o agregar términos. «Revisar el código» actualiza lo generado y no toca lo suyo.'],
 ];
 
@@ -48,7 +48,7 @@ export const RegistrarSistemaComponent = () => {
     <div className="sistema">
       <TituloPaginaComponent
         title="Crear sistema"
-        description="Indique el sistema y su repositorio. Se leerá el código para generar el glosario, las reglas y los módulos."
+        description="Indique el sistema y su repositorio. Se leerá el código para generar el glosario y las reglas."
       />
       <div className="sistema__columnas">
         <form className="sistema__formulario" onSubmit={guardar} noValidate>

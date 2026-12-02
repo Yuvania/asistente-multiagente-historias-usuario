@@ -112,6 +112,7 @@ async def test_explicit_approval_persists_structured_story_once_and_reuses_threa
             "notas": [], "devoluciones_po": [], "nota_aprobacion": None,
             "aprobada_el": saved["seguimiento"]["aprobada_el"],
         },
+        "sistema_id": None,  # el flujo de la prueba no tiene sistema registrado
     }
     assert runtime._threads[paused.workflow_id] == thread_id
     with pytest.raises(WorkflowNotInterruptedError):

@@ -113,7 +113,7 @@ describe('wizard conectado al Agente Analista', () => {
 
     expect(analystApi.sendMessage.mock.calls[0][1].message).toContain('REQUERIMIENTO NUEVO');
     expect(screen.getByText('Dato conocido de prueba')).toBeInTheDocument();
-    expect(screen.getByText(/Glosario \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Glosario del sistema \(1\)/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Preguntas a Negocio \(1\)/i }));
     expect(screen.getByText(/Queda 1 pregunta pendiente/i)).toBeInTheDocument();

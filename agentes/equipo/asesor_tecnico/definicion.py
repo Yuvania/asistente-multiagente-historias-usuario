@@ -10,17 +10,18 @@ DEFINICION = DefinicionAgente(
     propiedad=PropiedadAgente(
         autonomia="Decide qué buscar en el repositorio de código y qué archivos abrir (hasta tres rondas).",
         razonamiento="Identifica módulos, dependencias y riesgos, y los explica en lenguaje de negocio.",
-        herramienta="Búsqueda en el código, lectura de archivos, estándares y HU similares por su servidor MCP.",
+        herramienta="Código del repositorio del sistema de la HU, sus reglas y HU similares; estándares de la organización.",
         memoria="Contexto de la HU consultada y Repositorio de HU.",
     ),
     herramienta={
         "consultar_estandares", "consultar_codigo_demo", "buscar_referencias_codigo",
-        "leer_archivo_codigo", "buscar_hu_similares",
+        "leer_archivo_codigo", "buscar_hu_similares", "consultar_reglas_sistema",
     },
     fuente={
         "estandares": {"simulated_fixture"},
-        "codigo": {"simulated_code"},
-        "hu_aprobadas": {"simulated_reference", "approved_history"},
+        "codigo": {"system_code"},
+        "hu_aprobadas": {"approved_history"},
+        "reglas": {"system_source"},
     },
     maximo_ronda=3,
     # Herramientas propias del Asesor (código de solo lectura), además de las de conocimiento.

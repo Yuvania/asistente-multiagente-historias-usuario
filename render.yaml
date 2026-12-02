@@ -96,12 +96,10 @@ services:
       # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; 300 es el máximo.
       - key: ANALISTA_TURN_TIMEOUT_SECONDS
         value: "300"
-      # Repositorio de código que revisa el Asesor Técnico (público, https, sin credenciales en la URL).
-      # Vacío: se usa el ejemplo incluido en ejemplos/matricula_demo.
-      - key: ASESOR_REPOSITORIO_URL
-        value: https://github.com/Yuvania/sistema-matricula-demo.git
-      - key: ASESOR_REPOSITORIO_RAMA
-        value: main
+      # El Asesor Técnico lee el repositorio registrado para el sistema de cada HU (Mantenimiento › Sistemas).
+      # La copia se renueva sola si falta o tiene más de estas horas.
+      - key: SISTEMA_CODIGO_VIGENCIA_HORAS
+        value: "24"
       # Pestaña Pruebas: token fine-grained de GitHub con «Actions: Read and write» solo sobre este repositorio.
       # El repositorio y la rama salen de Render; para cambiar de repositorio se cambia solo el token.
       - key: GITHUB_PRUEBAS_TOKEN

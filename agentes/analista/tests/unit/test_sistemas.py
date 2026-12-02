@@ -27,7 +27,7 @@ def test_proposes_rules_terms_and_modules_with_evidence_from_typescript():
     lista = proponer_fuente(EJEMPLO)
     regla = {p.clave: p for p in lista if p.tipo == TIPO_REGLA}
     glosario = {p.clave: p for p in lista if p.tipo == TIPO_GLOSARIO}
-    modulo = {p.clave for p in lista if p.tipo == TIPO_MODULO}
+    assert not [p for p in lista if p.tipo == TIPO_MODULO]  # los módulos no se copian: el Asesor lee el código
 
     assert regla["MAXIMO_CREDITO_PERIODO"].valor == "18"
     assert regla["MAXIMO_CREDITO_PERIODO"].evidencia == "web/src/models/regla.ts · MAXIMO_CREDITO_PERIODO"
@@ -38,7 +38,6 @@ def test_proposes_rules_terms_and_modules_with_evidence_from_typescript():
     assert "datoestudiante" not in glosario  # Pick<…> deriva de otro tipo: no es un término
     assert "Valor actual: 18." in regla["MAXIMO_CREDITO_PERIODO"].texto
     assert "opciontab" not in glosario  # tipos de la interfaz no son términos del negocio
-    assert "web/src/services/notaService.ts" in modulo  # sale de mapa_dependencias.md
 
 
 def test_proposes_from_csharp_and_python_too(tmp_path):
@@ -196,7 +195,7 @@ def test_new_database_seeds_matricula_demo_from_its_code(entorno, monkeypatch):
     assert {f["origen"] for lista in detalle["fuentes"].values() for f in lista} == {"codigo"}
     assert _fuente(detalle, "regla", "Maximo credito periodo")["texto"].endswith("Valor actual: 18.")
     assert _fuente(detalle, "glosario", "Estudiante")
-    assert detalle["resumen"]["modulo"]["total"] >= 10  # del mapa_dependencias.md del repositorio
+    assert set(detalle["fuentes"]) == {"glosario", "regla"}  # sin módulos
 
 
 def test_la_carga_hecha_a_mano_se_reemplaza_por_el_codigo_sin_tocar_lo_editado(entorno, monkeypatch):
@@ -297,3 +296,31 @@ def test_api_requires_the_sistema_actions(api):
     assert cliente.get("/api/analista/sistemas").status_code == 403
     assert cliente.get("/api/analista/sistemas/activos").status_code == 200
     assert cliente.post("/api/analista/sistemas", json={"nombre": "Otro", "repositorio_url": "https://github.com/o/x.git"}).status_code == 403
+
+
+def test_el_codigo_se_descarga_solo_si_falta_o_esta_viejo_y_regenera_si_cambio(entorno, monkeypatch):
+    """Lo hace el flujo antes de los agentes: nadie pulsa un botón."""
+    import os
+    import time
+
+    servicio, raiz, estado, _ = entorno
+    detalle = servicio.registrar({"nombre": "Auto", "repositorio_url": "https://github.com/org/auto.git"}, None)
+    marca = servicio.project_root / "repositorio_sistema" / detalle["id"] / ".origen-repositorio.json"
+    marca.parent.mkdir(parents=True, exist_ok=True)
+    marca.write_text("{}", encoding="utf-8")
+
+    llamada = []
+    original = servicio._sincronizador
+    servicio._sincronizador = lambda *args: (llamada.append(args), original(*args))[1]
+    assert servicio.asegurar_codigo(detalle["id"]) == "vigente"  # copia reciente: no descarga
+    assert llamada == []
+
+    vieja = time.time() - 25 * 3600
+    os.utime(marca, (vieja, vieja))
+    assert servicio.asegurar_codigo(detalle["id"]) in {"descargado", "regenerado"}
+    assert len(llamada) == 1
+
+    estado["falla"] = True
+    os.utime(marca, (vieja, vieja))
+    assert servicio.asegurar_codigo(detalle["id"]) == "no_disponible"  # sin código, la HU sigue
+    assert servicio.asegurar_codigo("no-existe") == "no_disponible"

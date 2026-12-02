@@ -80,6 +80,7 @@ class QuestionState(StrEnum):
 
 class ToolName(StrEnum):
     GLOSSARY = "consultar_glosario"
+    SYSTEM_RULES = "consultar_reglas_sistema"
     SIMILAR_STORIES = "buscar_hu_similares"
     STANDARDS = "consultar_estandares"
     EMPTY_CHECKLIST = "aplicar_checklist_vacios"
@@ -223,12 +224,13 @@ class PasoPlan(ContractModel):
 
 
 class HuParecida(ContractModel):
-    """HU aprobada muy parecida al requerimiento: se avisa en el Paso 2; la persona decide si sigue."""
+    """HU del mismo sistema muy parecida al requerimiento (aprobada o en proceso): se avisa en el Paso 2."""
 
     id: str = Field(min_length=1, max_length=60)
     codigo: str | None = Field(default=None, max_length=60)
     titulo: str = Field(min_length=1, max_length=200)
     similitud: float = Field(ge=0, le=1)
+    estado: Literal["aprobada", "en_proceso"] = "aprobada"
 
 
 class AgentTurnResponse(ContractModel):
@@ -368,7 +370,7 @@ class ModeloCheck(ContractModel):
 
 class McpCheck(ContractModel):
     status: CheckStatus
-    tools: list[ToolName] = Field(max_length=4)
+    tools: list[ToolName] = Field(max_length=5)
 
     @model_validator(mode="after")
     def validate_tool_set(self) -> "McpCheck":

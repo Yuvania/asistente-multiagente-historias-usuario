@@ -27,23 +27,25 @@ from agentes.analista.core.models import campo_confianza, campo_motivo_confianza
 from agentes.analista.core.ciclo_agente import ResultadoCiclo, ejecutar_ciclo
 from agentes.analista.core.azure_openai_service import AzureOpenAIService
 from agentes.analista.core.workflow_models import (
+    FUENTE_REGLA_SISTEMA,
     ImpactoNegocio,
     EvidenceReference,
     SourceCitation,
     TechnicalAssessment,
 )
-from agentes.conocimiento.repositorio_codigo import origen_repositorio
 from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 
 logger = logging.getLogger(__name__)
 STANDARD_SOURCE_PATH = "agentes/analista/fuentes/estandares.json"
 _TAREA = (
-    "Tu meta principal es encontrar TODOS los lugares del repositorio de código que afecta el cambio, no solo "
-    "la pantalla que menciona la HU. 1) Identifica cada campo, regla o texto que cambia y búscalo con "
-    "buscar_referencias_codigo (también variantes: nombre de columna, etiqueta, abreviatura). 2) Si aparece "
-    "en otros módulos (cargas, exportaciones, avisos, integraciones), ábrelos con leer_archivo_codigo para "
-    "confirmar cómo lo usan. 3) Usa mapa_dependencias.md para ver qué depende de esos módulos. Reporta cada "
-    "módulo afectado con su evidencia y explica el impacto en lenguaje de negocio."
+    "Tu meta principal es encontrar TODOS los lugares del repositorio de código del sistema que afecta el cambio, "
+    "no solo la pantalla que menciona la HU. 1) Si el repositorio tiene documentación (README, carpeta docs, "
+    "mapas o diagramas), empieza por ella para entender cómo está armado. 2) Identifica cada campo, regla o "
+    "texto que cambia y búscalo con buscar_referencias_codigo (también variantes: nombre de columna, etiqueta, "
+    "abreviatura); consulta las reglas del sistema con consultar_reglas_sistema. 3) Si aparece en otros módulos "
+    "(cargas, exportaciones, avisos, integraciones), ábrelos con leer_archivo_codigo para confirmar cómo lo usan "
+    "y quién depende de ellos. Reporta cada módulo afectado con su evidencia y explica el impacto en lenguaje de "
+    "negocio."
 )
 
 
@@ -154,9 +156,28 @@ def fuentes_desde_ciclo(ciclo: ResultadoCiclo) -> tuple[list[dict[str, Any]], li
                     "referencia": entry["referencia"],
                     "contenido_no_confiable": True,
                 })
+        elif item.nombre == "consultar_reglas_sistema":
+            for entry in datos.get("reglas", []):
+                source_id = f"regla:{entry['regla']}"[:160]
+                estandar.setdefault(source_id, {
+                    "source_id": source_id, "source_ref": FUENTE_REGLA_SISTEMA, "source_kind": "system_source",
+                    "namespace": "reglas", "chunk": 0, "score": None, "backend": None,
+                    "titulo": entry["regla"], "regla": entry["descripcion"],
+                    "referencia": entry.get("fuente", "Reglas del sistema"),
+                    "contenido_no_confiable": True,
+                })
         elif item.nombre == "buscar_hu_similares":
             memoria.extend(datos.get("historias", [])[:3])
     return list(codigo.values()), list(estandar.values()), memoria
+
+
+def _origen_codigo() -> dict[str, Any]:
+    """El repositorio del sistema de la HU en curso (para la traza); «no_disponible» si no hay copia."""
+    from agentes.sistemas import codigo_sistema
+    from agentes.sistemas.contexto import sistema_en_curso
+
+    sistema_id = sistema_en_curso()
+    return codigo_sistema.origen(sistema_id) if sistema_id else {"tipo": "no_disponible"}
 
 
 class AsesorTecnicoService(AgenteModeloService[TechnicalAssessment]):
@@ -196,7 +217,7 @@ class AsesorTecnicoService(AgenteModeloService[TechnicalAssessment]):
         except (ValueError, TypeError) as exc:
             raise TechnicalAdvisorOutputError("No se pudo preparar la evaluación técnica estructurada.") from exc
         contexto = json.dumps({
-            "requerimiento": requirement, "historia": dict(story), "repositorio_de_codigo": origen_repositorio(),
+            "requerimiento": requirement, "historia": dict(story), "repositorio_de_codigo": _origen_codigo(),
         }, ensure_ascii=False)
         evidencia: dict[str, Any] = {}
 

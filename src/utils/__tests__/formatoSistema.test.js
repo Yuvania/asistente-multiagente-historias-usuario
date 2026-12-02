@@ -3,7 +3,7 @@ import { estadoSistema, textoFuente, textoRevision, validarRepositorio } from '.
 
 describe('formato de la pantalla Sistemas', () => {
   it('resume las fuentes en singular o plural', () => {
-    expect(textoFuente({ glosario: { total: 39 }, regla: { total: 1 }, modulo: { total: 0 } })).toBe('39 términos · 1 regla');
+    expect(textoFuente({ glosario: { total: 39 }, regla: { total: 1 } })).toBe('39 términos · 1 regla');
     expect(textoFuente({})).toBe('Sin fuentes');
   });
 

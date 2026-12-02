@@ -6,41 +6,13 @@ import { EjemploHuAyudaComponent } from './EjemploHuAyudaComponent';
 import { EquipoAyudaComponent } from './EquipoAyudaComponent';
 import { ArquitecturaAyudaComponent } from './ArquitecturaAyudaComponent';
 import { GobernanzaAyudaComponent } from './GobernanzaAyudaComponent';
-import {
-  ACCIONES_HISTORIA, NAVEGACION_ASISTENTE, PASOS_ASISTENTE, PENDIENTES, PRUEBAS_AUTOMATIZADAS,
-} from '../../data/ayudaDocumentacion';
+import { PRUEBAS_AUTOMATIZADAS } from '../../data/ayudaDocumentacion';
 
-// Arquitectura reúne cómo funciona, los agentes, las tecnologías, la construcción y el diseño.
+// Lo de uso diario (pasos del asistente, acciones sobre una HU, lo que falta definir y el diseño) está en el
+// manual de usuario en PDF; aquí queda lo que explica el sistema.
 const SECCIONES = [
-  {
-    id: 'asistente',
-    titulo: 'Pasos del asistente',
-    contenido: (
-      <TarjetaItemsAyudaComponent
-        title="¿Cómo funciona el Asistente IA?"
-        subtitle="Flujo principal de 5 pasos"
-        items={PASOS_ASISTENTE}
-      >
-        <h5 className="ayuda-item__titulo ayuda-item__titulo--aparte">Cómo moverse entre pasos</h5>
-        <ul className="ayuda-item__puntos">
-          {NAVEGACION_ASISTENTE.map((texto) => <li key={texto}>{texto}</li>)}
-        </ul>
-      </TarjetaItemsAyudaComponent>
-    ),
-  },
-  {
-    id: 'acciones',
-    titulo: 'Acciones sobre una HU',
-    contenido: (
-      <TarjetaItemsAyudaComponent
-        title="Qué hace cada acción"
-        subtitle="Íconos en el listado de historias (con una breve descripción al pasar el cursor)"
-        items={ACCIONES_HISTORIA}
-      />
-    ),
-  },
-  { id: 'ejemplo', titulo: 'Ejemplo de HU generada', contenido: <EjemploHuAyudaComponent /> },
   { id: 'arquitectura', titulo: 'Arquitectura', contenido: <ArquitecturaAyudaComponent /> },
+  { id: 'ejemplo', titulo: 'Ejemplo de HU generada', contenido: <EjemploHuAyudaComponent /> },
   // Documento de gobernanza de la IA: fichas de los agentes, política de uso, baja confianza y amenazas.
   { id: 'gobernanza', titulo: 'Gobernanza', contenido: <GobernanzaAyudaComponent /> },
   {
@@ -54,17 +26,6 @@ const SECCIONES = [
       />
     ),
   },
-  {
-    id: 'pendientes',
-    titulo: 'Por definir',
-    contenido: (
-      <TarjetaItemsAyudaComponent
-        title="Lo que falta definir"
-        subtitle="Propuestas y decisiones pendientes: roles y permisos, usuarios y aviso al Product Owner, entre otras"
-        items={PENDIENTES}
-      />
-    ),
-  },
   { id: 'equipo', titulo: 'Equipo', contenido: <EquipoAyudaComponent /> },
 ];
 
@@ -74,6 +35,6 @@ export const AyudaComponent = () => (
       title="Centro de Ayuda y Documentación"
       description="Cómo funciona el sistema de Historias de Usuario. Para dudas puntuales, use el chat de ayuda (botón «¿Cómo se usa?», abajo a la derecha)."
     />
-    <SeccionesConPestanasComponent etiqueta="Secciones de la ayuda" inicial="asistente" secciones={SECCIONES} />
+    <SeccionesConPestanasComponent etiqueta="Secciones de la ayuda" inicial="arquitectura" secciones={SECCIONES} />
   </div>
 );

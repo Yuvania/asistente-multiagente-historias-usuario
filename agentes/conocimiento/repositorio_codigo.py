@@ -1,15 +1,12 @@
-"""Repositorio de código que revisa el Asesor Técnico, con acceso de solo lectura.
+"""Descarga de solo lectura del repositorio de código de un sistema.
 
-El Asesor no consulta el código del propio proyecto: revisa un repositorio aparte
-(por defecto, un sistema ficticio de matrícula). Este módulo lo descarga con un clon
-superficial, conserva únicamente archivos de código y documentación (ver
-``EXTENSION_PERMITIDA``), elimina el historial de Git y deja una marca con el origen. Nada del repositorio se importa ni se ejecuta: solo se lee como texto.
+Cada sistema registrado en Mantenimiento › Sistemas tiene su repositorio; ``SistemaService.asegurar_codigo``
+lo descarga aquí, en ``repositorio_sistema/<id>``, con un clon superficial. Se conservan únicamente archivos de
+código y documentación (ver ``EXTENSION_PERMITIDA``), se elimina el historial de Git y se deja una marca con el
+origen. Nada del repositorio se importa ni se ejecuta: solo se lee como texto.
 
-Si el repositorio no está configurado o no puede descargarse, el sistema usa el
-ejemplo incluido en ``ejemplos/matricula_demo`` y lo indica en el resultado.
-
-Uso: ``python -m agentes.conocimiento.repositorio_codigo``
-(lee ``ASESOR_REPOSITORIO_URL`` y ``ASESOR_REPOSITORIO_RAMA``).
+``ejemplos/matricula_demo`` es la copia incluida del sistema de ejemplo: se usa para generar sus fuentes al
+crear una base nueva sin esperar la descarga.
 """
 from __future__ import annotations
 
@@ -19,7 +16,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -226,27 +222,3 @@ def sincronizar(
         return ResultadoSincronizacion(True, destino_relativo, f"{cantidad} archivos de {nombre_publico(url)}@{rama}", commit[:40])
     finally:
         shutil.rmtree(temporal, ignore_errors=True)
-
-
-def sincronizar_desde_entorno(project_root: Path | None = None) -> ResultadoSincronizacion:
-    """Punto de arranque: nunca detiene el servicio; ante un fallo sigue con lo que ya hay."""
-    url = os.environ.get("ASESOR_REPOSITORIO_URL", "").strip()
-    rama = os.environ.get("ASESOR_REPOSITORIO_RAMA", "main").strip() or "main"
-    if not url:
-        return ResultadoSincronizacion(False, raiz_codigo_relativa(project_root), "ASESOR_REPOSITORIO_URL no está definida; se usa el ejemplo incluido.")
-    try:
-        return sincronizar(url, rama, project_root=project_root)
-    except RepositorioCodigoError as exc:
-        logger.warning("repositorio_codigo_no_sincronizado", extra={"event": "repositorio_codigo_no_sincronizado", "motivo": str(exc)})
-        return ResultadoSincronizacion(False, raiz_codigo_relativa(project_root), f"No se sincronizó: {exc}")
-
-
-def main() -> int:
-    resultado = sincronizar_desde_entorno()
-    estado = "sincronizado" if resultado.sincronizado else "sin cambios"
-    print(f"Repositorio del Asesor Técnico ({estado}): raíz {resultado.raiz}. {resultado.detalle}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -16,7 +16,6 @@ from agentes.conocimiento.repositorio_codigo import (
     origen_repositorio,
     raiz_codigo_relativa,
     sincronizar,
-    sincronizar_desde_entorno,
 )
 from agentes.conocimiento.sources import AuthorizedSourceLoader
 
@@ -60,17 +59,6 @@ def _git_simulado(monkeypatch, origen: Path, *, falla: bool = False):
     return llamada
 
 
-def test_without_configuration_the_advisor_uses_the_bundled_example(tmp_path, monkeypatch):
-    raiz = _proyecto(tmp_path)
-    monkeypatch.delenv("ASESOR_REPOSITORIO_URL", raising=False)
-
-    resultado = sincronizar_desde_entorno(raiz)
-
-    assert resultado.sincronizado is False
-    assert raiz_codigo_relativa(raiz) == RAIZ_PREDETERMINADA
-    assert origen_repositorio(raiz)["tipo"] == "ejemplo_incluido"
-
-
 def test_sync_keeps_only_code_text_removes_history_and_records_origin(tmp_path, monkeypatch):
     raiz = _proyecto(tmp_path)
     llamada = _git_simulado(monkeypatch, FIXTURE)
@@ -98,15 +86,14 @@ def test_sync_keeps_only_code_text_removes_history_and_records_origin(tmp_path, 
     assert not es_ruta_codigo(f"{RAIZ_PREDETERMINADA}/web/src/services/notaService.ts", raiz)
 
 
-def test_failed_sync_keeps_service_running_with_previous_code(tmp_path, monkeypatch):
+def test_failed_sync_raises_a_safe_error_and_keeps_the_previous_copy(tmp_path, monkeypatch):
     raiz = _proyecto(tmp_path)
     _git_simulado(monkeypatch, FIXTURE, falla=True)
-    monkeypatch.setenv("ASESOR_REPOSITORIO_URL", "https://github.com/organizacion/sistema-matricula-demo.git")
 
-    resultado = sincronizar_desde_entorno(raiz)
+    with pytest.raises(RepositorioCodigoError) as error:
+        sincronizar("https://github.com/organizacion/sistema-matricula-demo.git", "main", project_root=raiz)
 
-    assert resultado.sincronizado is False
-    assert "No se sincronizó" in resultado.detalle
+    assert "github.com" not in str(error.value)  # nunca la URL ni la salida de git
     assert raiz_codigo_relativa(raiz) == RAIZ_PREDETERMINADA
 
 

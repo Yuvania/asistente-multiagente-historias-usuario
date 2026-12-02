@@ -1,8 +1,14 @@
 """Herramientas MCP de conocimiento (solo lectura) y fábrica de servidores por agente.
 
-Todas las herramientas consultan el conocimiento a través del recuperador RAG
-(Azure AI Search, o la copia local si no responde). Cada agente tiene su propio
-servidor MCP, y ese servidor solo expone las herramientas que el registro de
+Dos clases de conocimiento:
+
+- **Del sistema de la HU** (glosario, reglas y HU similares): salen de la base de datos y se filtran por el
+  sistema que fija el flujo (``sistema_id``, lo agrega la sesión MCP; el agente no lo elige). Ver
+  ``agentes/sistemas/conocimiento_sistema.py``.
+- **De la organización** (estándares, checklist de vacíos y lecciones): comunes a todos los sistemas, por el
+  recuperador RAG (Azure AI Search, o la copia local si no responde).
+
+Cada agente tiene su propio servidor MCP, y ese servidor solo expone las herramientas que el registro de
 permisos le asigna: un agente no puede ver ni invocar herramientas ajenas.
 """
 from __future__ import annotations
@@ -51,9 +57,18 @@ class KnowledgeCitation(ToolModel):
 
 
 class GlossaryEntry(ToolModel):
-    termino: str = Field(min_length=1, max_length=120)
-    definicion: str = Field(min_length=1, max_length=800)
+    termino: str = Field(min_length=1, max_length=200)
+    definicion: str = Field(min_length=1, max_length=4000)
     fuente: str = Field(min_length=1, max_length=120)
+    confirmado_por_persona: bool = False
+
+
+class RuleEntry(ToolModel):
+    regla: str = Field(min_length=1, max_length=200)
+    descripcion: str = Field(min_length=1, max_length=4000)
+    valor_en_codigo: str | None = Field(default=None, max_length=300)
+    fuente: str = Field(min_length=1, max_length=120)
+    confirmado_por_persona: bool = False
 
 
 class SimilarStory(ToolModel):
@@ -91,16 +106,17 @@ class LessonEntry(ToolModel):
 
 
 class _ResultBase(ToolModel):
-    origen: Literal["simulado", "anonimizado"]
+    origen: Literal["simulado", "anonimizado", "sistema"]
     contenido_no_confiable: Literal[True]
     status: Literal["ok", "degraded"] = "ok"
-    backend: Literal["azure", "local", "none"] = "local"
+    backend: Literal["azure", "local", "none", "base_datos"] = "local"
     sources: list[KnowledgeCitation] = Field(default_factory=list, max_length=25)
 
 
 class GlossaryResult(_ResultBase):
     definiciones: list[GlossaryEntry] = Field(max_length=5)
     total: int = Field(ge=0, le=5)
+    aviso: str | None = Field(default=None, max_length=300)
 
     @field_validator("total")
     @classmethod
@@ -111,9 +127,24 @@ class GlossaryResult(_ResultBase):
         return total
 
 
+class RulesResult(_ResultBase):
+    reglas: list[RuleEntry] = Field(max_length=5)
+    total: int = Field(ge=0, le=5)
+    aviso: str | None = Field(default=None, max_length=300)
+
+    @field_validator("total")
+    @classmethod
+    def total_matches_items(cls, total: int, info):
+        items = info.data.get("reglas")
+        if items is not None and total != len(items):
+            raise ValueError("total debe coincidir con reglas")
+        return total
+
+
 class StoriesResult(_ResultBase):
     historias: list[SimilarStory] = Field(max_length=5)
     total: int = Field(ge=0, le=5)
+    aviso: str | None = Field(default=None, max_length=300)
 
     @field_validator("total")
     @classmethod
@@ -210,23 +241,82 @@ def _combine(statuses: set[str], backends: set[str]) -> tuple[str, str]:
     return status, backend
 
 
-def glosario(agent_id: AgentId, consulta: str, limite: int = 5) -> GlossaryResult:
-    _validate_query(consulta)
-    _validate_limit(limite)
-    found, status, backend, sources = _retrieved(agent_id, "glosario", consulta, limite)
-    entries = [GlossaryEntry.model_validate({key: item[key] for key in GlossaryEntry.model_fields}) for item in found]
-    return GlossaryResult(definiciones=entries, total=len(entries), origen="simulado", contenido_no_confiable=True,
-                          status=status, backend=backend, sources=sources)
+_FUENTE_MANUAL = "Confirmado por una persona"
+_FUENTE_CODIGO = "Generado del código del sistema"
+_SIN_SISTEMA = "La HU no tiene un sistema registrado: no hay glosario, reglas ni HU de ese sistema que consultar."
 
 
-def hu_similares(agent_id: AgentId, consulta: str, limite: int = 5) -> StoriesResult:
+def _buscador(sistema_id: str) -> Any:
+    """Sin sistema no se abre la base: no hay nada de un sistema que consultar."""
+    from agentes.sistemas.conocimiento_sistema import ResultadoBusqueda, obtener_conocimiento_sistema
+
+    if not sistema_id:
+        class _SinSistema:
+            def buscar_fuente(self, *_args: Any, **_kwargs: Any) -> ResultadoBusqueda:
+                return ResultadoBusqueda([], "sin_sistema", 0)
+
+            buscar_hu = buscar_fuente
+        return _SinSistema()
+    return obtener_conocimiento_sistema()
+
+
+def _aviso_vacio(resultado: Any, que: str) -> str | None:
+    if resultado.modo == "sin_sistema":
+        return _SIN_SISTEMA
+    if resultado.total_sistema == 0:
+        return f"El sistema todavía no tiene {que}: anótalo como faltante, no lo supongas."
+    return None
+
+
+def glosario(agent_id: AgentId, consulta: str, limite: int = 5, sistema_id: str = "") -> GlossaryResult:
+    """Términos del sistema de la HU (generados del código y los que agregó o corrigió una persona)."""
+    from agentes.sistemas.conocimiento_sistema import TIPO_GLOSARIO
+
     _validate_query(consulta)
     _validate_limit(limite)
-    found, status, backend, sources = _retrieved(agent_id, "hu_aprobadas", consulta, limite)
-    entries = [SimilarStory.model_validate({key: item[key] for key in SimilarStory.model_fields}) for item in found]
-    origin = "simulado" if any(item["source_kind"] == "simulated_reference" for item in sources) else "anonimizado"
-    return StoriesResult(historias=entries, total=len(entries), origen=origin, contenido_no_confiable=True,
-                         status=status, backend=backend, sources=sources)
+    resultado = _buscador(sistema_id).buscar_fuente(sistema_id, TIPO_GLOSARIO, consulta, limite)
+    entries = [GlossaryEntry(
+        termino=item["titulo"][:200], definicion=item["texto"][:4000],
+        fuente=_FUENTE_MANUAL if item["confirmado_por_persona"] else _FUENTE_CODIGO,
+        confirmado_por_persona=item["confirmado_por_persona"],
+    ) for item in resultado.lista]
+    return GlossaryResult(definiciones=entries, total=len(entries), origen="sistema", contenido_no_confiable=True,
+                          backend="base_datos", aviso=_aviso_vacio(resultado, "glosario"))
+
+
+def reglas(agent_id: AgentId, consulta: str, limite: int = 5, sistema_id: str = "") -> RulesResult:
+    """Reglas vigentes del sistema de la HU, con el valor que tiene hoy el código cuando se conoce."""
+    from agentes.sistemas.conocimiento_sistema import TIPO_REGLA
+
+    _validate_query(consulta)
+    _validate_limit(limite)
+    resultado = _buscador(sistema_id).buscar_fuente(sistema_id, TIPO_REGLA, consulta, limite)
+    entries = [RuleEntry(
+        regla=item["titulo"][:200], descripcion=item["texto"][:4000],
+        valor_en_codigo=(str(item["valor"])[:300] if item.get("valor") and not item["confirmado_por_persona"] else None),
+        fuente=_FUENTE_MANUAL if item["confirmado_por_persona"] else _FUENTE_CODIGO,
+        confirmado_por_persona=item["confirmado_por_persona"],
+    ) for item in resultado.lista]
+    return RulesResult(reglas=entries, total=len(entries), origen="sistema", contenido_no_confiable=True,
+                       backend="base_datos", aviso=_aviso_vacio(resultado, "reglas registradas"))
+
+
+def hu_similares(agent_id: AgentId, consulta: str, limite: int = 5, sistema_id: str = "") -> StoriesResult:
+    """HU aprobadas por el Product Owner del mismo sistema; nunca de otro sistema."""
+    from agentes.sistemas.conocimiento_sistema import resumen_hu
+
+    _validate_query(consulta)
+    _validate_limit(limite)
+    resultado = _buscador(sistema_id).buscar_hu(sistema_id, consulta, limite)
+    entries = []
+    for item in resultado.lista:
+        resumen, aclaraciones = resumen_hu(item)
+        entries.append(SimilarStory(
+            id=str(item.get("codigo") or item["id"])[:80], titulo=str(item.get("titulo") or "HU aprobada")[:200],
+            resumen=resumen, aclaraciones=aclaraciones, similitud=item["similitud"],
+        ))
+    return StoriesResult(historias=entries, total=len(entries), origen="sistema", contenido_no_confiable=True,
+                         backend="base_datos", aviso=_aviso_vacio(resultado, "HU aprobadas"))
 
 
 def estandares(agent_id: AgentId, consulta: str, limite: int = 5) -> StandardsResult:
@@ -283,12 +373,18 @@ def lecciones(agent_id: AgentId, consulta: str, limite: int = 5) -> LessonsResul
 # nombre MCP → (función, título, descripción que lee el agente al planificar)
 HERRAMIENTA_CONOCIMIENTO: dict[str, tuple[Callable[..., Any], str, str]] = {
     "consultar_glosario": (
-        glosario, "Consultar glosario de negocio",
-        "Definiciones de los términos del sistema (con el archivo donde vive cada uno); sirve para confirmar el uso correcto de un término.",
+        glosario, "Consultar glosario del sistema",
+        "Definiciones de los términos del sistema de esta HU; sirve para usar cada término como lo entiende el negocio. "
+        "Lo «confirmado por una persona» tiene prioridad sobre lo generado del código.",
+    ),
+    "consultar_reglas_sistema": (
+        reglas, "Consultar reglas del sistema",
+        "Reglas vigentes del sistema de esta HU (límites, valores, condiciones) con su valor actual en el código. "
+        "Lo «confirmado por una persona» tiene prioridad sobre lo generado del código.",
     ),
     "buscar_hu_similares": (
         hu_similares, "Buscar historias de usuario similares",
-        "Busca en el Repositorio de HU historias aprobadas o de ejemplo parecidas y lo que tuvieron que aclarar.",
+        "HU aprobadas por el Product Owner en este mismo sistema, parecidas al requerimiento, y lo que tuvieron que aclarar.",
     ),
     "consultar_estandares": (
         estandares, "Consultar estándares internos",
@@ -305,11 +401,19 @@ HERRAMIENTA_CONOCIMIENTO: dict[str, tuple[Callable[..., Any], str, str]] = {
 }
 
 
+_HERRAMIENTA_POR_SISTEMA = frozenset({"consultar_glosario", "consultar_reglas_sistema", "buscar_hu_similares"})
+_SistemaId = Annotated[str, Field(max_length=36, description="Lo completa el backend con el sistema de la HU.")]
+
+
 def _registrar(servidor: FastMCP, agent_id: AgentId, nombre: str) -> None:
     funcion, titulo, descripcion = HERRAMIENTA_CONOCIMIENTO[nombre]
 
-    def herramienta(consulta: _Consulta, limite: _Limite = 5):
-        return funcion(agent_id, consulta, limite)
+    if nombre in _HERRAMIENTA_POR_SISTEMA:
+        def herramienta(consulta: _Consulta, limite: _Limite = 5, sistema_id: _SistemaId = ""):
+            return funcion(agent_id, consulta, limite, sistema_id)
+    else:
+        def herramienta(consulta: _Consulta, limite: _Limite = 5):
+            return funcion(agent_id, consulta, limite)
 
     herramienta.__name__ = nombre
     herramienta.__annotations__["return"] = funcion.__annotations__["return"]
@@ -353,14 +457,19 @@ def servidor_del_agente(agent_id: AgentId | str) -> FastMCP:
 mcp = servidor_del_agente(AgentId.ANALYST)
 
 
-def consultar_glosario(consulta: str, limite: int = 5) -> GlossaryResult:
-    """Busca definiciones ficticias; no registra la consulta ni los resultados."""
-    return glosario(AgentId.ANALYST, consulta, limite)
+def consultar_glosario(consulta: str, limite: int = 5, sistema_id: str = "") -> GlossaryResult:
+    """Términos del sistema; no registra la consulta ni los resultados."""
+    return glosario(AgentId.ANALYST, consulta, limite, sistema_id)
 
 
-def buscar_hu_similares(consulta: str, limite: int = 5) -> StoriesResult:
-    """Busca ejemplos ficticios o anonimizados, nunca reglas para el caso actual."""
-    return hu_similares(AgentId.ANALYST, consulta, limite)
+def consultar_reglas_sistema(consulta: str, limite: int = 5, sistema_id: str = "") -> RulesResult:
+    """Reglas vigentes del sistema; deben confirmarse con Negocio si cambian."""
+    return reglas(AgentId.ANALYST, consulta, limite, sistema_id)
+
+
+def buscar_hu_similares(consulta: str, limite: int = 5, sistema_id: str = "") -> StoriesResult:
+    """HU aprobadas del mismo sistema como ejemplo, nunca reglas para el caso actual."""
+    return hu_similares(AgentId.ANALYST, consulta, limite, sistema_id)
 
 
 def consultar_estandares(consulta: str, limite: int = 5) -> StandardsResult:

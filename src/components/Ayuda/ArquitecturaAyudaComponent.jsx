@@ -3,10 +3,11 @@ import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { TarjetaItemsAyudaComponent } from './TarjetaItemsAyudaComponent';
 import { AgenteAyudaComponent } from './AgenteAyudaComponent';
 import { FlujoAyudaComponent } from './FlujoAyudaComponent';
+import { DiagramaArquitecturaComponent } from './DiagramaArquitecturaComponent';
+import { TablaAyudaComponent } from './TablaAyudaComponent';
 import {
-  CAMBIO_ARQUITECTURA, CAPA_ARQUITECTURA, DISPOSITIVO_DISENO, FLUJO_CONSULTA, FLUJO_PRUEBAS, IA_ARQUITECTURA,
-  MIGRACION_AZURE, NOTA_FLUJO_CONSULTA, NOTA_FLUJO_PRUEBAS, OPCION_MENU, PALETA_COLOR, PRINCIPIO_ARQUITECTURA, PRODUCCION_ARQUITECTURA,
-  REPOSITORIO_PRUEBAS, RESUMEN_ARQUITECTURA, TECNOLOGIAS, TIPOGRAFIA_DISENO,
+  CAPA_ARQUITECTURA, CONEXION_ARQUITECTURA, FLUJO_CONSULTA, FLUJO_PRUEBAS, IA_ARQUITECTURA, MIGRACION_AZURE,
+  NOTA_FLUJO_CONSULTA, NOTA_FLUJO_PRUEBAS, PRODUCCION_ARQUITECTURA, RESUMEN_ARQUITECTURA, TECNOLOGIAS,
 } from '../../data/ayudaDocumentacion';
 
 const ListaPunto = ({ lista }) => (
@@ -15,63 +16,33 @@ const ListaPunto = ({ lista }) => (
   </ul>
 );
 
-// Paleta de colores: la muestra usa la variable del tema, así se ve bien en modo claro y oscuro.
-const PaletaComponent = () => (
-  <TarjetaComponent title="Paleta de colores" subtitle="Cada color es una variable del tema (src/styles/_theme.scss) con su valor en modo claro y oscuro">
-    <ul className="ayuda-paleta">
-      {PALETA_COLOR.map(({ nombre, variable, claro, oscuro, uso }) => (
-        <li key={variable} className="ayuda-paleta__color">
-          <span className="ayuda-paleta__muestra" style={{ backgroundColor: `var(${variable})` }} aria-hidden="true" />
-          <div>
-            <p className="ayuda-paleta__nombre">{nombre}</p>
-            <p className="ayuda-paleta__valor"><code>{variable}</code> · claro {claro} · oscuro {oscuro}</p>
-            <p className="ayuda-paleta__uso">{uso}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  </TarjetaComponent>
-);
-
-// Antes y ahora: qué servicio reemplazó a cuál al pasar a Azure. En móvil cada fila es una tarjeta.
-const MigracionComponent = () => (
-  <TarjetaComponent title="Antes y ahora" subtitle="Qué servicio reemplazó a cuál al pasar el prototipo a Azure">
-    <div className="ayuda-migracion">
-      <table className="ayuda-migracion__tabla" aria-label="Servicios antes y ahora">
-        <thead>
-          <tr><th scope="col">Para qué</th><th scope="col">Antes</th><th scope="col">Ahora</th></tr>
-        </thead>
-        <tbody>
-          {MIGRACION_AZURE.map(({ tema, antes, ahora }) => (
-            <tr key={tema}>
-              <th scope="row" data-etiqueta="Para qué">{tema}</th>
-              <td data-etiqueta="Antes" className="ayuda-migracion__antes">{antes}</td>
-              <td data-etiqueta="Ahora">{ahora}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </TarjetaComponent>
-);
-
 const idGrupo = (id) => `ayuda-arquitectura-${id}`;
 
-// Grupos de la sección, en orden. Cada uno tiene su título y sus tarjetas.
+// Grupos de la sección, en orden: para leer poco y entender. El manual en PDF tiene el detalle de uso.
 const LISTA_GRUPO = [
   {
     id: 'funciona',
     titulo: 'Cómo funciona',
     contenido: (
       <>
-        <TarjetaComponent title="Para ponerse al día" subtitle="Lo esencial del proyecto en un minuto">
+        <TarjetaComponent title="En un minuto">
           <ListaPunto lista={RESUMEN_ARQUITECTURA} />
         </TarjetaComponent>
-        <TarjetaItemsAyudaComponent
-          title="Qué hace cada opción del menú"
-          subtitle="Lo que encuentra en cada parte de la aplicación"
-          items={OPCION_MENU}
-        />
+        <TarjetaComponent title="Las tecnologías y cómo se hablan" subtitle="Todo corre en un contenedor en Render y usa servicios de Microsoft Azure">
+          <DiagramaArquitecturaComponent />
+          <h5 className="ayuda-item__titulo ayuda-item__titulo--aparte">Cómo se hablan</h5>
+          <TablaAyudaComponent
+            etiqueta="Cómo se comunican las tecnologías"
+            claveFila="numero"
+            columnas={[
+              { titulo: 'N.º', clave: 'numero', className: 'ayuda-tabla__numero' },
+              { titulo: 'De → a', clave: 'de' },
+              { titulo: 'Cómo', clave: 'como' },
+              { titulo: 'Para qué', clave: 'para' },
+            ]}
+            filas={CONEXION_ARQUITECTURA}
+          />
+        </TarjetaComponent>
         <FlujoAyudaComponent
           title="Cómo viaja una consulta entre los agentes"
           subtitle="Desde que usted envía el requerimiento hasta que ve el resultado"
@@ -93,47 +64,45 @@ const LISTA_GRUPO = [
     titulo: 'Tecnologías',
     contenido: (
       <>
-        <TarjetaItemsAyudaComponent title="Con qué está hecha la aplicación" subtitle="Tecnologías y para qué se usa cada una" items={TECNOLOGIAS} />
-        <MigracionComponent />
-        <TarjetaComponent title="Repositorio de pruebas del Asesor Técnico" subtitle="El código que el Asesor revisa para encontrar el impacto de un cambio">
-          <ListaPunto lista={REPOSITORIO_PRUEBAS} />
+        <TarjetaComponent title="Con qué está hecha" subtitle="Cada tecnología y para qué se usa">
+          <TablaAyudaComponent
+            etiqueta="Tecnologías y para qué se usa cada una"
+            claveFila="tema"
+            columnas={[
+              { titulo: 'Para qué', clave: 'tema' },
+              { titulo: 'Tecnología', clave: 'tecnologia' },
+              { titulo: 'Qué hace', clave: 'hace' },
+            ]}
+            filas={TECNOLOGIAS}
+          />
+        </TarjetaComponent>
+        <TarjetaComponent title="Antes y ahora" subtitle="Qué cambió al pasar el prototipo a Azure">
+          <TablaAyudaComponent
+            etiqueta="Servicios antes y ahora"
+            claveFila="tema"
+            columnas={[
+              { titulo: 'Para qué', clave: 'tema' },
+              { titulo: 'Antes', clave: 'antes', className: 'ayuda-migracion__antes' },
+              { titulo: 'Ahora', clave: 'ahora' },
+            ]}
+            filas={MIGRACION_AZURE}
+          />
         </TarjetaComponent>
       </>
     ),
   },
   {
-    id: 'construido',
-    titulo: 'Cómo está construido',
+    id: 'capas',
+    titulo: 'Capas y producción',
     contenido: (
       <>
-        <TarjetaItemsAyudaComponent
-          title="Principios"
-          subtitle="Es un prototipo, pero su estructura está pensada para crecer y llegar a producción"
-          items={PRINCIPIO_ARQUITECTURA}
-        />
         <TarjetaItemsAyudaComponent title="Capas del sistema" subtitle="Cada capa tiene una responsabilidad" items={CAPA_ARQUITECTURA} />
-        <TarjetaItemsAyudaComponent
-          title="Cómo se hace un cambio"
-          subtitle="Los cambios frecuentes se resuelven en un solo lugar"
-          items={CAMBIO_ARQUITECTURA}
-        />
         <TarjetaComponent title="Pensado para producción" subtitle="Lo que ya está resuelto aunque sea un prototipo">
           <ListaPunto lista={PRODUCCION_ARQUITECTURA} />
         </TarjetaComponent>
         <TarjetaComponent title="Preparado para programar con IA" subtitle="Para que otra persona o herramienta de IA mantenga la estructura y el diseño">
           <ListaPunto lista={IA_ARQUITECTURA} />
         </TarjetaComponent>
-      </>
-    ),
-  },
-  {
-    id: 'diseno',
-    titulo: 'Diseño',
-    contenido: (
-      <>
-        <PaletaComponent />
-        <TarjetaItemsAyudaComponent title="Tipografía" subtitle="Dos familias, cargadas desde Google Fonts" items={TIPOGRAFIA_DISENO} />
-        <TarjetaItemsAyudaComponent title="Web, tablet y móvil" subtitle="La estructura se adapta sola; las pantallas no hacen nada especial" items={DISPOSITIVO_DISENO} />
       </>
     ),
   },
@@ -144,8 +113,7 @@ const irAGrupo = (evento, id) => {
   document.getElementById(idGrupo(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
-// Todo lo que hace falta para entender el proyecto: cómo funciona, los agentes, las tecnologías, cómo está
-// construido y cómo se ve. Un índice arriba lleva a cada grupo.
+// Arquitectura: cómo funciona (con el diagrama de tecnologías), los agentes, las tecnologías y las capas.
 export const ArquitecturaAyudaComponent = () => (
   <>
     <nav className="ayuda-indice" aria-label="Contenido de Arquitectura">

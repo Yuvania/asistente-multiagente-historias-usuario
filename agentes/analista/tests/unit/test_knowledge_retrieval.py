@@ -10,7 +10,7 @@ from agentes.conocimiento.retrieval import KnowledgeRetriever
 from agentes.conocimiento.sources import SourceRecord
 
 
-def source(namespace="glosario", *, source_id=None, source_kind="simulated_fixture", ref=None, approval=None, text=None):
+def source(namespace="estandares", *, source_id=None, source_kind="simulated_fixture", ref=None, approval=None, text=None):
     ids = {"glosario": "g1", "estandares": "s1", "checklist": "c1", "hu_aprobadas": "h1",
            "lecciones": "l1", "codigo": "ejemplos/matricula_demo/web/src/models/modelo.ts"}
     if source_kind == "approved_history":
@@ -66,15 +66,14 @@ class FakeClient:
 @pytest.mark.parametrize(
     ("namespace", "role"),
     [
-        ("glosario", AgentId.ANALYST),
+        ("estandares", AgentId.ANALYST),
         ("estandares", AgentId.WRITER_REVIEWER),
         ("checklist", AgentId.ANALYST),
-        ("hu_aprobadas", AgentId.ANALYST),
         ("lecciones", AgentId.CHANGE_MANAGER),
-        ("codigo", AgentId.TECHNICAL_ADVISOR),
     ],
 )
-def test_mocked_search_queries_each_of_the_six_namespaces(namespace, role):
+def test_mocked_search_queries_each_common_namespace(namespace, role):
+    """El RAG solo guarda lo común (estándares, checklist, lecciones); lo de cada sistema sale de la base."""
     doc = source_to_document(source(namespace))
     store = FakeStore([(doc, 0.82)])
     client = FakeClient({namespace: store})
@@ -98,9 +97,9 @@ def test_rejects_arbitrary_namespace_and_cross_role_access_before_client_creatio
     with pytest.raises(ValueError, match="Namespace"):
         retriever.search(agent_role=AgentId.ANALYST, query="x", namespace="codigo")
     with pytest.raises(ValueError, match="Namespace"):
-        retriever.search(agent_role=AgentId.ANALYST, query="x", namespace="glosario/../codigo")
+        retriever.search(agent_role=AgentId.ANALYST, query="x", namespace="estandares/../codigo")
     with pytest.raises(ValueError, match="Rol"):
-        retriever.search(agent_role="superusuario", query="x", namespace="glosario")
+        retriever.search(agent_role="superusuario", query="x", namespace="estandares")
     assert client.namespaces == []
 
 
@@ -121,11 +120,11 @@ def test_preserves_result_order_and_honors_limit():
     docs = [source_to_document(source(source_id=f"g{index}", text=f"póliza {index}")) for index in range(4)]
     store = FakeStore([(doc, 1.0 - index / 10) for index, doc in enumerate(docs)])
     retriever = KnowledgeRetriever(
-        client_factory=lambda: FakeClient({"glosario": store}), local_source_provider=lambda: [],
+        client_factory=lambda: FakeClient({"estandares": store}), local_source_provider=lambda: [],
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario", limit=2)
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="estandares", limit=2)
     assert [item.source_ref for item in result.sources] == [
-        "agentes/analista/fuentes/glosario.json#g0", "agentes/analista/fuentes/glosario.json#g1",
+        "agentes/analista/fuentes/estandares.json#g0", "agentes/analista/fuentes/estandares.json#g1",
     ]
     assert [item.chunk for item in result.sources] == [0, 0]
     assert [item.score for item in result.sources] == [1.0, 0.9]
@@ -134,9 +133,9 @@ def test_preserves_result_order_and_honors_limit():
 
 def test_empty_semantic_results_are_an_ok_empty_response():
     retriever = KnowledgeRetriever(
-        client_factory=lambda: FakeClient({"glosario": FakeStore([])}), local_source_provider=lambda: [],
+        client_factory=lambda: FakeClient({"estandares": FakeStore([])}), local_source_provider=lambda: [],
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="sin evidencia", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="sin evidencia", namespace="estandares")
     assert result.status == "ok" and result.backend == "azure" and result.sources == []
 
 
@@ -144,9 +143,9 @@ def test_invented_citation_metadata_is_filtered_out():
     doc = source_to_document(source(ref="../../inventado.py"))
     store = FakeStore([(doc, 0.9)])
     retriever = KnowledgeRetriever(
-        client_factory=lambda: FakeClient({"glosario": store}), local_source_provider=lambda: [],
+        client_factory=lambda: FakeClient({"estandares": store}), local_source_provider=lambda: [],
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="estandares")
     assert result.sources == []
 
 
@@ -158,12 +157,12 @@ def test_invented_citation_metadata_is_filtered_out():
     ],
 )
 def test_index_errors_use_real_local_backend_and_degraded_status(failure):
-    local = source("glosario")
+    local = source("estandares")
     retriever = KnowledgeRetriever(
         client_factory=lambda: (_ for _ in ()).throw(failure),
         local_source_provider=lambda: [local],
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza cobertura", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza cobertura", namespace="estandares")
     assert result.status == "degraded"
     assert result.backend == "local"
     assert result.sources[0].backend == "local"
@@ -176,16 +175,16 @@ def test_index_error_without_local_source_returns_controlled_empty_degraded_resu
         client_factory=lambda: (_ for _ in ()).throw(ConocimientoAzureError("AZURE_SEARCH_TIEMPO_AGOTADO", "x")),
         local_source_provider=lambda: [],
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="estandares")
     assert (result.status, result.backend, result.sources) == ("degraded", "none", [])
 
 
 def test_missing_azure_configuration_falls_back_to_local(monkeypatch):
     for nombre in ("AZURE_SEARCH_ENDPOINT", "AZURE_SEARCH_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"):
         monkeypatch.delenv(nombre, raising=False)
-    local = source("glosario")
+    local = source("estandares")
     retriever = KnowledgeRetriever(local_source_provider=lambda: [local])
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza", namespace="estandares")
     assert result.status == "degraded" and result.backend == "local"
     assert result.error_code == "AZURE_CREDENCIALES_FALTANTES"
 
@@ -223,7 +222,7 @@ def test_local_search_has_deterministic_order_and_never_labels_results_remote():
         client_factory=lambda: (_ for _ in ()).throw(ConocimientoAzureError("AZURE_SEARCH_TIEMPO_AGOTADO", "x")),
         local_source_provider=lambda: records,
     )
-    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza cobertura", namespace="glosario")
+    result = retriever.search(agent_role=AgentId.ANALYST, query="póliza cobertura", namespace="estandares")
     assert result.status == "degraded" and result.backend == "local"
     assert all(item.backend == "local" for item in result.sources)
     assert result.sources[0].text == "póliza cobertura"

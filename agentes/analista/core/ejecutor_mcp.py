@@ -138,10 +138,14 @@ class SesionMCP:
     """Sesión con el servidor MCP de un rol; úsese como ``async with``."""
 
     def __init__(self, agent_id: AgentId, *, trace: Any = None, servidor: Path | Any | None = None) -> None:
+        from agentes.sistemas.contexto import sistema_en_curso
+
         self.agent_id = AgentId(agent_id)
         self._trace = trace
         self._servidor = servidor or servidor_del_rol(self.agent_id)
         self._estado = _Estado()
+        # El sistema de la HU lo fija el flujo, no el agente: cada consulta busca solo en ese sistema.
+        self.sistema_id = sistema_en_curso() or ""
 
     async def __aenter__(self) -> "SesionMCP":
         try:
@@ -199,6 +203,8 @@ class SesionMCP:
             return ResultadoHerramienta(nombre, consulta, "rechazada", detalle="El servidor no expone la herramienta.")
         parametro = _parametro(tool)
         argumento = {parametro: consulta} if parametro != "consulta" else {"consulta": consulta, "limite": limite}
+        if "sistema_id" in (getattr(tool, "args", None) or {}):
+            argumento["sistema_id"] = self.sistema_id
         operacion = self._trace.operation(
             kind="tool", name=f"mcp-{nombre}", metadata={"tool_name": nombre, "agent": self.agent_id.value},
         ) if self._trace else None

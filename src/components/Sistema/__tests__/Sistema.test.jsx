@@ -11,11 +11,11 @@ import { FuenteSistemaComponent } from '../FuenteSistemaComponent';
 const SISTEMA = {
   id: '11111111-1111-1111-1111-111111111111', nombre: 'Matrícula Demo', descripcion: 'Estudiantes y notas',
   repositorio_url: 'https://github.com/org/matricula.git', rama: 'main', estado: 'activo', aparece_en_hu: true,
-  resumen: { glosario: { total: 2 }, regla: { total: 1 }, modulo: { total: 0 } },
+  resumen: { glosario: { total: 2 }, regla: { total: 1 } },
 };
 const TERMINO = { id: '33333333-3333-3333-3333-333333333333', tipo: 'glosario', titulo: 'Estudiante', texto: 'Persona matriculada.', origen: 'codigo' };
 const OTRO = { id: '44444444-4444-4444-4444-444444444444', tipo: 'glosario', titulo: 'Periodo', texto: 'Ciclo lectivo.', origen: 'manual' };
-const conFuente = (glosario = [TERMINO, OTRO]) => ({ ...SISTEMA, fuentes: { glosario, regla: [], modulo: [] } });
+const conFuente = (glosario = [TERMINO, OTRO]) => ({ ...SISTEMA, fuentes: { glosario, regla: [] } });
 
 const conRutas = (inicial) => render(
   <MemoryRouter initialEntries={[inicial]}>

@@ -1,12 +1,14 @@
 """Fuentes de un sistema generadas a partir de su código (solo lectura, sin ejecutar nada).
 
-Basta con el enlace del repositorio: se lee el texto de los archivos y se generan tres tipos de fuente
+Basta con el enlace del repositorio: se lee el texto de los archivos y se generan dos tipos de fuente
 (la evidencia ``ruta · símbolo`` se guarda para comparar en la próxima lectura, pero no se muestra):
 
 - **Reglas:** constantes con nombre en mayúsculas (TypeScript/JavaScript ``export const``, C# ``const`` o
   ``static readonly``, Python a nivel de módulo). El valor queda guardado para avisar cuando cambie.
 - **Glosario:** tipos del dominio (``interface``, ``type``, ``class``, ``record``, ``enum``) con sus campos.
-- **Mapa de módulos:** las filas de ``mapa_dependencias.md`` si existe; si no, las pantallas y servicios.
+
+Qué partes del sistema afecta un cambio no se copia a la base: lo averigua el Asesor Técnico leyendo la
+documentación y el código del repositorio.
 
 Los textos se escriben para la persona usuaria (palabras separadas, sin comillas ni tipos del lenguaje). Quedan
 vigentes de una vez: la persona los edita, los elimina o agrega lo que falte.
@@ -22,7 +24,9 @@ from agentes.conocimiento.repositorio_codigo import CARPETA_EXCLUIDA, MAXIMO_BYT
 TIPO_GLOSARIO = "glosario"
 TIPO_REGLA = "regla"
 TIPO_MODULO = "modulo"
-LISTA_TIPO = (TIPO_GLOSARIO, TIPO_REGLA, TIPO_MODULO)
+# Lo que se genera y se muestra: glosario y reglas. Los módulos no se copian a la base: el Asesor Técnico lee la
+# documentación y el código del repositorio directamente (``TIPO_MODULO`` queda por las bases anteriores).
+LISTA_TIPO = (TIPO_GLOSARIO, TIPO_REGLA)
 MAXIMO_PROPUESTA_TIPO = 200
 
 _CONSTANTE_TS = re.compile(r"^\s*export\s+const\s+([A-Z][A-Z0-9_]{2,})\s*(?::[^=]+)?=\s*(.+?)\s*;?\s*$")
@@ -35,7 +39,6 @@ _TIPO_PY = re.compile(r"^class\s+([A-Z]\w*)")
 _CAMPO_TS = re.compile(r"^\s*(?:readonly\s+)?([a-zA-Z_]\w*)\??\s*:")
 _CAMPO_CS = re.compile(r"^\s*public\s+[\w<>\[\],?]+\s+([A-Z]\w*)\s*\{\s*get")
 _CAMPO_PY = re.compile(r"^\s+([a-z_]\w*)\s*:\s*[\w\[\], |.]+")
-_FILA_MAPA = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|")
 # Nombres que son de la interfaz o de la infraestructura, no del negocio.
 _SUFIJO_TECNICO = ("Props", "Component", "Service", "Error", "Exception", "Controller", "Page", "Context", "State")
 # Carpetas de interfaz o utilitarias: sus tipos no son términos del negocio.
@@ -92,14 +95,6 @@ def _comentario_previo(lista_linea: list[str], indice: int) -> str:
             continue
         break
     return " ".join(parte).strip()
-
-
-def _docstring_inicial(texto: str) -> str:
-    coincidencia = re.match(r'\s*(?:"""(.+?)"""|/\*\*(.+?)\*/)', texto, re.DOTALL)
-    if not coincidencia:
-        return ""
-    cuerpo = coincidencia.group(1) or coincidencia.group(2) or ""
-    return " ".join(linea.strip(" *") for linea in cuerpo.splitlines() if linea.strip(" *")).strip()
 
 
 def _lista_archivo(raiz: Path) -> list[Path]:
@@ -184,35 +179,6 @@ def _regla_y_glosario(raiz: Path, ruta: Path, texto: str) -> tuple[list[Propuest
     return regla, glosario
 
 
-def _modulo_desde_mapa(texto: str, raiz: Path) -> list[Propuesta]:
-    lista: list[Propuesta] = []
-    for linea in texto.splitlines():
-        fila = _FILA_MAPA.match(linea)
-        if not fila:
-            continue
-        ruta, responsabilidad = fila.group(1).strip(), fila.group(2).strip()
-        candidata = next((r for r in (raiz / ruta, raiz / "web" / "src" / ruta) if r.is_file()), None)
-        evidencia = candidata.relative_to(raiz).as_posix() if candidata else ruta
-        nombre = Path(ruta).stem.split(".")[0]
-        lista.append(Propuesta(TIPO_MODULO, evidencia, humanizar(nombre), responsabilidad[:500], evidencia, confianza=90))
-    return lista
-
-
-def _modulo_desde_carpeta(raiz: Path, lista_archivo: list[Path]) -> list[Propuesta]:
-    lista: list[Propuesta] = []
-    for ruta in lista_archivo:
-        partes = {parte.casefold() for parte in ruta.relative_to(raiz).parts[:-1]}
-        if not partes & {"pages", "paginas", "pantallas", "services", "servicios", "controllers"}:
-            continue
-        texto = _leer(ruta) or ""
-        relativa = ruta.relative_to(raiz).as_posix()
-        descripcion = _docstring_inicial(texto) or f"Archivo {ruta.name}."
-        nombre = re.sub(r"(Page|Service|Component|Controller)$", "", ruta.stem.split(".")[0])
-        lista.append(Propuesta(TIPO_MODULO, relativa, humanizar(nombre), descripcion[:500], relativa,
-                               confianza=75 if _docstring_inicial(texto) else 55))
-    return lista
-
-
 def proponer_fuente(raiz: Path) -> list[Propuesta]:
     """Todas las propuestas del código bajo ``raiz``; las claves no se repiten dentro de un tipo."""
     lista_archivo = _lista_archivo(raiz)
@@ -224,9 +190,4 @@ def proponer_fuente(raiz: Path) -> list[Propuesta]:
         regla, glosario = _regla_y_glosario(raiz, ruta, texto)
         for propuesta in [*regla, *glosario]:
             por_tipo[propuesta.tipo].setdefault(propuesta.clave, propuesta)
-    mapa = raiz / "mapa_dependencias.md"
-    texto_mapa = _leer(mapa) if mapa.is_file() else None
-    modulo = _modulo_desde_mapa(texto_mapa, raiz) if texto_mapa else []
-    for propuesta in modulo or _modulo_desde_carpeta(raiz, lista_archivo):
-        por_tipo[TIPO_MODULO].setdefault(propuesta.clave, propuesta)
     return [propuesta for tipo in LISTA_TIPO for propuesta in list(por_tipo[tipo].values())[:MAXIMO_PROPUESTA_TIPO]]

@@ -14,12 +14,8 @@ from agentes.conocimiento.sources import SourceRecord
 
 class FakeLoader:
     def load_json_source(self, name):
-        namespaces = {"glosario": "glosario", "estandares": "estandares", "checklist": "checklist",
-                      "hu_similares": "hu_aprobadas"}
-        if name == "glosario":
-            return [SourceRecord(namespaces[name], "g-1", "simulated_fixture", "fixture/glosario#g-1", "fixture", "póliza prima")]
-        if name == "hu_similares":
-            return [SourceRecord(namespaces[name], "ref-1", "simulated_reference", "fixture/hu_similares#ref-1", "fixture", "póliza cobertura")]
+        if name == "estandares":
+            return [SourceRecord("estandares", "g-1", "simulated_fixture", "fixture/estandares#g-1", "fixture", "póliza prima")]
         return []
 
     def load_approved_repository(self, repository):
@@ -28,9 +24,6 @@ class FakeLoader:
             SourceRecord("lecciones", "lesson-1", "approved_lesson", "RepositorioHU:leccion/lesson-1", "repo", "prima", "aprobada"),
         ]
 
-    def load_demo_code(self):
-        return [SourceRecord("codigo", "ejemplos/matricula_demo/demo.py", "simulated_code",
-                             "ejemplos/matricula_demo/demo.py", "fixture", "calcular prima")]
 
 
 class FakeIndex:
@@ -94,7 +87,7 @@ class FakeClient:
         return self.index
 
 
-def test_dry_run_prepares_six_namespace_counts_without_remote_calls_or_writes():
+def test_dry_run_prepares_the_common_namespace_counts_without_remote_calls_or_writes():
     result = run_ingestion(
         fuente="todas", dry_run=True, loader=FakeLoader(),
         client_factory=lambda: pytest.fail("dry-run no debe construir el cliente del índice"),
@@ -102,9 +95,9 @@ def test_dry_run_prepares_six_namespace_counts_without_remote_calls_or_writes():
     )
     assert result["status"] == "dry_run"
     assert result["index"] == "not_contacted"
-    assert set(result["namespaces"]) == {"glosario", "estandares", "checklist", "hu_aprobadas", "lecciones", "codigo"}
-    assert result["namespaces"]["glosario"]["validated"] == 1
-    assert result["namespaces"]["hu_aprobadas"]["validated"] == 2
+    assert set(result["namespaces"]) == {"estandares", "checklist", "hu_aprobadas", "lecciones"}
+    assert result["namespaces"]["estandares"]["validated"] == 1
+    assert result["namespaces"]["hu_aprobadas"]["validated"] == 1
     assert result["namespaces"]["lecciones"]["validated"] == 1
 
 
@@ -117,7 +110,7 @@ def test_cli_outputs_sanitized_mock_counts_for_dry_run():
     result = json.loads(output.getvalue())
     assert code == 0
     assert result["status"] == "dry_run"
-    assert len(result["namespaces"]) == 6
+    assert len(result["namespaces"]) == 4
     assert "AZURE_SEARCH_API_KEY" not in output.getvalue()
     assert "secret-no-debe-reportarse" not in output.getvalue()
 
@@ -132,31 +125,31 @@ def test_normal_cli_validates_index_and_reconciles_only_exact_source_in_namespac
     assert client.validated == 1 and client.created == 0
     assert client.index.queries
     for query in client.index.queries:
-        assert query["namespace"] in {"glosario", "hu_aprobadas", "lecciones", "codigo"}
+        assert query["namespace"] in {"estandares", "hu_aprobadas", "lecciones"}
         assert query["filter"]["source_id"]["$eq"]
         assert query["filter"]["source_ref"]["$eq"]
     assert all(ids == ("stale-same-source",) for ids, _namespace in client.index.deleted)
-    assert {namespace for _, namespace in client.index.deleted} == {"glosario", "hu_aprobadas", "lecciones", "codigo"}
-    assert result["namespaces"]["hu_aprobadas"]["upserted"] == 2
+    assert {namespace for _, namespace in client.index.deleted} == {"estandares", "hu_aprobadas", "lecciones"}
+    assert result["namespaces"]["hu_aprobadas"]["upserted"] == 1
 
 
 def test_explicit_create_option_calls_create_or_validate_instead_of_default_validate():
     client = FakeClient()
     result = run_ingestion(
-        fuente="glosario", crear_indice=True, loader=FakeLoader(), client_factory=lambda: client,
+        fuente="estandares", crear_indice=True, loader=FakeLoader(), client_factory=lambda: client,
     )
     assert result["status"] == "success"
     assert client.created == 1 and client.validated == 0
 
 
 def test_partial_upsert_failure_is_reported_and_never_claims_total_success():
-    client = FakeClient(fail_namespace="glosario")
+    client = FakeClient(fail_namespace="estandares")
     result = run_ingestion(
         fuente="todas", loader=FakeLoader(), client_factory=lambda: client,
         repository_factory=lambda: object(),
     )
     assert result["status"] == "partial_failure"
-    assert any(item["namespace"] == "glosario" and item["code"] == "UPSERT_FAILED" for item in result["errors"])
+    assert any(item["namespace"] == "estandares" and item["code"] == "UPSERT_FAILED" for item in result["errors"])
     assert "secret-no-debe-reportarse" not in json.dumps(result)
     assert result["namespaces"]["estandares"]["upserted"] == 0
     assert client.stores["hu_aprobadas"].calls
@@ -175,7 +168,7 @@ def test_incompatible_index_fails_before_any_vector_write():
             raise ConocimientoAzureError("AZURE_SEARCH_INDICE_INCOMPATIBLE", "x")
 
     client = BadIndexClient()
-    result = run_ingestion(fuente="glosario", loader=FakeLoader(), client_factory=lambda: client)
+    result = run_ingestion(fuente="estandares", loader=FakeLoader(), client_factory=lambda: client)
     assert result["status"] == "failed"
     assert result["errors"] == [{"source": "indice_conocimiento", "code": "AZURE_SEARCH_INDICE_INCOMPATIBLE"}]
     assert client.stores == {}
@@ -201,7 +194,7 @@ def test_reconciliation_aborts_without_deleting_when_results_may_be_truncated():
 def test_partial_source_load_is_reported_as_failure_without_total_success():
     class PartialLoader(FakeLoader):
         def load_json_source(self, name):
-            if name == "glosario":
+            if name == "estandares":
                 raise RuntimeError("secret source details")
             return super().load_json_source(name)
 
@@ -209,7 +202,7 @@ def test_partial_source_load_is_reported_as_failure_without_total_success():
         fuente="todas", dry_run=True, loader=PartialLoader(), repository_factory=lambda: object(),
     )
     assert result["status"] == "partial_failure"
-    assert result["errors"][0] == {"source": "glosario", "code": "SOURCE_UNAVAILABLE"}
+    assert result["errors"][0] == {"source": "estandares", "code": "SOURCE_UNAVAILABLE"}
     assert "secret source details" not in json.dumps(result)
 
 
@@ -267,8 +260,8 @@ def test_mock_cli_repeat_upserts_the_same_deterministic_ids_without_duplicates()
 
     client = StatefulClient()
     for _ in range(2):
-        result = run_ingestion(fuente="glosario", loader=FakeLoader(), client_factory=lambda: client)
+        result = run_ingestion(fuente="estandares", loader=FakeLoader(), client_factory=lambda: client)
         assert result["status"] == "success"
-    ids = set(client.data["glosario"])
+    ids = set(client.data["estandares"])
     assert len(ids) == 1
-    assert next(iter(client.data["glosario"].values())).id in ids
+    assert next(iter(client.data["estandares"].values())).id in ids

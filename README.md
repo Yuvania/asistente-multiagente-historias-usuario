@@ -71,7 +71,7 @@ Todos los agentes siguen el ciclo **percibir → pensar → actuar** (`agentes/a
 
 | Agente | Autonomía | Razonamiento | Herramientas (servidor MCP propio) | Memoria |
 |---|---|---|---|---|
-| Analista de Requerimientos | Elige fuentes y consultas; se detiene al entregar preguntas | Clasifica la información en conocida, faltante, supuesta y ambigua | Glosario, HU similares, estándares y checklist de vacíos | Historial de la sesión y Repositorio de HU |
+| Analista de Requerimientos | Elige fuentes y consultas; se detiene al entregar preguntas | Clasifica la información en conocida, faltante, supuesta y ambigua | Glosario, reglas y HU similares del sistema; estándares y checklist de vacíos | Historial de la sesión y Repositorio de HU |
 | Asesor Técnico | Decide qué datos buscar y qué archivos abrir, en hasta tres rondas | Identifica todos los lugares que afecta un cambio y separa el impacto de negocio de la evidencia técnica | Referencias en el código, búsqueda semántica, lectura de archivos, estándares y HU similares | Análisis validado y Repositorio de HU |
 | Redactor-Revisor | Redacta, revisa y corrige una vez como máximo | Evalúa la HU contra estándares y checklist, y cubre cada impacto con criterios | Estándares, checklist y HU similares | Análisis aclarado, impacto y ronda previa |
 | Gestor de Cambios | Elige fuentes y puede consultar al Asesor Técnico | Compara con la HU aprobada, clasifica el cambio y determina la causa raíz | HU aprobadas, lecciones aprendidas y checklist | HU aprobadas e historial de causas raíz |
@@ -80,7 +80,7 @@ Todos los agentes siguen el ciclo **percibir → pensar → actuar** (`agentes/a
 ### Principios de diseño
 
 - **Mínimo privilegio:** cada agente dispone de un servidor MCP (en su carpeta, con las herramientas de `agentes/analista/mcp/`) que expone únicamente las herramientas de su definición; al conectarse se verifica que el conjunto coincida exactamente. La recuperación también se filtra por rol.
-- **Revisión de código en solo lectura:** el Asesor Técnico analiza un repositorio independiente, indicado en `ASESOR_REPOSITORIO_URL` (por defecto, [sistema-matricula-demo](https://github.com/Yuvania/sistema-matricula-demo)). Al arrancar se descarga una copia superficial, se conservan solo archivos de código y documentación (`.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.cs` y `.md`, sin dependencias ni carpetas generadas), se elimina el historial y no se ejecuta nada. Si no está disponible, se usa la copia incluida en `ejemplos/matricula_demo`. Las fuentes del conocimiento describen ese mismo sistema; la prueba `test_coherencia_fuente.py` lo verifica.
+- **Varios sistemas, cada uno con su repositorio:** cada sistema se registra en Mantenimiento › Sistemas solo con el enlace de su repositorio (de ejemplo, [sistema-matricula-demo](https://github.com/Yuvania/sistema-matricula-demo)). De su código salen su glosario y sus reglas, que la persona puede ajustar; sus HU aprobadas son las HU similares de ese sistema. Los agentes solo consultan lo del sistema de la HU, y el Asesor Técnico lee una copia de solo lectura de ese repositorio (código y documentación, sin dependencias ni historial; nunca se ejecuta nada), que se mantiene al día sola.
 - **Lenguaje de negocio para las personas usuarias:** la interfaz no muestra archivos, líneas ni código; la evidencia técnica se conserva para Desarrollo.
 - **Control humano:** ningún agente aprueba historias. Negocio responde, la persona que redacta la HU toma las decisiones de impacto y el Product Owner aprueba.
 - **MCP propio y MCP de terceros:** los agentes del flujo usan servidores MCP propios (FastMCP) sobre la base de conocimiento; el Agente de Pruebas usa Playwright MCP, el servidor oficial de Microsoft, y el backend solo le permite 10 de sus herramientas y solo la dirección de la aplicación de prueba.
@@ -141,7 +141,7 @@ Para herramientas de IA, la skill `marca-diseno` (en `.agents/skills` y `.claude
 | Orquestación | LangGraph, con interrupciones para decisiones humanas y puntos de control persistentes |
 | Modelo de lenguaje | Azure OpenAI (`gpt-5.4-mini` principal y `gpt-4.1-mini` liviano) y LangChain |
 | Herramientas | FastMCP y el adaptador MCP de LangChain, con un servidor por agente |
-| Conocimiento (RAG) | Azure AI Search con embeddings de Azure OpenAI (`text-embedding-3-small`) en seis espacios de nombres, carga automática y copia local de respaldo |
+| Conocimiento (RAG) | Azure AI Search con embeddings de Azure OpenAI (`text-embedding-3-small`) para lo común (estándares, checklist y lecciones); el glosario, las reglas y las HU de cada sistema se buscan por significado en Azure SQL |
 | Datos | TiDB Cloud (compatible con MySQL); SQLite en local y en pruebas |
 | Documentos de la HU | Azure Blob Storage (contenedor privado) |
 | Identidad | Microsoft Entra ID |
@@ -212,7 +212,7 @@ GitHub Actions ejecuta todas las pruebas en cada cambio que llega a `main` y en 
 
 ## Despliegue
 
-La aplicación completa (interfaz y backend) se publica como un único servicio Docker en Render, con despliegue automático desde la rama `main-azure` (`render.yaml`). Los servicios de apoyo están en Azure: Azure OpenAI, Azure AI Search, Azure Blob Storage, Application Insights y Entra ID. Las historias, el Repositorio de HU, las lecciones y los flujos en proceso se almacenan en TiDB Cloud, por lo que se conservan entre despliegues.
+La aplicación completa (interfaz y backend) se publica como un único servicio Docker en Render, con despliegue automático desde la rama `main-azure` (`render.yaml`). Los servicios de apoyo están en Azure: Azure OpenAI, Azure AI Search, Azure Blob Storage, Application Insights y Entra ID. Las historias, el Repositorio de HU, los sistemas y sus fuentes, las lecciones y los flujos en proceso se almacenan en Azure SQL, por lo que se conservan entre despliegues.
 
 - Verificación ligera: `<URL del servicio>/healthz` (sin autenticación).
 - Diagnóstico completo: `<URL del servicio>/api/analista/health` (con credenciales; comprueba la configuración del modelo y el servidor MCP de cada agente).

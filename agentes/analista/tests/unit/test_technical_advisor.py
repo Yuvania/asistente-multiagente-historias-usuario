@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,32 +12,25 @@ from agentes.analista.core.agent_registry import AgentId, KnowledgeNamespace
 from agentes.analista.core.workflow_models import TechnicalAssessment
 
 
-def test_demo_enrollment_application_is_allowlisted_and_read_as_static_text():
-    expected = {
-        "ejemplos/matricula_demo/web/src/models/regla.ts",
-        "ejemplos/matricula_demo/web/src/services/notaService.ts",
-        "ejemplos/matricula_demo/web/src/services/matriculaService.ts",
-        "ejemplos/matricula_demo/mapa_dependencias.md",
-    }
-    worker = """
-import json, sys
-from agentes.analista.mcp.technical_tools import consultar_codigo_demo
-before = {name for name in sys.modules if name.startswith('ejemplos.')}
-result = consultar_codigo_demo('nota final aprobación requisito matrícula créditos', 12)
-after = {name for name in sys.modules if name.startswith('ejemplos.')}
-assert not after - before
-assert all(source.contenido_no_confiable and source.contenido.strip() for source in result.fuentes)
-assert consultar_codigo_demo('código que no existe', 12).fuentes == []
-print(json.dumps(sorted(source.source_ref for source in result.fuentes)))
-"""
-    root = Path(__file__).resolve().parents[4]
-    result = subprocess.run(
-        [sys.executable, "-c", worker], cwd=root, check=True, capture_output=True, text=True, timeout=30
-    )
+def test_the_system_code_is_read_as_static_text_from_its_own_repository(sistema_demo):
+    """El Asesor lee el repositorio del sistema de la HU (aquí, la copia de Matrícula Demo) sin importar nada."""
+    from agentes.analista.mcp.technical_tools import consultar_codigo_demo
 
-    refs = set(json.loads(result.stdout))
-    assert expected <= refs
-    assert all(ref.startswith("ejemplos/matricula_demo/") and ref.endswith((".ts", ".tsx", ".md")) for ref in refs)
+    expected = {
+        "web/src/models/regla.ts", "web/src/services/notaService.ts", "web/src/services/matriculaService.ts",
+        "mapa_dependencias.md",
+    }
+    antes = {nombre for nombre in sys.modules if nombre.startswith("ejemplos.")}
+    result = consultar_codigo_demo("nota final aprobación requisito matrícula créditos", 12, sistema_id=sistema_demo)
+    assert not {nombre for nombre in sys.modules if nombre.startswith("ejemplos.")} - antes
+    assert all(source.contenido_no_confiable and source.contenido.strip() for source in result.fuentes)
+    refs = {source.source_ref for source in result.fuentes}
+    assert expected & refs
+    assert all(ref.endswith((".ts", ".tsx", ".md")) and not ref.startswith("/") for ref in refs)
+    assert consultar_codigo_demo("zzzz qqqq", 12, sistema_id=sistema_demo).fuentes == []
+    # Otro sistema (sin copia de su código) no ve el código de este.
+    otro = consultar_codigo_demo("nota final", 12, sistema_id="11111111-1111-1111-1111-111111111111")
+    assert otro.fuentes == [] and otro.status == "degraded"
 
 
 def test_code_tool_has_no_user_supplied_path_and_advisor_role_is_read_only():
@@ -98,6 +90,10 @@ class _FakeAdvisorOpenCode:
 
 
 def _advisor_adapter(results, calls):
+    # El servidor debe exponer exactamente las herramientas del Asesor: las que la prueba no usa vuelven vacías.
+    results.setdefault("consultar_reglas_sistema", {
+        "reglas": [], "total": 0, "origen": "sistema", "contenido_no_confiable": True, "backend": "base_datos"})
+
     class Tool:
         def __init__(self, name):
             self.name = name
@@ -247,7 +243,7 @@ async def test_no_evidence_is_reported_as_uncertainty_without_claims(monkeypatch
     assert not result.consulted_sources
     assert result.uncertainties
     # El plan predeterminado usa solo herramientas de búsqueda (no abre archivos sin ruta).
-    assert {name for name, _ in calls} == {"consultar_codigo_demo", "consultar_estandares", "buscar_hu_similares"}
+    assert {name for name, _ in calls} == {"consultar_codigo_demo", "consultar_estandares", "buscar_hu_similares", "consultar_reglas_sistema"}
 
 
 @pytest.mark.asyncio

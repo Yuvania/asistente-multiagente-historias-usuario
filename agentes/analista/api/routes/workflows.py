@@ -705,6 +705,21 @@ async def retry_workflow(workflow_id: UUID, request: Request) -> WorkflowApiResp
             raise _translate_runtime_error(exc) from exc
 
 
+def _sistema_de_la_solicitud(request: Request, body: WorkflowCreateRequest) -> str | None:
+    """El sistema registrado de la HU: el del formulario (por nombre) o, en un cambio, el de la HU aprobada."""
+    try:
+        if body.approved_story_id:
+            repositorio = getattr(request.app.state, "repositorio", None)
+            return repositorio.sistema_de_hu(body.approved_story_id) if repositorio is not None else None
+        servicio = getattr(request.app.state, "sistemas", None)
+        nombre = (body.formulario or {}).get("system") or ""
+        encontrado = servicio.repositorio.buscar_por_nombre(nombre) if servicio is not None and nombre else None
+        return encontrado["id"] if encontrado else None
+    except Exception as exc:  # Sin sistema los agentes trabajan con lo común y lo anotan como faltante.
+        logger.warning("sistema_de_hu_no_resuelto", extra={"event": "sistema_de_hu_no_resuelto", "error": type(exc).__name__})
+        return None
+
+
 @router.post("", response_model=WorkflowApiResponse, status_code=status.HTTP_201_CREATED,
              dependencies=[requiere_accion(ACCION.HISTORIA_CREAR, ACCION.CAMBIO_SOLICITAR)])
 async def create_workflow(
@@ -718,6 +733,8 @@ async def create_workflow(
     if seguridad_activa(request):
         # Quién inicia el flujo lo dice la sesión, no el navegador.
         body = body.model_copy(update={"creado_por": usuario["nombre"], "creado_por_usuario": usuario["id"]})
+    # El sistema de la HU lo resuelve el backend (nunca se toma del navegador): sus agentes consultan solo ese sistema.
+    body = body.model_copy(update={"sistema_id": _sistema_de_la_solicitud(request, body)})
     runtime = _runtime(request)
     if _en_segundo_plano(request):
         try:

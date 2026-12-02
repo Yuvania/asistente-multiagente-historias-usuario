@@ -20,7 +20,7 @@ import { sistemasApi } from '../../services/sistemasApi';
 import { ETIQUETA_TIPO, NOMBRE_COLUMNA, estadoSistema, textoFuente, textoRevision } from '../../utils/formatoSistema';
 import { normalizarTexto } from '../../utils/paginacionHistoria';
 
-const LISTA_TIPO = ['glosario', 'regla', 'modulo'];
+const LISTA_TIPO = ['glosario', 'regla'];
 
 // Agregar o editar un término (o una regla, o un módulo): solo el nombre y la descripción.
 const DialogoFuente = ({ tipo, fuente, onCerrar, onGuardar }) => {
@@ -67,9 +67,9 @@ const DialogoFuente = ({ tipo, fuente, onCerrar, onGuardar }) => {
   );
 };
 
-// Detalle de un sistema: datos generales y sus fuentes (glosario, reglas y mapa de módulos).
-// Las fuentes se generan solas desde el código y quedan vigentes: no hay nada que aprobar. La persona puede
-// editarlas, eliminarlas o agregar las suyas; «Revisar el código» actualiza lo generado y no toca lo suyo.
+// Detalle de un sistema: datos generales y sus fuentes (glosario y reglas), las mismas que consultan los agentes
+// en las HU de este sistema. Se generan solas desde el código y quedan vigentes: no hay nada que aprobar. La
+// persona puede editarlas, eliminarlas o agregar las suyas; «Revisar el código» actualiza lo generado y no toca lo suyo.
 export const FuenteSistemaComponent = () => {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -184,7 +184,7 @@ export const FuenteSistemaComponent = () => {
     <div className="sistema">
       <TituloPaginaComponent
         title={`Fuentes de ${sistema.nombre}`}
-        description="El glosario, las reglas y los módulos se generan desde el código. Revise que estén bien: puede editarlos, eliminarlos o agregar los suyos."
+        description="El glosario y las reglas se generan desde el código y son los que consultan los agentes en las HU de este sistema. Revise que estén bien: puede editarlos, eliminarlos o agregar los suyos."
         action={(
           <div className="sistema__acciones">
             <BotonComponent variant="secondary" icon={ArrowLeft} onClick={() => navegar('/mantenimiento/sistemas')}>Volver</BotonComponent>

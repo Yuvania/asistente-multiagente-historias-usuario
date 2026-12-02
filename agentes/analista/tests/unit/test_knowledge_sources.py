@@ -17,37 +17,25 @@ from agentes.conocimiento.sources import (
 
 
 def test_reads_real_json_files_and_validates_all_records():
+    """Solo lo común de la organización: estándares y checklist (nada de un sistema en particular)."""
     loader = AuthorizedSourceLoader()
     records = loader.load_json_sources()
     carpeta = loader.project_root / "agentes" / "analista" / "fuentes"
     esperado = sum(len(json.loads((carpeta / nombre).read_text(encoding="utf-8")))
-                   for nombre in ("glosario.json", "estandares.json", "checklist_vacios.json", "hu_similares.json"))
+                   for nombre in ("estandares.json", "checklist_vacios.json"))
     assert len(records) == esperado
-    assert {record.namespace for record in records} == {
-        "glosario", "estandares", "checklist", "hu_aprobadas",
-    }
+    assert {record.namespace for record in records} == {"estandares", "checklist"}
     assert all(record.text.startswith("{") and record.source_ref.startswith("agentes/analista/fuentes/") for record in records)
-    assert all(record.source_kind == "simulated_fixture" for record in records if record.namespace != "hu_aprobadas")
-    expected = {
-        "glosario.json": "glosario", "estandares.json": "estandares",
-        "checklist_vacios.json": "checklist", "hu_similares.json": "hu_aprobadas",
-    }
-    assert {record.source_ref.split("/")[-1].split("#")[0]: record.namespace for record in records} == expected
+    assert all(record.source_kind == "simulated_fixture" for record in records)
+    assert not (carpeta / "glosario.json").exists() and not (carpeta / "hu_similares.json").exists()
 
 
-def test_similar_story_json_is_simulated_and_never_approved():
-    records = AuthorizedSourceLoader().load_json_sources()
-    refs = [record for record in records if record.source_ref.startswith("agentes/analista/fuentes/hu_similares.json#")]
-    assert len(refs) == 6
-    assert all(record.namespace == "hu_aprobadas" for record in refs)
-    assert all(record.source_kind == "simulated_reference" and record.approval_status is None for record in refs)
-
-
-def test_only_six_namespaces_and_four_existing_mcp_tools_are_exposed():
+def test_only_authorized_namespaces_and_the_analyst_tools_are_exposed():
     assert AUTHORIZED_NAMESPACES == {"glosario", "estandares", "checklist", "hu_aprobadas", "lecciones", "codigo"}
     tools = asyncio.run(mcp.list_tools())
     assert {tool.name for tool in tools} == {
-        "consultar_glosario", "buscar_hu_similares", "consultar_estandares", "aplicar_checklist_vacios",
+        "consultar_glosario", "consultar_reglas_sistema", "buscar_hu_similares", "consultar_estandares",
+        "aplicar_checklist_vacios",
     }
 
 
@@ -61,10 +49,11 @@ def test_rejects_unauthorized_json_source_and_extra_fields(tmp_path):
     root = tmp_path / "project"
     sources = root / "agentes" / "analista" / "fuentes"
     sources.mkdir(parents=True)
-    (sources / "glosario.json").write_text(
-        json.dumps([{"termino": "x", "definicion": "y", "fuente": "simulada", "terminos": [], "path": "secreto"}]),
+    (sources / "estandares.json").write_text(
+        json.dumps([{"id": "X-1", "titulo": "x", "regla": "y", "referencia": "z", "terminos": [], "path": "secreto"}]),
         encoding="utf-8",
     )
+    (sources / "checklist_vacios.json").write_text("[]", encoding="utf-8")
     loader = AuthorizedSourceLoader(root)
     with pytest.raises(SourceError, match="Fuente"):
         loader.load_json_source("historias_reales.json")

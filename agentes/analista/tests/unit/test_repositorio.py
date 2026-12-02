@@ -108,15 +108,20 @@ async def test_change_on_unknown_hu_and_invalid_decision_fail(client):
 
 def test_agent_tools_read_approved_memory(tmp_path, monkeypatch):
     repo = RepositorioHU(tmp_path / "memoria.db")
-    repo.guardar_hu({k: v for k, v in HU.items() if k != "confirmo_anonimizada"})
+    sistema = "11111111-1111-1111-1111-111111111111"
+    repo.guardar_hu({**{k: v for k, v in HU.items() if k != "confirmo_anonimizada"}, "sistema_id": sistema})
     result = repo.registrar_cambio(
         hu_id="0b3f6f0e-52c8-4f0b-9c1e-6a1d2f3b4c01", solicitud="Cambio posterior", clasificacion="aclaracion", causa_raiz="Datos requeridos",
         pregunta_sugerida="¿Cuál es el formato exacto del campo de vigencia?", terminos=["vigencia"],
     )
     repo.decidir_leccion(result["leccion_id"], "aprobar")
     monkeypatch.setenv("ANALISTA_REPO_DB", str(repo.fuente))
-    stories = tools.buscar_hu_similares("vigencia cobertura adicional renovación", 5)
-    assert "0b3f6f0e-52c8-4f0b-9c1e-6a1d2f3b4c01" in {story.id for story in stories.historias}
+    stories = tools.buscar_hu_similares("vigencia cobertura adicional renovación", 5, sistema_id=sistema)
+    assert {HU.get("codigo") or HU["id"]} & {story.id for story in stories.historias}
+    # Otro sistema no ve esa HU.
+    otro = tools.buscar_hu_similares("vigencia cobertura adicional renovación", 5,
+                                     sistema_id="22222222-2222-2222-2222-222222222222")
+    assert otro.historias == [] and otro.aviso
     checklist = tools.aplicar_checklist_vacios("formato del campo de vigencia", 5)
     ids = {item.id for category in checklist.categorias for item in category.items}
     assert result['leccion_id'] in ids

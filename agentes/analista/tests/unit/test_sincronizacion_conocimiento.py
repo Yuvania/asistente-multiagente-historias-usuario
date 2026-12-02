@@ -9,7 +9,7 @@ from agentes.analista.memory.repositorio import RepositorioHU
 from agentes.conocimiento import estado_carga
 from agentes.conocimiento.sincronizacion import FUENTE_ORDEN, SincronizadorConocimiento, _conteo_desde_estadistica
 
-LLENO = {"glosario": 5, "estandares": 5, "checklist": 5, "codigo": 5, "hu_aprobadas": 5}
+LLENO = {"estandares": 5, "checklist": 5, "hu_aprobadas": 5}
 
 
 def _sincronizador(tmp_path: Path, *, conteo=None, falla: set[str] | None = None, habilitado=True):
@@ -46,22 +46,22 @@ def test_an_empty_namespace_is_reloaded_even_if_the_fingerprint_matches(tmp_path
     sincronizador, _repositorio, llamada = _sincronizador(tmp_path)
     sincronizador.sincronizar()
     llamada.clear()
-    sincronizador._contar_namespace = lambda: {**LLENO, "glosario": 0}
+    sincronizador._contar_namespace = lambda: {**LLENO, "estandares": 0}
 
     resultado = sincronizador.sincronizar()
 
-    assert llamada == ["glosario"]
-    assert resultado["glosario"] == "cargada"
+    assert llamada == ["estandares"]
+    assert resultado["estandares"] == "cargada"
 
 
 def test_failed_load_keeps_old_fingerprint_so_it_retries_next_time(tmp_path):
-    sincronizador, repositorio, llamada = _sincronizador(tmp_path, falla={"codigo"})
+    sincronizador, repositorio, llamada = _sincronizador(tmp_path, falla={"checklist"})
 
-    assert sincronizador.sincronizar()["codigo"] == "fallida"
-    assert repositorio.obtener_huella("codigo") is None
+    assert sincronizador.sincronizar()["checklist"] == "fallida"
+    assert repositorio.obtener_huella("checklist") is None
     llamada.clear()
     sincronizador.sincronizar()
-    assert llamada == ["codigo"]
+    assert llamada == ["checklist"]
 
 
 def test_approving_a_story_reloads_only_the_repository_source(tmp_path):
@@ -108,7 +108,7 @@ def test_retriever_uses_local_copy_while_the_initial_load_is_running():
     estado_carga.marcar_carga_inicial(True)
     try:
         resultado = KnowledgeRetriever(client_factory=NuncaIndice()).search(
-            agent_role=AgentId.ANALYST, query="vigencia de póliza", namespace="glosario", limit=3,
+            agent_role=AgentId.ANALYST, query="vigencia de póliza", namespace="estandares", limit=3,
         )
     finally:
         estado_carga.marcar_carga_inicial(False)

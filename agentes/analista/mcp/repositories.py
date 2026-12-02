@@ -1,4 +1,4 @@
-"""Read-only access to the small, fictitious MCP source fixtures (glosario, estándares, checklist e historias)."""
+"""Lectura de las fuentes comunes de la organización (estándares y checklist), más la memoria aprobada."""
 from __future__ import annotations
 
 import json
@@ -11,8 +11,6 @@ from agentes.analista.memory.repositorio import load_memory_entries
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[1] / "fuentes"
 _FILES = {
-    "glosario": "glosario.json",
-    "historias": "hu_similares.json",
     "estandares": "estandares.json",
     "checklist": "checklist_vacios.json",
 }
@@ -37,6 +35,6 @@ def load_sources() -> dict[str, list[dict[str, Any]]]:
     sources = {key: _load_fixture(key) for key in _FILES}
     # Memoria de largo plazo: HU aprobadas y lecciones aprobadas por una persona (solo lectura).
     stories, lessons = load_memory_entries()
-    sources["historias"] = sources["historias"] + stories
+    sources["historias"] = stories
     sources["checklist"] = sources["checklist"] + lessons
     return sources

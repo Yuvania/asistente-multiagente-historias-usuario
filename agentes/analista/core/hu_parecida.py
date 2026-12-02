@@ -1,9 +1,12 @@
-"""Aviso de HU duplicada: compara el requerimiento nuevo con las HU aprobadas por significado (embeddings).
+"""Aviso de HU duplicada: compara el requerimiento nuevo con las HU del mismo sistema por significado (embeddings).
 
-Lo decide el backend, no el modelo, y nunca bloquea: si una HU aprobada se parece mucho, el Paso 2 avisa
-«Ya existe HU-… con este requerimiento» y la persona decide si sigue o si pide un cambio sobre la existente.
+Lo decide el backend, no el modelo, y nunca bloquea: si una HU se parece mucho, el Paso 2 avisa «Ya existe HU-…
+con este requerimiento» y la persona decide si sigue, pide un cambio sobre la aprobada o retoma la que está en
+proceso.
 
-- Se compara contra las HU aprobadas más recientes (``MAXIMO_HU_COMPARADA``) en una sola llamada de embeddings.
+- Solo se compara dentro del sistema de la HU (una HU de otro sistema nunca es la misma): las aprobadas más
+  recientes y las que se están redactando (para que dos personas no escriban la misma a la vez), en una sola
+  llamada de embeddings.
 - El umbral se ajusta con ``HU_PARECIDA_SIMILITUD_MINIMA`` (coseno, 0 a 1). Cada medición queda en el log
   (``hu_parecida_medida``) con el puntaje, nunca con el texto, para calibrarlo con datos reales.
 - Si no hay embeddings configurados o fallan, no se avisa nada y el flujo sigue igual.
@@ -86,6 +89,7 @@ def buscar_hu_parecida(
         "codigo": (str(hu.get("codigo") or "").strip()[:60] or None),
         "titulo": str(hu.get("titulo") or "HU aprobada")[:200],
         "similitud": round(min(max(mejor, 0.0), 1.0), 3),
+        "estado": hu.get("estado") or "aprobada",
     }
 
 
@@ -94,7 +98,11 @@ def buscador_desde_repositorio(obtener_repositorio: Callable[[], Any]) -> Callab
 
     def buscar(requerimiento: str, excluir: Iterable[str]) -> dict[str, Any] | None:
         from agentes.conocimiento.proveedor import crear_vectorizador
+        from agentes.sistemas.contexto import sistema_en_curso
 
+        sistema_id = sistema_en_curso()
+        if not sistema_id:
+            return None  # sin sistema no hay con qué comparar
         vectorizador = crear_vectorizador()
         if vectorizador is None:
             return None
@@ -102,7 +110,11 @@ def buscador_desde_repositorio(obtener_repositorio: Callable[[], Any]) -> Callab
         if not hasattr(repositorio, "listar_hu_para_comparar"):
             return None
         try:
-            lista_hu = repositorio.listar_hu_para_comparar(MAXIMO_HU_COMPARADA)
+            lista_hu = [{**hu, "estado": "aprobada"}
+                        for hu in repositorio.listar_hu_para_comparar(MAXIMO_HU_COMPARADA, sistema_id)]
+            if hasattr(repositorio, "listar_en_proceso_para_comparar"):
+                lista_hu += [{**hu, "estado": "en_proceso"}
+                             for hu in repositorio.listar_en_proceso_para_comparar(sistema_id, MAXIMO_HU_COMPARADA)]
         except Exception as exc:  # La base puede fallar; el aviso es opcional y el flujo sigue.
             logger.warning("hu_parecida_sin_repositorio", extra={"event": "hu_parecida_sin_repositorio", "error": type(exc).__name__})
             return None

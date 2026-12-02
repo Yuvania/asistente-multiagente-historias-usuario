@@ -31,6 +31,15 @@ describe('Aviso de HU duplicada en el Paso 2', () => {
     expect(screen.queryByRole('link', { name: 'Solicitar un cambio a esa HU' })).not.toBeInTheDocument();
   });
 
+  it('si la HU parecida está en proceso ofrece retomarla, no pedir un cambio', () => {
+    permiso.valor = true;
+    mostrar({ ...HU, codigo: null, estado: 'en_proceso' });
+    expect(screen.getByText('Ya se está redactando una HU con este requerimiento')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir la HU en proceso' }))
+      .toHaveAttribute('href', `/historias/nueva?flujo=${HU.id}`);
+    expect(screen.queryByRole('link', { name: 'Solicitar un cambio a esa HU' })).not.toBeInTheDocument();
+  });
+
   it('sin HU parecida no muestra nada', () => {
     const { container } = mostrar(null);
     expect(container).toBeEmptyDOMElement();

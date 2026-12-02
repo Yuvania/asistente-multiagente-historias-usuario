@@ -15,25 +15,19 @@ from .proveedor import crear_cliente_conocimiento
 from .sources import AuthorizedSourceLoader, SourceError, SourceRecord, validate_namespace
 
 
-SOURCE_CHOICES = ("todas", "glosario", "estandares", "checklist", "hu_similares", "repositorio", "codigo")
-JSON_SOURCE_CHOICES = ("glosario", "estandares", "checklist", "hu_similares")
-NAMESPACES = ("glosario", "estandares", "checklist", "hu_aprobadas", "lecciones", "codigo")
-_SOURCE_MAP = {"glosario": "glosario", "estandares": "estandares", "checklist": "checklist", "hu_similares": "hu_similares"}
+# Lo común a todos los sistemas. El glosario, las reglas, las HU y el código de cada sistema se consultan
+# directamente de la base de datos y de la copia de su repositorio (``agentes/sistemas``).
+SOURCE_CHOICES = ("todas", "estandares", "checklist", "repositorio")
+JSON_SOURCE_CHOICES = ("estandares", "checklist")
+NAMESPACES = ("estandares", "checklist", "hu_aprobadas", "lecciones")
+_SOURCE_MAP = {"estandares": "estandares", "checklist": "checklist"}
 _RECONCILE_TOP_K = 10_000
 _SOURCE_RECONCILIATION_SCOPES = {
-    "glosario": (("glosario", "agentes/analista/fuentes/glosario.json#", frozenset({"simulated_fixture"})),),
     "estandares": (("estandares", "agentes/analista/fuentes/estandares.json#", frozenset({"simulated_fixture"})),),
     "checklist": (("checklist", "agentes/analista/fuentes/checklist_vacios.json#", frozenset({"simulated_fixture"})),),
-    "hu_similares": (("hu_aprobadas", "agentes/analista/fuentes/hu_similares.json#", frozenset({"simulated_reference"})),),
     "repositorio": (
         ("hu_aprobadas", "RepositorioHU:hu_aprobada/", frozenset({"approved_history"})),
         ("lecciones", "RepositorioHU:leccion/", frozenset({"approved_lesson"})),
-    ),
-    # Ambos prefijos: al cambiar del ejemplo incluido al repositorio sincronizado se purgan los vectores viejos.
-    "codigo": (
-        ("codigo", "ejemplos/matricula_demo/", frozenset({"simulated_code"})),
-        ("codigo", "ejemplos/polizas_demo/", frozenset({"simulated_code"})),  # ejemplo anterior: solo para purgar
-        ("codigo", "repositorio_codigo/", frozenset({"simulated_code"})),
     ),
 }
 
@@ -57,7 +51,7 @@ def _load_sources(
     *,
     repository_factory: Callable[[], Any] | None,
 ) -> tuple[list[tuple[str, list[SourceRecord]]], list[dict[str, str]]]:
-    selected = list(JSON_SOURCE_CHOICES) + ["repositorio", "codigo"] if source == "todas" else [source]
+    selected = list(JSON_SOURCE_CHOICES) + ["repositorio"] if source == "todas" else [source]
     loaded: list[tuple[str, list[SourceRecord]]] = []
     errors: list[dict[str, str]] = []
     for name in selected:
@@ -70,8 +64,6 @@ def _load_sources(
 
                     repository_factory = lambda: RepositorioHU(crear_esquema=False)
                 records = loader.load_approved_repository(repository_factory())
-            elif name == "codigo":
-                records = loader.load_demo_code()
             else:
                 raise SourceError("Fuente no autorizada.")
             loaded.append((name, records))

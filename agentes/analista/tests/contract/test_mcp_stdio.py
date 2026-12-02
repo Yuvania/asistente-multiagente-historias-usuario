@@ -27,6 +27,7 @@ async def test_stdio_server_exposes_exact_allowlist_and_validated_contracts():
             assert names == sorted(
                 [
                     "consultar_glosario",
+                    "consultar_reglas_sistema",
                     "buscar_hu_similares",
                     "consultar_estandares",
                     "aplicar_checklist_vacios",

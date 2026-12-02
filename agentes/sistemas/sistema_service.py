@@ -1,8 +1,12 @@
-"""Alta de sistemas y sus fuentes (glosario, reglas y mapa de módulos).
+"""Alta de sistemas, sus fuentes (glosario y reglas) y la copia de su código.
 
 Flujo: se registra el sistema con su repositorio y queda activo (aparece al crear una HU) → se lee el código
 (solo lectura) y se generan las fuentes, vigentes de inmediato, sin nada que aprobar. La persona puede editar
 o eliminar cualquiera y agregar las suyas; revisar que estén bien es responsabilidad de ella.
+
+Todo es automático: antes de que trabajen los agentes de una HU, ``asegurar_codigo`` descarga la copia del
+código si falta (el disco del servicio se borra al redesplegar) o tiene más de ``SISTEMA_CODIGO_VIGENCIA_HORAS``
+(24 por omisión); si el código cambió, regenera las fuentes. Al arrancar se prepara el código de todos.
 
 «Revisar el código» vuelve a leerlo: agrega lo nuevo, actualiza lo que vino del código y quita lo que el
 código ya no tiene. No toca lo escrito o editado a mano ni vuelve a crear lo que la persona eliminó, y no
@@ -13,12 +17,15 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from agentes.conocimiento.repositorio_codigo import (
-    PROJECT_ROOT, RAIZ_PREDETERMINADA, RepositorioCodigoError, ResultadoSincronizacion, sincronizar, validar_url,
+    MARCA_ORIGEN, PROJECT_ROOT, RAIZ_PREDETERMINADA, RepositorioCodigoError, ResultadoSincronizacion, sincronizar,
+    validar_url,
 )
 from agentes.sistemas.extraccion import LISTA_TIPO, Propuesta, proponer_fuente
 from agentes.sistemas.repositorio_sistema import (
@@ -34,7 +41,23 @@ URL_SEMILLA = "https://github.com/Yuvania/sistema-matricula-demo.git"
 # Lo que ve la persona de cada fuente: sin evidencia ni datos técnicos del código.
 CAMPO_VISIBLE = ("id", "tipo", "titulo", "texto", "origen")
 
+VIGENCIA_CODIGO_HORA = 24
+CODIGO_VIGENTE = "vigente"
+CODIGO_DESCARGADO = "descargado"
+CODIGO_REGENERADO = "regenerado"
+CODIGO_NO_DISPONIBLE = "no_disponible"
+
 Sincronizador = Callable[[str, str, str], ResultadoSincronizacion]
+
+
+def vigencia_codigo_segundo() -> float:
+    valor = os.environ.get("SISTEMA_CODIGO_VIGENCIA_HORAS", "").strip()
+    try:
+        hora = float(valor) if valor else VIGENCIA_CODIGO_HORA
+    except ValueError:
+        logger.warning("SISTEMA_CODIGO_VIGENCIA_HORAS no es un número; se usan %d.", VIGENCIA_CODIGO_HORA)
+        hora = VIGENCIA_CODIGO_HORA
+    return max(hora, 0.0) * 3600
 
 
 class SistemaError(Exception):
@@ -67,6 +90,8 @@ class SistemaService:
         self.repositorio = repositorio
         self.project_root = (project_root or PROJECT_ROOT).resolve()
         self._sincronizador = sincronizador or self._sincronizar_git
+        self._candado: dict[str, threading.Lock] = {}
+        self._candado_general = threading.Lock()
 
     # --- Consultas ---------------------------------------------------------------------------------
     def listar(self) -> list[dict[str, Any]]:
@@ -137,6 +162,84 @@ class SistemaService:
             aviso = "El código no tiene constantes, tipos ni módulos para generar fuentes. Revise la rama o el repositorio."
         return {**self.obtener(sistema_id), "revision": {
             "nuevas": nuevas, "actualizadas": actualizadas, "quitadas": quitadas, "aviso": aviso}}
+
+    # --- Código siempre disponible (automático) -----------------------------------------------------
+    def asegurar_codigo(self, sistema_id: str) -> str:
+        """Deja la copia del código del sistema lista para los agentes, sin que nadie haga nada.
+
+        - Vigente (existe y tiene menos de 24 h): no hace nada.
+        - Falta o está vieja: la descarga. Si el commit cambió, regenera las fuentes con las reglas de siempre
+          (no toca lo manual, no duplica, no vuelve lo eliminado).
+        - No se puede descargar: los agentes siguen sin código y lo anotan como pendiente técnico.
+        """
+        item = self.repositorio.obtener_sistema(sistema_id)
+        if item is None or not item.get("repositorio_url"):
+            return CODIGO_NO_DISPONIBLE
+        if self._copia_vigente(sistema_id):
+            return CODIGO_VIGENTE
+        with self._candado_de(sistema_id):
+            if self._copia_vigente(sistema_id):  # otra HU la acaba de descargar
+                return CODIGO_VIGENTE
+            inicio = time.monotonic()
+            try:
+                raiz, commit = self._raiz_codigo(item)
+            except (RepositorioCodigoError, OSError) as exc:
+                logger.warning("codigo_sistema_no_descargado", extra={
+                    "event": "codigo_sistema_no_descargado", "sistema_id": sistema_id, "error": type(exc).__name__})
+                return CODIGO_NO_DISPONIBLE
+            estado = CODIGO_DESCARGADO
+            if commit and commit[:40] != (item.get("commit_codigo") or ""):
+                nuevas, actualizadas, quitadas = self._fusionar(sistema_id, proponer_fuente(raiz))
+                self.repositorio.actualizar_sistema(sistema_id, commit_codigo=commit[:40], revisado_en=ahora())
+                estado = CODIGO_REGENERADO
+                logger.info("fuentes_sistema_regeneradas", extra={
+                    "event": "fuentes_sistema_regeneradas", "sistema_id": sistema_id, "nuevas": nuevas,
+                    "actualizadas": actualizadas, "quitadas": quitadas})
+            logger.info("codigo_sistema_descargado", extra={
+                "event": "codigo_sistema_descargado", "sistema_id": sistema_id, "estado": estado,
+                "duracion_ms": int((time.monotonic() - inicio) * 1000)})
+            return estado
+
+    def preparar_codigo_de_todos(self) -> dict[str, str]:
+        """Al arrancar (en segundo plano): la copia del código de cada sistema, para que la primera HU no espere."""
+        resultado: dict[str, str] = {}
+        for item in self.repositorio.listar_sistema():
+            try:
+                resultado[item["id"]] = self.asegurar_codigo(item["id"])
+            except Exception as exc:  # Un sistema que falla no impide preparar los demás.
+                logger.warning("codigo_sistema_no_preparado", extra={
+                    "event": "codigo_sistema_no_preparado", "sistema_id": item["id"], "error": type(exc).__name__})
+                resultado[item["id"]] = CODIGO_NO_DISPONIBLE
+        return resultado
+
+    def iniciar_preparacion_en_segundo_plano(self) -> threading.Thread:
+        hilo = threading.Thread(target=self.preparar_codigo_de_todos, name="codigo-sistemas", daemon=True)
+        hilo.start()
+        return hilo
+
+    def _copia_vigente(self, sistema_id: str) -> bool:
+        marca = self.project_root / CARPETA_SISTEMA / sistema_id / MARCA_ORIGEN
+        try:
+            return marca.is_file() and (time.time() - marca.stat().st_mtime) < vigencia_codigo_segundo()
+        except OSError:
+            return False
+
+    def _candado_de(self, sistema_id: str) -> threading.Lock:
+        with self._candado_general:
+            return self._candado.setdefault(sistema_id, threading.Lock())
+
+    # --- HU aprobadas antes de guardar su sistema ---------------------------------------------------
+    def completar_sistema_de_hu(self, repositorio_hu: Any) -> int:
+        """Las HU aprobadas sin sistema toman el de su formulario (por nombre). Idempotente."""
+        completada = 0
+        for hu in repositorio_hu.hu_sin_sistema():
+            encontrado = self.repositorio.buscar_por_nombre(hu["sistema"]) if hu["sistema"] else None
+            if encontrado is not None:
+                repositorio_hu.asignar_sistema_hu(hu["id"], encontrado["id"])
+                completada += 1
+        if completada:
+            logger.info("hu_con_sistema_completada", extra={"event": "hu_con_sistema_completada", "cantidad": completada})
+        return completada
 
     def _raiz_codigo(self, item: dict[str, Any]) -> tuple[Path, str | None]:
         destino = f"{CARPETA_SISTEMA}/{item['id']}"
@@ -271,8 +374,8 @@ class SistemaService:
             return
         item = self.repositorio.insertar_sistema({
             "nombre": NOMBRE_SEMILLA, "descripcion": "Estudiantes, cursos, matrícula y notas",
-            "repositorio_url": os.environ.get("ASESOR_REPOSITORIO_URL", "").strip() or URL_SEMILLA,
-            "rama": os.environ.get("ASESOR_REPOSITORIO_RAMA", "").strip() or "main",
+            "repositorio_url": URL_SEMILLA,
+            "rama": "main",
             "estado": ESTADO_SISTEMA_ACTIVO,
             "creado_por": "Carga inicial",
         })

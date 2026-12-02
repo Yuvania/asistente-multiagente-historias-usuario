@@ -1,8 +1,12 @@
-"""Tablas de los sistemas y de sus fuentes (glosario, reglas y mapa de módulos).
+"""Tablas de los sistemas, de sus fuentes (glosario y reglas) y de los embeddings guardados.
 
 Un sistema se registra con su repositorio de código y queda activo: aparece al crear una historia de usuario.
 Sus fuentes se generan solas desde el código y quedan vigentes de inmediato, sin nada que aprobar. La persona
 puede editarlas, eliminarlas o agregar las suyas; la responsabilidad de revisar que estén bien es de ella.
+Los agentes buscan en las fuentes vigentes del sistema de la HU (``conocimiento_sistema.py``).
+
+``vector_texto`` guarda el embedding de cada fuente y de cada HU aprobada con la huella de su texto: se
+calcula una vez y solo se recalcula si el texto cambia.
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ from sqlalchemy.dialects import mysql
 
 ESTADO_SISTEMA_ACTIVO = "activo"  # aparece al crear una HU
 
-ESTADO_FUENTE_ACTIVA = "activa"  # vigente: la ven las personas (y, en la fase 2, los agentes)
+ESTADO_FUENTE_ACTIVA = "activa"  # vigente: la ven las personas y la usan los agentes
 ESTADO_FUENTE_ELIMINADA = "eliminada"  # la persona la quitó: revisar el código no la vuelve a crear
 
 ORIGEN_CODIGO = "codigo"  # generada desde el código: revisar el código la actualiza
@@ -70,8 +74,17 @@ fuente_sistema = Table(
     Index("ix_fuente_sistema_sistema", "sistema_id"),
 )
 
+vector_texto = Table(
+    "vector_texto", _metadata,
+    Column("clave", String(120), primary_key=True),  # «fuente:<id>» o «hu:<id>»
+    Column("huella", String(64), nullable=False),  # SHA-256 del texto con el que se calculó
+    Column("vector", _Largo, nullable=False),  # JSON con los números redondeados
+    Column("actualizado_en", String(40), nullable=False),
+)
+
 _S = sistema.c
 _F = fuente_sistema.c
+_V = vector_texto.c
 
 
 def ahora() -> str:
@@ -79,10 +92,12 @@ def ahora() -> str:
 
 
 class RepositorioSistema:
-    def __init__(self, motor) -> None:
+    def __init__(self, motor, *, preparar: bool = True) -> None:
+        """``preparar=False``: solo lectura (los servidores MCP de los agentes no crean tablas)."""
         self.motor = motor
-        _metadata.create_all(motor)
-        self._pasar_al_flujo_sin_aprobacion()
+        if preparar:
+            _metadata.create_all(motor)
+            self._pasar_al_flujo_sin_aprobacion()
 
     def _pasar_al_flujo_sin_aprobacion(self) -> None:
         """Bases del flujo anterior: lo pendiente o aprobado queda vigente, lo descartado queda eliminado y todo
@@ -111,6 +126,15 @@ class RepositorioSistema:
         with self.motor.connect() as conexion:
             consulta = select(_S.id).where(func.lower(_S.nombre) == nombre.casefold()).limit(1)
             return conexion.execute(consulta).first() is not None
+
+    def buscar_por_nombre(self, nombre: str) -> dict[str, Any] | None:
+        """El sistema con ese nombre, sin distinguir mayúsculas (los nombres no se repiten)."""
+        limpio = " ".join(str(nombre or "").split())
+        if not limpio:
+            return None
+        with self.motor.connect() as conexion:
+            fila = conexion.execute(select(sistema).where(func.lower(_S.nombre) == limpio.casefold()).limit(1)).first()
+        return dict(fila._mapping) if fila else None
 
     def listar_sistema(self) -> list[dict[str, Any]]:
         with self.motor.connect() as conexion:
@@ -161,6 +185,36 @@ class RepositorioSistema:
     def eliminar_fuente_sistema(self, sistema_id: str) -> None:
         with self.motor.begin() as conexion:
             conexion.execute(delete(fuente_sistema).where(_F.sistema_id == sistema_id))
+
+    def fuente_vigente(self, sistema_id: str, lista_tipo: tuple[str, ...]) -> list[dict[str, Any]]:
+        """Lo que usan los agentes: las fuentes activas del sistema (generadas y manuales), nunca las eliminadas."""
+        consulta = select(_F.id, _F.tipo, _F.titulo, _F.texto, _F.valor, _F.origen).where(
+            _F.sistema_id == sistema_id, _F.estado == ESTADO_FUENTE_ACTIVA, _F.tipo.in_(lista_tipo),
+        ).order_by(_F.tipo, _F.clave)
+        with self.motor.connect() as conexion:
+            return [dict(fila._mapping) for fila in conexion.execute(consulta)]
+
+    # --- Embeddings guardados ----------------------------------------------------------------------
+    def leer_vector(self, lista_clave: list[str]) -> dict[str, tuple[str, str]]:
+        """{clave: (huella, vector JSON)} de las claves que ya tienen embedding."""
+        resultado: dict[str, tuple[str, str]] = {}
+        with self.motor.connect() as conexion:
+            for inicio in range(0, len(lista_clave), 500):
+                parte = lista_clave[inicio:inicio + 500]
+                for fila in conexion.execute(select(_V.clave, _V.huella, _V.vector).where(_V.clave.in_(parte))):
+                    resultado[fila.clave] = (fila.huella, fila.vector)
+        return resultado
+
+    def guardar_vector(self, lista: list[tuple[str, str, str]]) -> None:
+        """Guarda (clave, huella, vector JSON); reemplaza el anterior de la misma clave."""
+        if not lista:
+            return
+        momento = ahora()
+        with self.motor.begin() as conexion:
+            conexion.execute(delete(vector_texto).where(_V.clave.in_([clave for clave, _, _ in lista])))
+            conexion.execute(insert(vector_texto), [
+                {"clave": clave, "huella": huella, "vector": vector, "actualizado_en": momento}
+                for clave, huella, vector in lista])
 
     def conteo(self) -> dict[str, dict[str, dict[str, int]]]:
         """Por sistema, por tipo y por estado: cuántas fuentes hay."""

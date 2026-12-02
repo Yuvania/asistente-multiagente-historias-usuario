@@ -1,8 +1,14 @@
 """Keep automated tests isolated from credentials stored in env or the local .env file."""
 from __future__ import annotations
 
-import pytest
 import os
+from pathlib import Path
+
+import pytest
+
+# Sistema de prueba: su código es la copia incluida de Matrícula Demo (en producción, la copia descargada).
+SISTEMA_DEMO = "00000000-0000-4000-8000-0000000000d0"
+RAIZ_DEMO = Path(__file__).resolve().parents[3] / "ejemplos" / "matricula_demo"
 
 _EXTERNAL_CREDENTIALS = (
     "OPENCODE_API_KEY",
@@ -18,9 +24,8 @@ def pytest_sessionstart(session):
     for name in _EXTERNAL_CREDENTIALS:
         os.environ[name] = ""
     # Las pruebas usan MCP en memoria (mismo protocolo, sin subprocesos); los contratos stdio
-    # se prueban aparte en tests/contract. El repositorio del Asesor usa el ejemplo incluido.
+    # se prueban aparte en tests/contract.
     os.environ["ANALISTA_MCP_TRANSPORTE"] = "memoria"
-    os.environ["ASESOR_REPOSITORIO_URL"] = ""
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +43,32 @@ def _restore_knowledge_retriever():
     previous = retrieval._default_retriever
     yield
     retrieval._default_retriever = previous
+
+
+@pytest.fixture(autouse=True)
+def _restaurar_conocimiento_sistema():
+    """El buscador del glosario, las reglas y las HU de cada sistema se crea con la base de cada prueba."""
+    from agentes.sistemas import conocimiento_sistema
+
+    conocimiento_sistema.establecer_conocimiento_sistema(None)
+    yield
+    conocimiento_sistema.establecer_conocimiento_sistema(None)
+
+
+@pytest.fixture
+def sistema_demo(monkeypatch):
+    """La HU es del sistema de prueba: las herramientas del Asesor leen el código de Matrícula Demo."""
+    from agentes.sistemas import codigo_sistema, contexto
+
+    raiz_real, origen_real = codigo_sistema.raiz_sistema, codigo_sistema.origen
+    monkeypatch.setattr(codigo_sistema, "raiz_sistema", lambda sistema_id, project_root=None:
+                        RAIZ_DEMO if sistema_id == SISTEMA_DEMO else raiz_real(sistema_id, project_root))
+    monkeypatch.setattr(codigo_sistema, "origen", lambda sistema_id, project_root=None:
+                        {"tipo": "repositorio", "repositorio": "ejemplos/matricula_demo"} if sistema_id == SISTEMA_DEMO
+                        else origen_real(sistema_id, project_root))
+    marca = contexto._SISTEMA_EN_CURSO.set(SISTEMA_DEMO)
+    yield SISTEMA_DEMO
+    contexto._SISTEMA_EN_CURSO.reset(marca)
 
 
 @pytest.fixture(autouse=True)

@@ -5,7 +5,8 @@ const QUESTION_CATEGORIES = new Set([
 ]);
 const QUESTION_STATES = new Set(['pendiente', 'respondida']);
 const SOURCES = new Set([
-  'consultar_glosario', 'buscar_hu_similares', 'consultar_estandares', 'aplicar_checklist_vacios',
+  'consultar_glosario', 'consultar_reglas_sistema', 'buscar_hu_similares', 'consultar_estandares',
+  'aplicar_checklist_vacios',
 ]);
 
 function hasExactKeys(value, expected) {

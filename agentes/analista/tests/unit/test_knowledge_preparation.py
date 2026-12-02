@@ -67,19 +67,15 @@ def test_langchain_document_has_validated_metadata_and_stable_identity():
     assert document.id == stable_document_id("glosario", document.metadata["source_ref"], "termino-1", 0)
 
 
-def test_authorized_json_and_demo_files_convert_to_langchain_documents():
+def test_authorized_json_files_convert_to_langchain_documents():
     loader = AuthorizedSourceLoader()
-    sources = loader.load_json_sources() + loader.load_demo_code()
+    sources = loader.load_json_sources()
     batches = prepare_batches(sources)
     documents = [document for batch in batches for document in batch.documents]
     assert len({document.metadata["source_ref"] for document in documents}) == len(sources)
-    assert {document.metadata["namespace"] for document in documents} == {
-        "glosario", "estandares", "checklist", "hu_aprobadas", "codigo",
-    }
+    assert {document.metadata["namespace"] for document in documents} == {"estandares", "checklist"}
     assert all(document.metadata["content_untrusted"] is True for document in documents)
     assert all(document.metadata["origin"] and document.metadata["source_ref"] for document in documents)
-    assert all(document.metadata["source_kind"] == "simulated_reference" and "hu_similares.json" in document.metadata["source_ref"]
-               for document in documents if document.metadata["namespace"] == "hu_aprobadas")
 
 
 def test_chunking_is_deterministic_ordered_and_within_embedding_limit():

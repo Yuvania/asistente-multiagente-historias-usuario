@@ -5,9 +5,10 @@
 export const MAX_AGENT_MESSAGE_CODEPOINTS = 4000;
 
 const SOURCE_LABELS = Object.freeze({
-  consultar_glosario: 'Glosario',
-  buscar_hu_similares: 'HU similares (ejemplo)',
-  consultar_estandares: 'Estándares y skills',
+  consultar_glosario: 'Glosario del sistema',
+  consultar_reglas_sistema: 'Reglas del sistema',
+  buscar_hu_similares: 'HU similares del sistema',
+  consultar_estandares: 'Estándares de la organización',
   aplicar_checklist_vacios: 'Checklist de vacíos',
 });
 

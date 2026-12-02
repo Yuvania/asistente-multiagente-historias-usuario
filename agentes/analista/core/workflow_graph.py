@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import functools
+import inspect
 import json
 import logging
 import os
@@ -31,6 +34,7 @@ from agentes.analista.core.aviso_fallo import TIPO_AVISO_FALLO, agente_del_error
 from agentes.analista.core.observability import Observability
 from agentes.conocimiento.similitud import similitud_maxima
 from agentes.analista.core.prompt_loader import load_prompt
+from agentes.sistemas.contexto import con_sistema
 from agentes.equipo.redactor_revisor.redactor_revisor_service import RedactorRevisorService
 from agentes.equipo.asesor_tecnico.asesor_tecnico_service import AsesorTecnicoService
 from agentes.analista.core import dato_sensible
@@ -300,8 +304,13 @@ def build_workflow_graph(
     repository: Any | None = None,
     knowledge_retriever: Any | None = None,
     buscador_hu_parecida: Callable[[str, Iterable[str]], Mapping[str, Any] | None] | None = None,
+    preparar_codigo: Callable[[str], Any] | None = None,
 ):
-    """Compile pre/post-grooming orchestration with injectable agents and repository."""
+    """Compile pre/post-grooming orchestration with injectable agents and repository.
+
+    ``preparar_codigo(sistema_id)`` deja lista la copia del código del sistema de la HU antes de que trabajen los
+    agentes (la descarga si falta o está vieja). Cada paso fija el sistema de la HU para las herramientas MCP.
+    """
     writer = RedactorRevisorService()
     technical_advisor = AsesorTecnicoService()
     manager = GestorCambiosService()
@@ -314,9 +323,20 @@ def build_workflow_graph(
 
         establecer_recuperador(knowledge_retriever)
 
+    async def codigo_listo(state: WorkflowState) -> None:
+        """El código del sistema disponible antes de cada agente; si no se puede, los agentes siguen sin él."""
+        sistema_id = state.get("sistema_id")
+        if preparar_codigo is None or not sistema_id:
+            return
+        try:
+            await asyncio.to_thread(preparar_codigo, sistema_id)
+        except Exception as exc:  # Sin código el Asesor lo anota como pendiente técnico; la HU no se detiene.
+            logger.warning("codigo_sistema_no_preparado", extra={"event": "codigo_sistema_no_preparado", "error": type(exc).__name__})
+
     async def call_analyst(state: WorkflowState) -> AgentTurnResponse | Mapping[str, Any]:
         if analyst is None:
             raise RuntimeError("El nodo Analista requiere el adaptador de run_turn.")
+        await codigo_listo(state)  # el Analista puede consultar al Asesor durante su ciclo
         # Cada agente se reintenta solo ante fallos pasajeros (ver core/reintento.py).
         return await con_reintento(AgentId.ANALYST.value, lambda: analyst(state))
 
@@ -365,6 +385,7 @@ def build_workflow_graph(
     async def call_advisor(state: WorkflowState) -> TechnicalAssessment | Mapping[str, Any]:
         if advisor is not None:
             return await con_reintento(AgentId.TECHNICAL_ADVISOR.value, lambda: advisor(state))
+        await codigo_listo(state)
         analysis = (state.get("analyst_response") or {}).get("analisis", {})
         return await con_reintento(AgentId.TECHNICAL_ADVISOR.value, lambda: technical_advisor.assess(
             requirement=state.get("requirement_input") or "",
@@ -439,6 +460,7 @@ def build_workflow_graph(
         if not isinstance(approved_story, Mapping) or approved_story.get("id") != approved_story_id:
             raise WorkflowDependencyError("El Repositorio no devolvió la HU aprobada solicitada.")
         if change_manager is None:
+            await codigo_listo(state)  # el Gestor puede pedir criterio al Asesor
             # El Gestor consulta HU aprobadas, lecciones y checklist por MCP, y puede pedir criterio al Asesor.
             recommendation = await con_reintento(AgentId.CHANGE_MANAGER.value, lambda: manager.evaluate(
                 approved_story_id=approved_story_id,
@@ -1009,6 +1031,7 @@ def build_workflow_graph(
                 for item in state.get("business_clarifications", state.get("latest_business_answers", []))
             ],
             "seguimiento": _seguimiento_hu(state, decision),
+            "sistema_id": state.get("sistema_id"),
         }
         nonlocal repository_instance
         change_persistence_result = state.get("change_persistence_result")
@@ -1177,7 +1200,24 @@ def build_workflow_graph(
              Ruta(lambda state: state["change_route"], {"analyze": "analyst", "end": FIN}),
              "Aplica la decisión y, si corresponde, vuelve a analizar."),
     ]
+    lista_paso = [dataclasses.replace(paso, nodo=_con_sistema_de_la_hu(paso.nodo)) for paso in lista_paso]
     return construir_flujo(WorkflowState, inicio, lista_paso, checkpointer=checkpointer or InMemorySaver())
+
+
+def _con_sistema_de_la_hu(nodo: Callable[..., Any]) -> Callable[..., Any]:
+    """Cada paso corre con el sistema de la HU fijado: las herramientas MCP de sus agentes buscan solo en él."""
+    if inspect.iscoroutinefunction(nodo):
+        @functools.wraps(nodo)
+        async def asincrono(state: WorkflowState, *args: Any, **kwargs: Any) -> Any:
+            with con_sistema(state.get("sistema_id")):
+                return await nodo(state, *args, **kwargs)
+        return asincrono
+
+    @functools.wraps(nodo)
+    def sincrono(state: WorkflowState, *args: Any, **kwargs: Any) -> Any:
+        with con_sistema(state.get("sistema_id")):
+            return nodo(state, *args, **kwargs)
+    return sincrono
 
 
 _ESTADO_GUARDADO = {
@@ -1211,6 +1251,7 @@ class WorkflowRuntime:
         knowledge_retriever: Any | None = None,
         persistencia: Any | None = None,
         buscador_hu_parecida: Callable[[str, Iterable[str]], Mapping[str, Any] | None] | None = None,
+        preparar_codigo: Callable[[str], Any] | None = None,
     ) -> None:
         self.observability = observability or Observability()
         self._checkpointer = InMemorySaver(
@@ -1243,6 +1284,7 @@ class WorkflowRuntime:
             repository=repository,
             knowledge_retriever=knowledge_retriever,
             buscador_hu_parecida=buscador_hu_parecida,
+            preparar_codigo=preparar_codigo,
         )
 
     @property
@@ -1268,6 +1310,7 @@ class WorkflowRuntime:
             "creado_por": request.creado_por if request else None,
             "creado_por_usuario": request.creado_por_usuario if request else None,
             "formulario": dict(request.formulario or {}) if request else {},
+            "sistema_id": request.sistema_id if request else None,
             "borrador": {},
             "estado": "en_ejecucion",
             "creado_en": None,
@@ -1316,6 +1359,7 @@ class WorkflowRuntime:
                 "estado": estado, "etapa": str(values.get("current_stage", "analista")),
                 "espera": pendiente["payload"].get("kind") if pendiente else None,
                 "formulario": meta.get("formulario") or {}, "punto_control": punto,
+                "sistema_id": values.get("sistema_id") or meta.get("sistema_id"),
             })
         except Exception as exc:
             logger.warning("No se pudo guardar el flujo %s: %s", workflow_id, type(exc).__name__)

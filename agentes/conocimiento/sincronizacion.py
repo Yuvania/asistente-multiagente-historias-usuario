@@ -1,14 +1,17 @@
 """Carga automática del conocimiento en Azure AI Search, sin pasos manuales.
 
-- Al arrancar (en segundo plano): descarga el repositorio del Asesor y, si Azure AI Search
-  está configurado, crea el índice si falta y carga solo las fuentes que cambiaron o que
-  están vacías en el índice.
+Solo lo común a todos los sistemas (estándares, checklist de vacíos y lecciones aprobadas). El
+glosario, las reglas, las HU y el código de cada sistema se consultan de la base de datos y de la
+copia de su repositorio (``agentes/sistemas``), sin índice aparte.
+
+- Al arrancar (en segundo plano): si Azure AI Search está configurado, crea el índice si falta y
+  carga solo las fuentes que cambiaron o que están vacías en el índice.
 - Al aprobar, editar o eliminar una HU, o al aprobar una lección: recarga la fuente
   ``repositorio`` para que el agente la encuentre enseguida.
 
 Para saber qué cambió se guarda una huella por fuente en la base de datos (tabla
-``sincronizacion_conocimiento``): el hash de cada JSON, el resumen de HU y lecciones
-aprobadas y el commit del repositorio del Asesor. Si algo falla, el servicio sigue con
+``sincronizacion_conocimiento``): el hash de cada JSON y el resumen de HU y lecciones
+aprobadas. Si algo falla, el servicio sigue con
 la copia local y se registra en el log; la próxima ejecución lo vuelve a intentar.
 """
 from __future__ import annotations
@@ -23,20 +26,19 @@ from typing import Any
 
 from .proveedor import NOMBRE_VISIBLE, conocimiento_configurado, crear_cliente_conocimiento
 from .estado_carga import marcar_carga_inicial
-from .repositorio_codigo import PROJECT_ROOT, es_archivo_codigo, origen_repositorio, raiz_codigo_relativa, sincronizar_desde_entorno
+from .repositorio_codigo import PROJECT_ROOT
 
 logger = logging.getLogger(__name__)
 
-FUENTE_ORDEN: tuple[str, ...] = ("glosario", "estandares", "checklist", "hu_similares", "repositorio", "codigo")
+# Solo lo común a todos los sistemas; lo de cada sistema se consulta de la base y de su repositorio.
+FUENTE_ORDEN: tuple[str, ...] = ("estandares", "checklist", "repositorio")
 ARCHIVO_JSON: Mapping[str, str] = {
-    "glosario": "glosario.json",
     "estandares": "estandares.json",
     "checklist": "checklist_vacios.json",
-    "hu_similares": "hu_similares.json",
 }
 # Fuentes que llenan un namespace propio: si el namespace está vacío, se recargan aunque la huella coincida.
 NAMESPACE_PROPIO: Mapping[str, str] = {
-    "glosario": "glosario", "estandares": "estandares", "checklist": "checklist", "codigo": "codigo",
+    "estandares": "estandares", "checklist": "checklist",
 }
 
 Ingestor = Callable[[str], Mapping[str, Any]]
@@ -89,7 +91,8 @@ class SincronizadorConocimiento:
         self._repositorio = repositorio
         self._ingestar = ingestar or self._ingestar_con_cli
         self._contar_namespace = contar_namespace or _contar_en_indice
-        self._preparar_codigo = preparar_codigo or sincronizar_desde_entorno
+        # El código ya no es un repositorio fijo: cada sistema prepara el suyo (SistemaService.asegurar_codigo).
+        self._preparar_codigo = preparar_codigo or (lambda: None)
         self._habilitado = habilitado or sincronizacion_habilitada
         self._root = (project_root or PROJECT_ROOT).resolve()
         self._lock = threading.Lock()
@@ -104,16 +107,6 @@ class SincronizadorConocimiento:
             return _hash(ruta.read_bytes())
         if fuente == "repositorio":
             return self._repositorio.huella_repositorio() if self._repositorio is not None else None
-        if fuente == "codigo":
-            origen = origen_repositorio(self._root)
-            if origen.get("tipo") == "repositorio":
-                return _hash(f"{origen.get('repositorio')}@{origen.get('commit')}")
-            raiz = self._root / raiz_codigo_relativa(self._root)
-            partes = [
-                f"{ruta.relative_to(self._root).as_posix()}:{_hash(ruta.read_bytes())}"
-                for ruta in sorted(raiz.rglob("*")) if ruta.is_file() and es_archivo_codigo(ruta.name)
-            ]
-            return _hash("\n".join(partes))
         raise ValueError("Fuente de conocimiento no autorizada.")
 
     def _huella_guardada(self, fuente: str) -> str | None:

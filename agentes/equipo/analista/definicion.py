@@ -10,15 +10,19 @@ DEFINICION = DefinicionAgente(
     propiedad=PropiedadAgente(
         autonomia="Decide qué fuentes consultar y qué preguntar a Negocio.",
         razonamiento="Clasifica la información en conocida, faltante, supuesta y ambigua.",
-        herramienta="Glosario, HU similares, estándares y checklist de vacíos por su servidor MCP.",
+        herramienta="Glosario, reglas y HU similares del sistema de la HU; estándares y checklist de vacíos de la organización.",
         memoria="Conversación del requerimiento, HU aprobadas y lecciones aprobadas.",
     ),
-    herramienta={"consultar_glosario", "buscar_hu_similares", "consultar_estandares", "aplicar_checklist_vacios"},
+    herramienta={
+        "consultar_glosario", "consultar_reglas_sistema", "buscar_hu_similares", "consultar_estandares",
+        "aplicar_checklist_vacios",
+    },
     fuente={
-        "glosario": {"simulated_fixture"},
+        "glosario": {"system_source"},
+        "reglas": {"system_source"},
         "estandares": {"simulated_fixture"},
         "checklist": {"simulated_fixture"},
-        "hu_aprobadas": {"simulated_reference", "approved_history"},
+        "hu_aprobadas": {"approved_history"},
         "lecciones": {"approved_lesson"},
     },
     maximo_ronda=1,

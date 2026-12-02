@@ -121,9 +121,16 @@ async def lifespan(app: FastAPI):
         aplicar_reinicio_bitacora(app.state.repositorio.motor)
     except Exception as exc:
         logger.error("reinicio_bitacora_fallido", extra={"event": "reinicio_bitacora_fallido", "error": type(exc).__name__})
-    # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo con sus fuentes ya revisadas.
+    # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo leyendo su código. Las HU aprobadas
+    # antes de guardar su sistema lo toman de su formulario, y la copia del código de cada sistema se prepara en
+    # segundo plano (el disco se borra al redesplegar): todo sin pasos manuales.
     app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
     app.state.sistemas.sembrar_matricula()
+    try:
+        app.state.sistemas.completar_sistema_de_hu(app.state.repositorio)
+    except Exception as exc:
+        logger.warning("hu_sin_sistema_no_completada", extra={"event": "hu_sin_sistema_no_completada", "error": type(exc).__name__})
+    app.state.sistemas.iniciar_preparacion_en_segundo_plano()
     # Métricas: cada respuesta del modelo se guarda con sus tokens y su costo, asociada a su historia y agente.
     repositorio_consumo = RepositorioConsumo(app.state.repositorio.motor)
     app.state.metricas = MetricasService(
@@ -139,7 +146,7 @@ async def lifespan(app: FastAPI):
     agregar_guardian(app.state.presupuesto)
     # Observabilidad: latencia por paso, alertas y estado de cada traza (pantalla aparte del consumo).
     app.state.observabilidad = ObservabilidadService(repositorio_consumo, app.state.presupuesto)
-    # Repositorio del Asesor y carga del conocimiento en Azure AI Search, en segundo plano y sin pasos manuales.
+    # Carga del conocimiento común (estándares, checklist, lecciones) en Azure AI Search, en segundo plano.
     app.state.sincronizador = SincronizadorConocimiento(repositorio=app.state.repositorio)
     app.state.repositorio.al_cambiar_conocimiento = app.state.sincronizador.programar_repositorio
     app.state.sincronizador.iniciar_en_segundo_plano()
@@ -148,6 +155,8 @@ async def lifespan(app: FastAPI):
         repository=app.state.repositorio,
         # Los flujos se guardan en la base de datos: se pueden retomar otro día o tras un reinicio.
         persistencia=app.state.repositorio,
+        # Antes de los agentes: el código del sistema de la HU disponible y al día.
+        preparar_codigo=app.state.sistemas.asegurar_codigo,
     )
     # Agentes en segundo plano: cola de flujos (FLUJOS_SIMULTANEOS) y su avance en vivo.
     app.state.segundo_plano = SegundoPlanoService()

@@ -239,22 +239,22 @@ def test_el_recuperador_marca_los_resultados_como_azure():
     from agentes.conocimiento.sources import AuthorizedSourceLoader
 
     servicio = _servicio(AzureFalso())
-    lote = prepare_batches(AuthorizedSourceLoader().load_json_source("glosario")[:1])[0]
-    servicio.create_vector_store(namespace="glosario").add_documents(
+    lote = prepare_batches(AuthorizedSourceLoader().load_json_source("estandares")[:1])[0]
+    servicio.create_vector_store(namespace="estandares").add_documents(
         list(lote.documents), ids=[documento.id for documento in lote.documents])
     recuperador = KnowledgeRetriever(client_factory=lambda: servicio, local_source_provider=lambda: [])
-    resultado = recuperador.search(agent_role=AgentId.ANALYST, query=lote.documents[0].page_content[:80], namespace="glosario")
+    resultado = recuperador.search(agent_role=AgentId.ANALYST, query=lote.documents[0].page_content[:80], namespace="estandares")
     assert resultado.status == "ok" and resultado.backend == "azure"
     assert [fuente.source_id for fuente in resultado.sources] == [lote.source_id]
     assert resultado.sources[0].backend == "azure"
 
 
-def test_la_ingesta_real_carga_el_glosario_en_azure():
+def test_la_ingesta_real_carga_los_estandares_en_azure():
     falso = AzureFalso(indice_existe=False)
-    resultado = run_ingestion(fuente="glosario", crear_indice=True, client_factory=lambda: _servicio(falso))
+    resultado = run_ingestion(fuente="estandares", crear_indice=True, client_factory=lambda: _servicio(falso))
     assert resultado["status"] == "success", resultado["errors"]
-    assert resultado["namespaces"]["glosario"]["upserted"] > 0
-    assert {item["namespace"] for item in falso.documento.values()} == {"glosario"}
+    assert resultado["namespaces"]["estandares"]["upserted"] > 0
+    assert {item["namespace"] for item in falso.documento.values()} == {"estandares"}
 
 
 def test_azure_sin_claves_no_esta_configurado(monkeypatch):

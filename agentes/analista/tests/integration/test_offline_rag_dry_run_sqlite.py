@@ -55,9 +55,7 @@ def test_offline_dry_run_uses_valid_sqlite_schema_and_lists_sources_without_the_
     assert result["dry_run"] is True
     assert result["index"] == "not_contacted"
     assert result["errors"] == []
-    assert set(result["namespaces"]) == {
-        "glosario", "estandares", "checklist", "hu_aprobadas", "lecciones", "codigo",
-    }
+    assert set(result["namespaces"]) == {"estandares", "checklist", "hu_aprobadas", "lecciones"}
     assert all(counts["validated"] > 0 for counts in result["namespaces"].values())
     assert result["batches"] == len(result["batch_manifest"]) > 0
     assert all(batch["chunk_ids"] for batch in result["batch_manifest"])
@@ -71,7 +69,7 @@ def test_offline_dry_run_uses_valid_sqlite_schema_and_lists_sources_without_the_
             assert batch["approval_status"] is None
     assert batches_by_kind["approved_history"][0]["source_id"] == HU["id"]
     assert [batch["source_id"] for batch in batches_by_kind["approved_lesson"]] == [approved_id]
-    assert batches_by_kind["simulated_reference"]
+    assert "simulated_reference" not in batches_by_kind  # ya no hay HU de ejemplo hechas a mano
     assert proposed_id not in {batch["source_id"] for batch in result["batch_manifest"]}
     assert rejected_id not in {batch["source_id"] for batch in result["batch_manifest"]}
     assert before_hu == repo.listar_hu()

@@ -68,7 +68,7 @@ describe('wizardAgent', () => {
       knownData: ['a'], missingData: ['b'], assumptions: [], ambiguities: ['c'],
     });
     expect(describeSources([{ nombre: 'consultar_glosario', resultados: 2, duracion_ms: 1 }]))
-      .toEqual([{ key: 'consultar_glosario', label: 'Glosario', count: 2 }]);
+      .toEqual([{ key: 'consultar_glosario', label: 'Glosario del sistema', count: 2 }]);
     const messages = [{ role: 'user', status: 'completed' }, { role: 'assistant', response: { turn_id: 'x' } }];
     expect(latestAssistantResponse(messages)).toEqual({ turn_id: 'x' });
     expect(latestFailedMessage(messages)).toBeNull();

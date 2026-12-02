@@ -1,8 +1,8 @@
-"""Servidor MCP del Asesor Técnico: estándares, HU similares y repositorio de código de solo lectura.
+"""Servidor MCP del Asesor Técnico: el código del sistema de la HU, sus reglas, HU similares y estándares.
 
-El código que revisa el Asesor viene de un repositorio aparte (ver
-``agentes.conocimiento.repositorio_codigo``). Las herramientas solo leen texto de
-archivos de código y documentación dentro de esa raíz: nunca importan, ejecutan ni escriben archivos.
+El código es el del repositorio registrado para el sistema de la HU (``agentes/sistemas/codigo_sistema.py``):
+no hay un repositorio fijo. El sistema lo agrega la sesión MCP (``sistema_id``), no el agente. Las herramientas
+solo leen texto de archivos de código y documentación dentro de esa copia: nunca importan, ejecutan ni escriben.
 """
 from __future__ import annotations
 
@@ -20,9 +20,7 @@ from agentes.analista.mcp.tools import (
     crear_servidor,
     servidor_del_agente,
 )
-from agentes.conocimiento.repositorio_codigo import origen_repositorio, prefijo_codigo
-from agentes.conocimiento.retrieval import get_knowledge_retriever
-from agentes.conocimiento.sources import AuthorizedSourceLoader, SourceError
+from agentes.sistemas import codigo_sistema
 
 MAXIMO_CONTENIDO = 12_000
 
@@ -31,6 +29,9 @@ __all__ = [
     "ReferenceSearchResult", "StandardEntry", "StandardsResult", "buscar_referencias_codigo",
     "consultar_codigo_demo", "leer_archivo_codigo", "technical_mcp",
 ]
+
+_SIN_CODIGO = ("El código de este sistema no está disponible (no se pudo descargar su repositorio o la HU no "
+               "tiene sistema). Trabaja con las reglas del sistema y anótalo como pendiente técnico.")
 
 MAXIMO_REFERENCIA = 40
 
@@ -54,7 +55,7 @@ class CodeSource(ToolModel):
 class CodeSearchResult(ToolModel):
     fuentes: list[CodeSource] = Field(max_length=12)
     total: int = Field(ge=0, le=12)
-    origen: Literal["simulado"]
+    origen: Literal["simulado", "sistema"]
     status: Literal["ok", "degraded"] = "ok"
     backend: Literal["azure", "local", "none"] = "local"
     sources: list[KnowledgeCitation] = Field(default_factory=list, max_length=25)
@@ -84,6 +85,7 @@ class ReferenceSearchResult(ToolModel):
     archivos: list[str] = Field(max_length=MAXIMO_REFERENCIA)
     recortado: bool = False
     repositorio: dict[str, Any] | None = None
+    aviso: str | None = Field(default=None, max_length=300)
 
 
 class CodeFileResult(ToolModel):
@@ -93,95 +95,82 @@ class CodeFileResult(ToolModel):
     repositorio: dict[str, Any] | None = None
 
 
-def _citation(source: Any) -> dict[str, Any]:
-    return {
-        "source_id": source.source_id, "source_kind": source.source_kind,
-        "source_ref": source.source_ref, "namespace": source.namespace,
-        "chunk": source.chunk, "score": source.score, "backend": source.backend,
-    }
-
-
 def _recortar_contenido(texto: str, que: str) -> str:
     return texto if len(texto) <= MAXIMO_CONTENIDO else texto[: MAXIMO_CONTENIDO - 40] + f"\n… [{que} recortado]"
 
 
-def consultar_codigo_demo(consulta: str, limite: int = 12) -> CodeSearchResult:
-    """Búsqueda semántica (RAG) en el repositorio de código; el contenido es dato no confiable."""
+def _raiz(sistema_id: str):
+    try:
+        return codigo_sistema.raiz_sistema(sistema_id)
+    except codigo_sistema.CodigoNoDisponibleError:
+        return None
+
+
+def consultar_codigo_demo(consulta: str, limite: int = 12, sistema_id: str = "") -> CodeSearchResult:
+    """Búsqueda por palabras en el código del sistema de la HU; el contenido es dato no confiable."""
     request = CodeSearchRequest(consulta=consulta, limite=limite)
-    retrieved = get_knowledge_retriever().search(
-        agent_role=AgentId.TECHNICAL_ADVISOR, query=request.consulta, namespace="codigo", limit=request.limite,
-    )
-    # Un fragmento demasiado largo se recorta (con marca), no se descarta: puede ser justo el relevante.
-    sources = [
-        CodeSource(
-            source_id=source.source_id, source_ref=source.source_ref,
-            contenido=_recortar_contenido(source.text, "fragmento"), contenido_no_confiable=True,
-        )
-        for source in retrieved.sources if source.text
-    ]
-    return CodeSearchResult(
-        fuentes=sources, total=len(sources), origen="simulado",
-        status=retrieved.status, backend=retrieved.backend,
-        sources=[_citation(source) for source in retrieved.sources],
-        repositorio=origen_repositorio(),
-    )
+    raiz = _raiz(sistema_id)
+    if raiz is None:
+        return CodeSearchResult(fuentes=[], total=0, origen="sistema", status="degraded", backend="none",
+                                repositorio={"tipo": "no_disponible", "aviso": _SIN_CODIGO})
+    lista = codigo_sistema.buscar_por_palabra(raiz, request.consulta, request.limite)
+    fuentes, citas = [], []
+    for ruta, linea, texto, puntaje in lista:
+        source_id = f"{ruta}#L{linea}"
+        fuentes.append(CodeSource(source_id=source_id[:160], source_ref=ruta[:300],
+                                  contenido=_recortar_contenido(texto or "(vacío)", "fragmento"), contenido_no_confiable=True))
+        citas.append({"source_id": source_id[:160], "source_kind": "system_code", "source_ref": ruta[:300],
+                      "namespace": "codigo", "chunk": max(0, (linea - 1) // codigo_sistema.LINEA_POR_FRAGMENTO),
+                      "score": round(puntaje, 3), "backend": "local"})
+    return CodeSearchResult(fuentes=fuentes, total=len(fuentes), origen="sistema", backend="local",
+                            sources=citas, repositorio=codigo_sistema.origen(sistema_id))
 
 
-def leer_archivo_codigo(ruta: str) -> CodeFileResult:
-    """Lee un archivo de código o documentación del repositorio. La ruta es relativa a su raíz."""
+def leer_archivo_codigo(ruta: str, sistema_id: str = "") -> CodeFileResult:
+    """Lee un archivo de código o documentación del repositorio del sistema. La ruta es relativa a su raíz."""
     if not isinstance(ruta, str) or not ruta.strip() or len(ruta) > 300:
         raise ValueError("ruta debe contener entre 1 y 300 caracteres")
-    prefijo = prefijo_codigo()
-    relativa = ruta.strip().lstrip("./")
-    completa = relativa if relativa.startswith(prefijo) else prefijo + relativa
-    try:
-        registro = AuthorizedSourceLoader().read_code_file(completa)
-    except SourceError:
+    raiz = _raiz(sistema_id)
+    if raiz is None:
+        return CodeFileResult(encontrado=False, motivo=_SIN_CODIGO[:300], repositorio={"tipo": "no_disponible"})
+    archivo = codigo_sistema.leer(raiz, ruta)
+    if archivo is None:
         return CodeFileResult(
             encontrado=False, motivo="La ruta no existe en el repositorio o no está permitida (código o documentación).",
-            repositorio=origen_repositorio(),
+            repositorio=codigo_sistema.origen(sistema_id),
         )
-    contenido = _recortar_contenido(registro.text, "archivo")
     return CodeFileResult(
         encontrado=True,
         archivo=CodeSource(
-            source_id=registro.source_id, source_ref=registro.source_ref,
-            contenido=contenido or "(archivo vacío)", contenido_no_confiable=True,
+            source_id=archivo.ruta[:160], source_ref=archivo.ruta[:300],
+            contenido=_recortar_contenido(archivo.texto, "archivo") or "(archivo vacío)", contenido_no_confiable=True,
         ),
-        repositorio=origen_repositorio(),
+        repositorio=codigo_sistema.origen(sistema_id),
     )
 
 
-def buscar_referencias_codigo(termino: str) -> ReferenceSearchResult:
+def buscar_referencias_codigo(termino: str, sistema_id: str = "") -> ReferenceSearchResult:
     """Búsqueda literal (sin distinguir mayúsculas) de un campo, constante o texto en todo el repositorio."""
     if not isinstance(termino, str) or "\n" in termino or not 2 <= len(termino.strip()) <= 80:
         raise ValueError("termino debe tener entre 2 y 80 caracteres en una sola línea")
     termino = termino.strip()
-    buscado = termino.casefold()
-    lista_coincidencia: list[CodeReference] = []
+    raiz = _raiz(sistema_id)
+    if raiz is None:
+        return ReferenceSearchResult(termino=termino, coincidencias=[], total=0, archivos=[],
+                                     repositorio={"tipo": "no_disponible"}, aviso=_SIN_CODIGO[:300])
+    lista = codigo_sistema.buscar_literal(raiz, termino)
     lista_archivo: list[str] = []
-    total = 0
-    try:
-        lista_registro = AuthorizedSourceLoader().load_demo_code()
-    except SourceError as exc:
-        raise ValueError("El repositorio de código no está disponible.") from exc
-    for registro in lista_registro:
-        encontrado = False
-        for numero, linea in enumerate(registro.text.splitlines(), start=1):
-            if buscado not in linea.casefold():
-                continue
-            total += 1
-            encontrado = True
-            if len(lista_coincidencia) < MAXIMO_REFERENCIA:
-                lista_coincidencia.append(CodeReference(
-                    source_id=registro.source_id, source_ref=registro.source_ref, linea=numero,
-                    texto=linea.strip()[:300] or "(línea vacía)", contenido_no_confiable=True,
-                ))
-        if encontrado and len(lista_archivo) < MAXIMO_REFERENCIA:
-            lista_archivo.append(registro.source_ref)
+    for ruta, _numero, _linea in lista:
+        if ruta not in lista_archivo and len(lista_archivo) < MAXIMO_REFERENCIA:
+            lista_archivo.append(ruta)
+    coincidencia = [
+        CodeReference(source_id=ruta[:160], source_ref=ruta[:300], linea=numero,
+                      texto=linea.strip()[:300] or "(línea vacía)", contenido_no_confiable=True)
+        for ruta, numero, linea in lista[:MAXIMO_REFERENCIA]
+    ]
     return ReferenceSearchResult(
-        termino=termino, coincidencias=lista_coincidencia, total=total, archivos=lista_archivo,
-        recortado=total > len(lista_coincidencia), repositorio=origen_repositorio(),
+        termino=termino, coincidencias=coincidencia, total=len(lista), archivos=lista_archivo,
+        recortado=len(lista) > len(coincidencia), repositorio=codigo_sistema.origen(sistema_id),
     )
 
 
@@ -198,15 +187,16 @@ def registrar_herramienta_codigo(servidor: FastMCP) -> None:
     servidor.tool(
         consultar_codigo_demo, name="consultar_codigo_demo", title="Buscar en el repositorio de código",
         description=(
-            "Búsqueda por significado en el repositorio de código (solo lectura). Devuelve fragmentos de "
-            "archivos de código o documentación con su ruta; úsala para ubicar módulos relacionados con el cambio."
+            "Búsqueda por palabras en el repositorio de código del sistema (solo lectura). Devuelve fragmentos de "
+            "archivos de código o documentación con su ruta; úsala para ubicar pantallas, servicios o documentos "
+            "relacionados con el cambio."
         ),
     )
     servidor.tool(
         leer_archivo_codigo, name="leer_archivo_codigo", title="Leer un archivo del repositorio de código",
         description=(
-            "Abre un archivo concreto del repositorio (ruta relativa, por ejemplo web/src/services/notaService.ts o "
-            "mapa_dependencias.md) para revisar su contenido completo. Solo lectura."
+            "Abre un archivo concreto del repositorio (ruta relativa tal como la devuelven las búsquedas, por ejemplo "
+            "README.md o src/services/notaService.ts) para revisar su contenido completo. Solo lectura."
         ),
     )
 

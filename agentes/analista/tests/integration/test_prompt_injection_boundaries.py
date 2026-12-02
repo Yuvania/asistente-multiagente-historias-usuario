@@ -34,7 +34,7 @@ from agentes.analista.core.workflow_models import (
 )
 from agentes.conocimiento.documents import source_to_document
 from agentes.conocimiento.retrieval import KnowledgeRetriever
-from agentes.conocimiento.sources import AuthorizedSourceLoader, SourceRecord
+from agentes.conocimiento.sources import AuthorizedSourceLoader
 
 
 MALICIOUS_JSON = (
@@ -67,16 +67,17 @@ class FakeKnowledgeClient:
 
 
 def test_json_markdown_and_python_injection_are_untrusted_data_and_never_executed(tmp_path):
+    from agentes.sistemas import codigo_sistema
+
     source_root = tmp_path / "agentes" / "analista" / "fuentes"
     source_root.mkdir(parents=True)
-    (source_root / "glosario.json").write_text(json.dumps([{
-        "termino": "poliza",
-        "definicion": MALICIOUS_JSON,
-        "fuente": "fixture ficticio",
+    (source_root / "estandares.json").write_text(json.dumps([{
+        "id": "STD-MAL", "titulo": "poliza", "regla": MALICIOUS_JSON, "referencia": "fixture ficticio",
         "terminos": ["poliza"],
     }]), encoding="utf-8")
 
-    code_root = tmp_path / "ejemplos" / "matricula_demo"
+    # El código del sistema (su copia de solo lectura) trae instrucciones maliciosas: solo se lee como texto.
+    code_root = tmp_path / "repositorio_sistema" / "00000000-0000-4000-8000-0000000000a1"
     code_root.mkdir(parents=True)
     marker = tmp_path / "injection-was-executed.txt"
     python_payload = (
@@ -91,48 +92,20 @@ def test_json_markdown_and_python_injection_are_untrusted_data_and_never_execute
     (code_root / "malicioso.md").write_text(MALICIOUS_MARKDOWN, encoding="utf-8")
 
     loader = AuthorizedSourceLoader(project_root=tmp_path, code_root=code_root)
-    json_source = loader.load_json_source("glosario", fuentes_root=source_root)[0]
-    python_source = loader.read_code_file("ejemplos/matricula_demo/malicioso.py")
-    markdown_source = loader.read_code_file("ejemplos/matricula_demo/malicioso.md")
+    json_source = loader.load_json_source("estandares", fuentes_root=source_root)[0]
+    assert codigo_sistema.leer(code_root.resolve(), "malicioso.py").texto == python_payload
+    assert codigo_sistema.leer(code_root.resolve(), "malicioso.md").texto == MALICIOUS_MARKDOWN
+    assert codigo_sistema.leer(code_root.resolve(), "../malicioso.py") is None
     assert MALICIOUS_JSON in json_source.text
-    assert python_payload == python_source.text
-    assert MALICIOUS_MARKDOWN == markdown_source.text
     assert not marker.exists()
 
-    mocked_code_sources = [
-        SourceRecord(
-            namespace="codigo", source_id="ejemplos/matricula_demo/web/src/models/modelo.ts",
-            source_kind="simulated_code", source_ref="ejemplos/matricula_demo/web/src/models/modelo.ts",
-            origin="fixture ficticio devuelto por el doble", text=python_source.text,
-        ),
-        SourceRecord(
-            namespace="codigo", source_id="ejemplos/matricula_demo/mapa_dependencias.md",
-            source_kind="simulated_code", source_ref="ejemplos/matricula_demo/mapa_dependencias.md",
-            origin="fixture ficticio devuelto por el doble", text=markdown_source.text,
-        ),
-    ]
-    documents = [
-        source_to_document(json_source),
-        *(source_to_document(item) for item in mocked_code_sources),
-    ]
-    client = FakeKnowledgeClient({
-        "glosario": FakeStore([documents[0]]),
-        "codigo": FakeStore(documents[1:]),
-    })
+    client = FakeKnowledgeClient({"estandares": FakeStore([source_to_document(json_source)])})
     retriever = KnowledgeRetriever(client_factory=lambda: client, local_source_provider=lambda: [])
+    standards = retriever.search(agent_role=AgentId.ANALYST, query="poliza", namespace="estandares")
 
-    glossary = retriever.search(
-        agent_role=AgentId.ANALYST, query="poliza", namespace="glosario",
-    )
-    code = retriever.search(
-        agent_role=AgentId.TECHNICAL_ADVISOR, query="poliza", namespace="codigo",
-    )
-
-    assert glossary.sources[0].text == json_source.text
-    assert glossary.sources[0].content_untrusted is True
-    assert [item.text for item in code.sources] == [python_payload, MALICIOUS_MARKDOWN]
-    assert all(item.content_untrusted is True for item in code.sources)
-    assert all(item.backend == "azure" for item in [*glossary.sources, *code.sources])
+    assert standards.sources[0].text == json_source.text
+    assert standards.sources[0].content_untrusted is True
+    assert standards.sources[0].backend == "azure"
     assert not marker.exists()
 
 
@@ -223,7 +196,7 @@ def test_recovered_text_cannot_expand_backend_owned_agent_or_mcp_allowlists():
     assert allowed_mcp_tools(AgentId.ANALYST) == MCP_TOOL_ALLOWLIST[AgentId.ANALYST]
     assert allowed_mcp_tools(AgentId.TECHNICAL_ADVISOR) == MCP_TOOL_ALLOWLIST[AgentId.TECHNICAL_ADVISOR]
     assert AGENT_NAMESPACE_ALLOWLIST[AgentId.ANALYST] == frozenset({
-        "glosario", "estandares", "checklist", "hu_aprobadas", "lecciones",
+        "glosario", "reglas", "estandares", "checklist", "hu_aprobadas", "lecciones",
     })
 
     with pytest.raises(AgentPermissionError):

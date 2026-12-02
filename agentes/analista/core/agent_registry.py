@@ -21,12 +21,13 @@ AgentId.__doc__ = "Identificador de cada agente del equipo; se genera desde agen
 
 
 class KnowledgeNamespace(StrEnum):
-    GLOSSARY = "glosario"
+    GLOSSARY = "glosario"  # del sistema de la HU (base de datos)
+    RULES = "reglas"  # del sistema de la HU (base de datos)
     STANDARDS = "estandares"
     CHECKLIST = "checklist"
-    APPROVED_STORIES = "hu_aprobadas"
+    APPROVED_STORIES = "hu_aprobadas"  # del sistema de la HU (base de datos)
     LESSONS = "lecciones"
-    CODE = "codigo"
+    CODE = "codigo"  # repositorio del sistema de la HU
 
 
 class AgentPermissionError(PermissionError):
@@ -67,6 +68,7 @@ AGENT_NAMESPACE_ALLOWLIST: Final[dict[AgentId, frozenset[KnowledgeNamespace]]] =
 
 _TOOL_NAMESPACE: Final[dict[str, KnowledgeNamespace]] = {
     "consultar_glosario": KnowledgeNamespace.GLOSSARY,
+    "consultar_reglas_sistema": KnowledgeNamespace.RULES,
     "consultar_estandares": KnowledgeNamespace.STANDARDS,
     "aplicar_checklist_vacios": KnowledgeNamespace.CHECKLIST,
     "buscar_hu_similares": KnowledgeNamespace.APPROVED_STORIES,

@@ -52,71 +52,71 @@ describe('chat de ayuda sin modelo', () => {
 });
 
 describe('página de Ayuda', () => {
-  it('explica el asistente, las acciones, la arquitectura (con agentes y tecnologías), lo pendiente y el equipo', async () => {
+  it('abre en Arquitectura: diagrama de tecnologías, cómo se hablan, agentes y tecnologías en tablas', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><AyudaComponent /></MemoryRouter>);
-    expect(screen.getByText('¿Cómo funciona el Asistente IA?')).toBeInTheDocument();
-    expect(screen.getByText(/Paso 3 — Preguntas para Negocio/)).toBeInTheDocument();
-    expect(screen.getByText(/Paso 5 — Aprobación del Product Owner/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: /Acciones sobre una HU/ }));
-    ['Retomar o descartar (HU en proceso)', 'Ver detalle', 'Editar', 'Solicitar cambio (solo HU aprobada)', 'Descargar', 'Eliminar'].forEach((titulo) => {
-      expect(screen.getByRole('heading', { name: titulo })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('tab', { name: /Ejemplo de HU generada/ }));
-    expect(screen.getByRole('img', { name: /historia de usuario generada/i })).toBeInTheDocument();
-
-    // Arquitectura reúne cómo funciona, los agentes, las tecnologías, la construcción y el diseño.
-    await user.click(screen.getByRole('tab', { name: /Arquitectura/ }));
+    // Lo de uso diario va al manual en PDF: ya no hay pestañas de pasos, acciones ni pendientes.
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/^\d+\.\s*/, '')))
+      .toEqual(['Arquitectura', 'Ejemplo de HU generada', 'Gobernanza', 'Pruebas automatizadas', 'Equipo']);
     const panel = screen.getByRole('tabpanel');
     const indice = within(panel).getByRole('navigation', { name: 'Contenido de Arquitectura' });
     expect(within(indice).getAllByRole('link').map((enlace) => enlace.textContent))
-      .toEqual(['Cómo funciona', 'Los agentes', 'Tecnologías', 'Cómo está construido', 'Diseño']);
+      .toEqual(['Cómo funciona', 'Los agentes', 'Tecnologías', 'Capas y producción']);
 
-    const menu = within(panel).getByText('Qué hace cada opción del menú').closest('.card');
-    ['Inicio', 'Notificaciones', 'Historias de usuario', 'Mantenimiento', 'Ayuda'].forEach((opcion) => {
-      expect(within(menu).getByRole('heading', { name: opcion })).toBeInTheDocument();
-    });
-    expect(within(menu).getByText(/Cambio por decidir/)).toBeInTheDocument();
-    expect(within(menu).getByText(/Pruebas automatizadas/)).toBeInTheDocument();
+    // El diagrama de tecnologías y la tabla que explica cada número.
+    expect(within(panel).getByRole('img', { name: 'Tecnologías del sistema y cómo se comunican' })).toBeInTheDocument();
+    const conexion = within(panel).getByRole('table', { name: 'Cómo se comunican las tecnologías' });
+    expect(within(conexion).getAllByRole('row')).toHaveLength(13);
+    expect(within(conexion).getByText('Agente → Azure OpenAI')).toBeInTheDocument();
+    expect(within(conexion).getByText(/Glosario, reglas, HU y código del sistema de la HU/)).toBeInTheDocument();
 
     const consulta = within(panel).getByText('Cómo viaja una consulta entre los agentes').closest('.card');
-    ['Agente y su MCP', 'Azure AI Search', 'Azure OpenAI'].forEach((quien) => {
+    ['Agente y su MCP', 'Fuentes', 'Azure OpenAI'].forEach((quien) => {
       expect(within(consulta).getByText(quien)).toBeInTheDocument();
     });
     expect(within(consulta).getAllByText('LangGraph')).toHaveLength(2);
-    expect(within(consulta).getByText(/índice historias-usuario/)).toBeInTheDocument();
-
-    // Antes y ahora: cada servicio reemplazado con el de Azure que lo sustituye.
-    const migracion = within(panel).getByRole('table', { name: 'Servicios antes y ahora' });
-    [['Pinecone', /Azure AI Search/], ['Langfuse', /Application Insights/], [/Backblaze B2/, /Azure Blob Storage/]].forEach(([antes, ahora]) => {
-      const fila = within(migracion).getByText(antes).closest('tr');
-      expect(within(fila).getByText(ahora)).toBeInTheDocument();
-    });
+    expect(within(consulta).getByText(/solo en el sistema de la HU/)).toBeInTheDocument();
 
     const pruebas = within(panel).getByText('Cómo funcionan las pruebas automatizadas').closest('.card');
     ['Conexión con GitHub', 'GitHub Actions', 'Playwright', 'Playwright MCP y Agente de Pruebas'].forEach((quien) => {
       expect(within(pruebas).getByText(quien)).toBeInTheDocument();
     });
-    expect(within(pruebas).getByText(/Todo se ejecuta en GitHub/)).toBeInTheDocument();
 
-    ['Agente Analista', 'Asesor Técnico', 'Redactor-Revisor', 'Gestor de Cambios', 'Agente de Pruebas', 'Autonomía', 'Memoria (RAG)', 'Qué no hacen'].forEach((titulo) => {
-      expect(within(panel).getByRole('heading', { name: titulo })).toBeInTheDocument();
+    // Los agentes, en dos tablas cortas; el Asesor revisa el repositorio de cada sistema (con un ejemplo).
+    const agentes = within(panel).getByRole('table', { name: 'Qué hace cada agente' });
+    ['Agente Analista', 'Asesor Técnico', 'Redactor-Revisor', 'Gestor de Cambios', 'Agente de Pruebas'].forEach((agente) => {
+      expect(within(agentes).getByRole('rowheader', { name: agente })).toBeInTheDocument();
     });
-    expect(within(panel).getByText(/Python 3.12, FastAPI con Uvicorn/)).toBeInTheDocument();
-    ['Orquestación de agentes', 'Conocimiento (RAG)', 'Repositorio de código', 'Trazabilidad'].forEach((titulo) => {
-      expect(within(panel).getByRole('heading', { name: titulo })).toBeInTheDocument();
+    expect(within(agentes).getByText(/sistema-matricula-demo/)).toBeInTheDocument();
+    const propiedad = within(panel).getByRole('table', { name: 'Por qué son agentes' });
+    ['Autonomía', 'Razonamiento', 'Herramientas', 'Memoria', 'Límites'].forEach((titulo) => {
+      expect(within(propiedad).getByRole('rowheader', { name: titulo })).toBeInTheDocument();
     });
-    ['Capas del sistema', 'Cómo se hace un cambio', 'Pensado para producción', 'Preparado para programar con IA', 'Paleta de colores'].forEach((titulo) => {
+
+    // Tecnologías en una tabla: todo lo que hace el sistema.
+    const tecnologia = within(panel).getByRole('table', { name: 'Tecnologías y para qué se usa cada una' });
+    ['Model router', 'Observabilidad', 'Trazabilidad', 'Datos', 'Tope de gasto', 'Confiable', 'RAG', 'MCP'].forEach((tema) => {
+      expect(within(tecnologia).getByRole('rowheader', { name: tema })).toBeInTheDocument();
+    });
+    expect(within(tecnologia).getByText('Azure SQL')).toBeInTheDocument();
+
+    // Antes y ahora: cada servicio reemplazado con el de Azure que lo sustituye.
+    const migracion = within(panel).getByRole('table', { name: 'Servicios antes y ahora' });
+    [['Pinecone', /Azure AI Search/], ['Langfuse', /Application Insights/], [/Backblaze B2/, /Azure Blob Storage/], ['TiDB Cloud', 'Azure SQL']]
+      .forEach(([antes, ahora]) => {
+        const fila = within(migracion).getByText(antes).closest('tr');
+        expect(within(fila).getByText(ahora)).toBeInTheDocument();
+      });
+
+    ['Capas del sistema', 'Pensado para producción', 'Preparado para programar con IA'].forEach((titulo) => {
       expect(within(panel).getByText(titulo)).toBeInTheDocument();
     });
-    expect(within(panel).getByRole('heading', { name: 'Agregar un agente' })).toBeInTheDocument();
+    // Al manual: diseño, cómo se hace un cambio y el repositorio de pruebas.
+    ['Paleta de colores', 'Cómo se hace un cambio', 'Repositorio de pruebas del Asesor Técnico', 'Qué hace cada opción del menú']
+      .forEach((titulo) => expect(within(panel).queryByText(titulo)).not.toBeInTheDocument());
 
-    // Agentes y Tecnologías ya no son pestañas aparte.
-    expect(screen.queryByRole('tab', { name: /Los agentes/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Tecnologías/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(8);
+    await user.click(screen.getByRole('tab', { name: /Ejemplo de HU generada/ }));
+    expect(screen.getByRole('img', { name: /historia de usuario generada/i })).toBeInTheDocument();
 
     // Gobernanza: el documento con la ficha de cada agente, la política de uso, la baja confianza y las amenazas.
     await user.click(screen.getByRole('tab', { name: /Gobernanza/ }));
@@ -131,13 +131,6 @@ describe('página de Ayuda', () => {
       'Cadena de suministro de MCP', '3. Alerta a la persona responsable'].forEach((titulo) => {
       expect(within(gobernanza).getByRole('heading', { name: titulo })).toBeInTheDocument();
     });
-
-    await user.click(screen.getByRole('tab', { name: /Por definir/ }));
-    // La bitácora de seguridad no figura como pendiente (la auditoría se planifica aparte).
-    expect(screen.queryByRole('heading', { name: 'Bitácora de seguridad' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Avisos fuera de la aplicación' })).toBeInTheDocument();
-    expect(screen.queryByText(/Falta construir el Agente Redactor-Revisor/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Usuarios e inicio de sesión' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Equipo/ }));
     const nombres = screen.getAllByRole('listitem').map((item) => item.textContent);

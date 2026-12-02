@@ -1,4 +1,6 @@
-"""Las fuentes del sistema Matrícula Demo alimentan consultar_estandares, consultar_glosario y el checklist."""
+"""Las fuentes comunes de la organización (estándares y checklist): valen para todos los sistemas.
+
+El glosario y las reglas de cada sistema salen de la base (ver test_conocimiento_sistema.py)."""
 import re
 import uuid
 
@@ -21,15 +23,10 @@ def test_standards_load_with_unique_ids_and_valid_contract_fields():
     for entry in entries:
         model = tools.StandardEntry.model_validate({key: entry[key] for key in tools.StandardEntry.model_fields})
         assert model.regla and model.referencia
-    for expected in ("FORM-01", "FORM-08", "TABL-02", "BOTO-02", "BOTO-07", "MENS-01", "MENS-05", "ADJU-01", "ADJU-06", "IDEN-02", "A11Y-01", "CODI-03", "MODU-01", "RN-MAT-01", "RN-NOT-01", "SIM-SEG-01", "SIM-RET-01"):
+    for expected in ("FORM-01", "FORM-08", "TABL-02", "BOTO-02", "BOTO-07", "MENS-01", "MENS-05", "ADJU-01", "ADJU-06", "IDEN-02", "A11Y-01", "CODI-03"):
         assert expected in ids
-
-
-def test_simulated_standards_are_always_flagged_for_confirmation():
-    simulated = [entry for entry in load_sources()["estandares"] if entry["id"].startswith("SIM-")]
-    assert simulated
-    for entry in simulated:
-        assert entry["regla"].startswith("[SIMULADO, confirmar con Negocio]")
+    # Nada de un sistema en particular: reglas, módulos y simulaciones de un sistema viven en la base.
+    assert not [identificador for identificador in ids if identificador.startswith(("RN-", "SIM-", "MODU-"))]
 
 
 def test_field_change_query_returns_form_and_numeric_standards():
@@ -71,54 +68,8 @@ def test_checklist_asks_about_impact_on_other_screens_and_grades():
         assert fuera_de_dominio not in texto
 
 
-def test_module_context_skill_is_flagged_and_excludes_secrets():
-    entries = [e for e in load_sources()["estandares"] if e["id"].startswith("MODU-")]
-    assert len(entries) >= 8
-    for entry in entries:
-        assert entry["regla"].startswith("[CONTEXTO del sistema Matrícula Demo]")
-    text = (tools.__file__ and "".join(e["regla"] + e["referencia"] for e in entries)).lower()
-    for forbidden in ("password", "connectionstring", "apitransaccional", "secret"):
-        assert forbidden not in text
-
-
 def test_sources_do_not_name_real_systems_or_companies():
     for fuente in load_sources().values():
         texto = " ".join(str(entry) for entry in fuente).lower()
         for prohibido in PALABRAS_PROHIBIDAS:
             assert prohibido not in texto
-
-
-def test_module_context_and_rules_describe_the_enrollment_system():
-    result = tools.consultar_estandares("Cambiar los roles y permisos de los usuarios", 5)
-    assert "MODU-07" in {item.id for item in result.estandares}
-    result = tools.consultar_estandares("Subir la nota de aprobación del curso", 5)
-    assert {"RN-NOT-02", "RN-NOT-01"} & {item.id for item in result.estandares}
-    texto = " ".join(e["regla"] + e["id"] for e in load_sources()["estandares"] if e["id"].startswith(("MODU-", "SIM-", "RN-"))).casefold()
-    for fuera_de_dominio in ("póliza", "cobertura", "asegurad", "endoso", "tomador"):
-        assert fuera_de_dominio not in texto
-
-
-def test_glossary_entries_are_valid_unique_and_neutral():
-    entries = load_sources()["glosario"]
-    terms = [entry["termino"].casefold() for entry in entries]
-    assert len(terms) == len(set(terms)) >= 30
-    for entry in entries:
-        tools.GlossaryEntry.model_validate({key: entry[key] for key in tools.GlossaryEntry.model_fields})
-        assert entry["terminos"]
-    texto = " ".join(entry["termino"] + entry["definicion"] for entry in entries).lower()
-    for prohibido in PALABRAS_PROHIBIDAS:
-        assert prohibido not in texto
-
-
-def test_glossary_finds_enrollment_terms():
-    result = tools.consultar_glosario("Cambiar el cupo de un curso y el requisito de la materia", 5)
-    assert {"cupo", "requisito", "curso"} & {item.termino for item in result.definiciones}
-    assert 1 <= result.total <= 5
-    result = tools.consultar_glosario("Cambiar el peso del proyecto en la nota final", 5)
-    assert {"nota final", "peso de la nota", "proyecto"} & {item.termino for item in result.definiciones}
-
-
-def test_glossary_belongs_to_the_enrollment_system():
-    texto = " ".join(entry["termino"] + entry["definicion"] + " ".join(entry["terminos"]) for entry in load_sources()["glosario"]).casefold()
-    for fuera_de_dominio in ("póliza", "cobertura", "asegurad", "endoso", "tomador", "prima"):
-        assert fuera_de_dominio not in texto
