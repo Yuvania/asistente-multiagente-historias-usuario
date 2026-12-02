@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "openaiNombre": { "value": "historias-usuario-openai" },
+    "busquedaNombre": { "value": "historias-usuario-busqueda" },
+    "almacenamientoNombre": { "value": "historiasdocumentos" },
+    "githubRepositorio": { "value": "Yuvania/asistente-multiagente-historias-usuario" },
+    "githubRama": { "value": "main-azure" }
+  }
+}

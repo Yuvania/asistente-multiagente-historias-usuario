@@ -62,3 +62,5 @@ repositorio_sistema/
 
 # Parámetros reales de los despliegues de Azure (correo, OID, IP): no se suben.
 infra/azure/*.parametros.json
+# Este solo tiene nombres de recursos (sin claves ni identificadores): lo usa el despliegue automático.
+!infra/azure/aplicacion.parametros.json
