@@ -130,7 +130,9 @@ async def lifespan(app: FastAPI):
         app.state.sistemas.completar_sistema_de_hu(app.state.repositorio)
     except Exception as exc:
         logger.warning("hu_sin_sistema_no_completada", extra={"event": "hu_sin_sistema_no_completada", "error": type(exc).__name__})
-    app.state.sistemas.iniciar_preparacion_en_segundo_plano()
+    # Revisión automática del código de todos los sistemas: al arrancar y cada 6 horas se revisan los que
+    # cumplieron SISTEMA_REVISION_DIAS (15) desde la última revisión.
+    app.state.sistemas.iniciar_revision_periodica()
     # Métricas: cada respuesta del modelo se guarda con sus tokens y su costo, asociada a su historia y agente.
     repositorio_consumo = RepositorioConsumo(app.state.repositorio.motor)
     app.state.metricas = MetricasService(

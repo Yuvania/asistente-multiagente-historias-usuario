@@ -182,7 +182,7 @@ export const CAPA_ARQUITECTURA = [
 ];
 
 export const PRODUCCION_ARQUITECTURA = [
-  'Varios sistemas: cada uno con su repositorio, glosario, reglas y HU. Los agentes nunca mezclan sistemas y el código de cada uno se mantiene al día solo (se descarga si falta o tiene más de 24 horas).',
+  'Varios sistemas: cada uno con su repositorio, glosario, reglas y HU. Los agentes nunca mezclan sistemas y el código de cada uno se revisa solo: al crearlo y luego cada 15 días (SISTEMA_REVISION_DIAS), para todos los sistemas.',
   'Diseño: paleta de colores y tipografía documentadas, en web, tablet y móvil y en modo claro y oscuro. Las pruebas impiden que un cambio funcional las altere.',
   'Persistencia: cada pausa del flujo se guarda en la base de datos; se puede retomar otro día o después de un reinicio del servidor.',
   'Observabilidad: pantalla propia con alertas (costo alto, pasos lentos, fallos, cuota, costo no exacto), latencia por agente y por fuente MCP y el estado de cada traza; trazas en Application Insights agrupadas por historia; registros estructurados que no guardan lo que genera el modelo ni datos personales.',

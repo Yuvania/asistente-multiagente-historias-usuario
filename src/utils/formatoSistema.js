@@ -21,7 +21,17 @@ export function textoFuente(resumen = {}) {
   return parte.length ? parte.join(' · ') : 'Sin fuentes';
 }
 
-// Resultado de «Revisar el código»: «3 nuevas · 2 actualizadas · 1 quitada» (lo agregado a mano no se toca).
+// «Última: 2 dic 2026 · próxima: 17 dic 2026 (cada 15 días)». Se revisa sola, para todos los sistemas.
+const fechaCorta = (valor) => new Date(valor).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function textoRevisionAutomatica(sistema = {}) {
+  const dia = sistema.revision_dia ?? 15;
+  const cada = `cada ${Number.isInteger(dia) ? dia : String(dia).replace('.', ',')} ${dia === 1 ? 'día' : 'días'}`;
+  if (!sistema.revisado_en) return `Pendiente: se hará en las próximas horas (${cada}).`;
+  return `Última: ${fechaCorta(sistema.revisado_en)} · próxima: ${fechaCorta(sistema.proxima_revision)} (${cada}).`;
+}
+
+// Resultado de la lectura del código al crear el sistema: «3 nuevas · 2 actualizadas · 1 quitada» (lo agregado a mano no se toca).
 export function textoRevision(revision = {}) {
   const parte = [
     [revision.nuevas ?? 0, 'nueva', 'nuevas'],

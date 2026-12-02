@@ -298,13 +298,15 @@ def test_api_requires_the_sistema_actions(api):
     assert cliente.post("/api/analista/sistemas", json={"nombre": "Otro", "repositorio_url": "https://github.com/o/x.git"}).status_code == 403
 
 
-def test_el_codigo_se_descarga_solo_si_falta_o_esta_viejo_y_regenera_si_cambio(entorno, monkeypatch):
-    """Lo hace el flujo antes de los agentes: nadie pulsa un botón."""
-    import os
-    import time
+def test_la_revision_es_automatica_cada_15_dias_para_todos_los_sistemas(entorno, monkeypatch):
+    """Al crear se lee el código; después se revisa solo cuando cumple SISTEMA_REVISION_DIAS (nadie pulsa un botón)."""
+    from datetime import UTC, datetime, timedelta
 
-    servicio, raiz, estado, _ = entorno
+    from agentes.sistemas.sistema_service import proxima_revision, revision_pendiente
+
+    servicio, _raiz, estado, _ = entorno
     detalle = servicio.registrar({"nombre": "Auto", "repositorio_url": "https://github.com/org/auto.git"}, None)
+    assert detalle["revisado_en"] and detalle["revision_dia"] == 15  # leído al crearlo
     marca = servicio.project_root / "repositorio_sistema" / detalle["id"] / ".origen-repositorio.json"
     marca.parent.mkdir(parents=True, exist_ok=True)
     marca.write_text("{}", encoding="utf-8")
@@ -312,15 +314,28 @@ def test_el_codigo_se_descarga_solo_si_falta_o_esta_viejo_y_regenera_si_cambio(e
     llamada = []
     original = servicio._sincronizador
     servicio._sincronizador = lambda *args: (llamada.append(args), original(*args))[1]
-    assert servicio.asegurar_codigo(detalle["id"]) == "vigente"  # copia reciente: no descarga
+    assert servicio.preparar_codigo_de_todos()[detalle["id"]] == "vigente"  # aún no toca: no descarga
     assert llamada == []
 
-    vieja = time.time() - 25 * 3600
-    os.utime(marca, (vieja, vieja))
-    assert servicio.asegurar_codigo(detalle["id"]) in {"descargado", "regenerado"}
+    hace_16_dias = (datetime.now(UTC) - timedelta(days=16)).isoformat()
+    servicio.repositorio.actualizar_sistema(detalle["id"], revisado_en=hace_16_dias)
+    assert servicio.preparar_codigo_de_todos()[detalle["id"]] == "regenerado"
+    assert len(llamada) == 1
+    assert not revision_pendiente(servicio.repositorio.obtener_sistema(detalle["id"])["revisado_en"])
+
+    # Con la variable se revisa antes: cada 7 días.
+    monkeypatch.setenv("SISTEMA_REVISION_DIAS", "7")
+    hace_8_dias = (datetime.now(UTC) - timedelta(days=8)).isoformat()
+    assert revision_pendiente(hace_8_dias)
+    assert proxima_revision("2026-12-02T10:00:00+00:00").startswith("2026-12-09")
+
+    # Si falta la copia (redespliegue) y no toca revisar, solo se descarga.
+    marca.unlink()
+    llamada.clear()
+    assert servicio.asegurar_codigo(detalle["id"]) == "descargado"
     assert len(llamada) == 1
 
     estado["falla"] = True
-    os.utime(marca, (vieja, vieja))
+    servicio.repositorio.actualizar_sistema(detalle["id"], revisado_en=hace_16_dias)
     assert servicio.asegurar_codigo(detalle["id"]) == "no_disponible"  # sin código, la HU sigue
     assert servicio.asegurar_codigo("no-existe") == "no_disponible"

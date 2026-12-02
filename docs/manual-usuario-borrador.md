@@ -122,7 +122,7 @@ Quién entra y qué puede hacer. El menú tiene como máximo dos niveles: Seguri
 ### Mantenimiento
 
 Cómo está funcionando el sistema: Mantenimiento › la opción.
-- Sistemas: tabla paginada con filtro por nombre; Crear registra un sistema con su repositorio de código y queda activo de una vez (aparece en el campo «Sistema» de una HU). Al crearlo se lee el código y se generan su glosario, sus reglas y sus módulos, sin nada que aprobar. En el detalle cada tipo es una tabla con Término y Descripción: la persona puede editar, eliminar o agregar. «Revisar el código» actualiza lo generado, agrega lo nuevo y no toca lo que se agregó o editó a mano (tampoco vuelve a crear lo eliminado).
+- Sistemas: tabla paginada con filtro por nombre; Crear registra un sistema con el enlace de su repositorio y queda activo de una vez (aparece en el campo «Sistema» de una HU). Al crearlo se lee el código y se generan su glosario y sus reglas, sin nada que aprobar. En el detalle cada tipo es una tabla con Término y Descripción: la persona puede editar, eliminar o agregar. El código se revisa solo cada 15 días para todos los sistemas: actualiza lo generado, agrega lo nuevo y no toca lo que se agregó o editó a mano (tampoco vuelve a crear lo eliminado). En «Datos generales» se ve la última y la próxima revisión.
 - Pruebas automatizadas: ejecutar las pruebas y ver los resultados con el diagnóstico del Agente de Pruebas.
 - Consumo del modelo: cuántos tokens y cuánto dinero gasta cada historia, cada agente y cada día.
 - Observabilidad: alertas, cuánto tarda cada paso y cómo terminó cada historia, y el tope de gasto del mes.

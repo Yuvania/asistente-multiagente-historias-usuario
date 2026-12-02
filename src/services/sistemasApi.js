@@ -10,7 +10,6 @@ export const sistemasApi = Object.freeze({
   listarActivo: ({ signal } = {}) => request(`${base}/activos`, { signal }),
   obtener: (id, { signal } = {}) => request(de(id), { signal }),
   registrar: (datos) => request(base, { method: 'POST', body: datos }),
-  revisarCodigo: (id) => request(`${de(id)}/revisar-codigo`, { method: 'POST' }),
   crearFuente: (id, datos) => request(`${de(id)}/fuentes`, { method: 'POST', body: datos }),
   editarFuente: (id, fuenteId, datos) => request(fuenteDe(id, fuenteId), { method: 'PUT', body: datos }),
   eliminarFuente: (id, fuenteId) => request(fuenteDe(id, fuenteId), { method: 'DELETE' }),

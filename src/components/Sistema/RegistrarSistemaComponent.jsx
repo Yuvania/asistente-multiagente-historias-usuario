@@ -14,7 +14,7 @@ const listaPaso = [
   ['Se lee el código', 'Se descarga una copia de solo lectura del repositorio: nunca se ejecuta ni se modifica.'],
   ['Se generan las fuentes', 'Glosario y reglas, a partir del código. No hay nada que aprobar.'],
   ['El sistema queda activo', 'Aparece al crear una HU. Sus agentes consultan este glosario, estas reglas, su código y sus HU aprobadas.'],
-  ['Usted revisa y ajusta', 'Puede editar, eliminar o agregar términos. «Revisar el código» actualiza lo generado y no toca lo suyo.'],
+  ['Se mantiene al día solo', 'El código se vuelve a leer cada 15 días (configurable). Lo que usted agregue o edite no se toca.'],
 ];
 
 export const RegistrarSistemaComponent = () => {

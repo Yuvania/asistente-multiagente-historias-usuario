@@ -93,7 +93,7 @@ describe('Mantenimiento › Sistemas', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Editar Estudiante' }));
     dialogo = screen.getByRole('dialog');
-    expect(within(dialogo).getByText(/revisar el código ya no lo cambia/)).toBeInTheDocument();
+    expect(within(dialogo).getByText(/la revisión automática del código ya no lo cambia/)).toBeInTheDocument();
     const descripcion = within(dialogo).getByLabelText(/^Descripción/);
     await user.clear(descripcion);
     await user.type(descripcion, 'Persona con matrícula activa.');
@@ -118,13 +118,14 @@ describe('Mantenimiento › Sistemas', () => {
     expect(await within(dialogo).findByText(/Ya existe «Estudiante»/)).toBeInTheDocument();
   });
 
-  it('«Revisar el código» informa qué cambió', async () => {
-    vi.mocked(sistemasApi.obtener).mockResolvedValue(conFuente());
-    vi.mocked(sistemasApi.revisarCodigo).mockResolvedValueOnce({ ...conFuente(), revision: { nuevas: 1, actualizadas: 2, quitadas: 0, aviso: null } });
-    const user = userEvent.setup();
+  it('no tiene botón para revisar el código: muestra la revisión automática', async () => {
+    vi.mocked(sistemasApi.obtener).mockResolvedValue({
+      ...conFuente(), revisado_en: '2026-12-02T10:00:00+00:00', proxima_revision: '2026-12-17T10:00:00+00:00', revision_dia: 15,
+    });
     conRutas(`/mantenimiento/sistemas/${SISTEMA.id}`);
 
-    await user.click(await screen.findByRole('button', { name: 'Revisar el código' }));
-    expect(await screen.findByText(/1 nueva · 2 actualizadas/)).toBeInTheDocument();
+    expect(await screen.findByText(/próxima: 17 dic/)).toBeInTheDocument();
+    expect(screen.getByText(/cada 15 días/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Revisar el código/ })).not.toBeInTheDocument();
   });
 });

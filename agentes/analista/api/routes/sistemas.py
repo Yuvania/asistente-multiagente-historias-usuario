@@ -72,11 +72,6 @@ def obtener(sistema_id: _Id, request: Request) -> dict[str, Any]:
     return _servicio(request).obtener(sistema_id)
 
 
-@router.post("/sistemas/{sistema_id}/revisar-codigo", dependencies=[requiere_accion(ACCION.SISTEMA_ADMINISTRAR)])
-def revisar_codigo(sistema_id: _Id, request: Request, usuario: _Usuario) -> dict[str, Any]:
-    return _servicio(request).revisar_codigo(sistema_id, usuario)
-
-
 @router.post("/sistemas/{sistema_id}/fuentes", status_code=status.HTTP_201_CREATED,
              dependencies=[requiere_accion(ACCION.SISTEMA_FUENTE_APROBAR)])
 def crear_fuente(sistema_id: _Id, datos: FuenteNueva, request: Request, usuario: _Usuario) -> dict[str, Any]:
