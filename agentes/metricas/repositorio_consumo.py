@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
-    Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, literal_column, or_, select, update,
+    Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, cast, func, insert, literal_column, or_, select, update,
 )
 from sqlalchemy.exc import IntegrityError
 
@@ -102,6 +102,11 @@ _E = evaluacion_confianza.c
 # Código con que se registra un paso detenido por el tope de gasto (ver PresupuestoService).
 CODIGO_TOPE_GASTO = "PRESUPUESTO_AGOTADO"
 _TOKENS_TOTAL = _C.tokens_entrada + _C.tokens_salida + _C.tokens_razonamiento + _C.tokens_cache_lectura + _C.tokens_cache_escritura
+
+
+def _promedio(columna) -> Any:
+    """Promedio con decimales: SQL Server promedia enteros como enteros (AVG(1, 2) = 1)."""
+    return func.avg(cast(columna, Float))
 
 
 def _totales() -> list[Any]:
@@ -256,7 +261,7 @@ class RepositorioConsumo:
             func.coalesce(func.sum(case((_T.exitoso == False, 1), else_=0)), 0).label("fallidos"),
             func.coalesce(func.sum(case((_T.intentos > 1, 1), else_=0)), 0).label("con_reintento"),
             func.coalesce(func.sum(_T.intentos - 1), 0).label("reintentos"),
-            func.avg(_T.duracion_ms).label("duracion_promedio_ms"),
+            _promedio(_T.duracion_ms).label("duracion_promedio_ms"),
             func.max(_T.duracion_ms).label("duracion_maxima_ms"),
         ).where(or_(_T.codigo_error.is_(None), _T.codigo_error != CODIGO_TOPE_GASTO)).group_by(_T.agente)
         if desde:
@@ -341,8 +346,8 @@ class RepositorioConsumo:
         ).group_by(_C.workflow_id).subquery()
         consulta = select(
             por_flujo.c.modo, func.count().label("flujos"),
-            func.avg(por_flujo.c.costo_usd).label("costo_usd"), func.avg(por_flujo.c.tokens_total).label("tokens_total"),
-            func.avg(por_flujo.c.llamadas).label("llamadas"),
+            _promedio(por_flujo.c.costo_usd).label("costo_usd"), _promedio(por_flujo.c.tokens_total).label("tokens_total"),
+            _promedio(por_flujo.c.llamadas).label("llamadas"),
         ).group_by(por_flujo.c.modo)
         with self.motor.connect() as conexion:
             return {
