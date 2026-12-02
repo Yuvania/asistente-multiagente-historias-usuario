@@ -10,7 +10,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, or_, select, update
+from sqlalchemy import (
+    Boolean, Column, Float, Index, Integer, MetaData, String, Table, case, func, insert, literal_column, or_, select, update,
+)
 from sqlalchemy.exc import IntegrityError
 
 from agentes.metricas.registro_consumo import (
@@ -322,7 +324,10 @@ class RepositorioConsumo:
 
     def por_dia(self, *, desde: str | None = None) -> list[dict[str, Any]]:
         # Las fechas se guardan como texto ISO: el día son los 10 primeros caracteres (SUBSTRING en SQL Server).
-        dia = (func.substring if self.motor.dialect.name == "mssql" else func.substr)(_C.creado_en, 1, 10)
+        # Posiciones literales: con parámetros, SQL Server no reconoce que el SELECT y el GROUP BY son la misma
+        # expresión.
+        dia = (func.substring if self.motor.dialect.name == "mssql" else func.substr)(
+            _C.creado_en, literal_column("1"), literal_column("10"))
         consulta = self._filtro(select(dia.label("dia"), *_totales()), desde).group_by(dia).order_by(dia)
         with self.motor.connect() as conexion:
             return [_limpiar(fila) for fila in conexion.execute(consulta)]

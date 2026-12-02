@@ -69,8 +69,10 @@ def crear_motor(valor: str | Path | None = None) -> Engine:
             motor = create_engine(url, connect_args={"timeout": 5}, pool_pre_ping=True)
         elif url.get_backend_name() == "mssql":
             # Azure SQL Basic: pocas conexiones; reciclar antes de que Azure cierre las inactivas (30 min).
+            # Sin setinputsizes: SQLAlchemy mandaría el texto de String como VARCHAR y SQL Server lo convertiría a
+            # la página de códigos (el «−» llegaba como «–»). Así pyodbc lo manda como NVARCHAR, sin pérdida.
             motor = create_engine(
-                url, connect_args={"timeout": 15}, fast_executemany=True,
+                url, connect_args={"timeout": 15}, use_setinputsizes=False,
                 pool_size=2, max_overflow=1, pool_recycle=1200, pool_pre_ping=True, pool_timeout=15,
             )
         else:

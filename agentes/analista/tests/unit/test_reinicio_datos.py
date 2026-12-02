@@ -85,11 +85,12 @@ def test_reset_respects_foreign_keys_like_mysql(tmp_path):
 
     motor = _base(tmp_path)
 
-    @event.listens_for(motor, "connect")
-    def _activar_llave_foranea(conexion_dbapi, _registro):
-        conexion_dbapi.execute("PRAGMA foreign_keys=ON")
+    if motor.dialect.name == "sqlite":  # SQL Server ya aplica las llaves foráneas
+        @event.listens_for(motor, "connect")
+        def _activar_llave_foranea(conexion_dbapi, _registro):
+            conexion_dbapi.execute("PRAGMA foreign_keys=ON")
 
-    motor.dispose()
+        motor.dispose()
     ahora = "2026-12-01T00:00:00.000+00:00"
     with motor.begin() as conexion:
         conexion.execute(insert(hu_aprobada).values(
