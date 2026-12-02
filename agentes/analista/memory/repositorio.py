@@ -18,13 +18,14 @@ from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import (
-    Column, ForeignKey, Index, Integer, MetaData, String, Table, Text, delete, insert, select, text, update,
+    Column, ForeignKey, Index, Integer, MetaData, String, Table, Text, case, delete, insert, select, text, update,
 )
 from sqlalchemy.dialects import mysql
 from sqlalchemy import inspect
 from sqlalchemy.exc import SQLAlchemyError
 
 from agentes.analista.memory.base_datos import crear_motor, ruta_sqlite_por_defecto, url_desde_entorno
+from agentes.analista.memory.sqlserver import agregar_columna_sql
 
 logger = logging.getLogger(__name__)
 
@@ -217,7 +218,7 @@ def _agregar_columnas_nuevas(motor) -> None:
                 continue
             tipo = tabla.c[nombre_columna].type.compile(dialect=motor.dialect)
             with motor.begin() as conexion:
-                conexion.execute(text(f"ALTER TABLE {nombre_tabla} ADD COLUMN {nombre_columna} {tipo}"))
+                conexion.execute(text(agregar_columna_sql(motor.dialect, nombre_tabla, nombre_columna, tipo)))
             logger.info("columna_agregada", extra={"event": "columna_agregada", "tabla": nombre_tabla,
                                                     "columna": nombre_columna})
 
@@ -374,7 +375,8 @@ class RepositorioHU:
     def listar_aviso(self, usuario_id: str, limite: int = 30) -> list[dict[str, Any]]:
         """Últimos avisos de la persona: primero los sin leer y, dentro de cada grupo, del más reciente al más antiguo."""
         consulta = (select(aviso).where(aviso.c.usuario_id == usuario_id)
-                    .order_by(aviso.c.leido_en.is_not(None), aviso.c.creado_en.desc()).limit(limite))
+                    # Primero los no leídos. CASE en vez de ordenar por una condición: SQL Server no lo admite.
+                    .order_by(case((aviso.c.leido_en.is_(None), 0), else_=1), aviso.c.creado_en.desc()).limit(limite))
         with self.motor.connect() as conexion:
             return [{**dict(fila._mapping), "leido": fila.leido_en is not None} for fila in conexion.execute(consulta)]
 

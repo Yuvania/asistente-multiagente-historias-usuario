@@ -15,10 +15,17 @@ COPY src ./src
 RUN npm run build
 
 # 2) Imagen final
-FROM python:3.12-slim
+# Debian 12 (bookworm) fijo: es la versión que soporta el controlador ODBC 18 de Microsoft.
+FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 MALLOC_ARENA_MAX=2
 # git: el Asesor Técnico descarga (solo lectura) el repositorio de código que revisa.
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+# msodbcsql18: controlador ODBC 18 para Azure SQL Database (DATABASE_URL=mssql://...).
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl gnupg \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+    && echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" \
+       > /etc/apt/sources.list.d/microsoft-prod.list \
+    && apt-get update && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
+    && apt-get purge -y --auto-remove gnupg curl \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 app && mkdir -p /var/data && chown app:app /var/data
 WORKDIR /app

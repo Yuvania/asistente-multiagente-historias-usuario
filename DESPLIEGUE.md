@@ -38,7 +38,7 @@ Las variables de los servicios anteriores ya no se leen y se pueden borrar de Re
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Las trazas. Ver «Observabilidad en Application Insights». |
 | `AUTENTICACION`, `ENTRA_*` | Inicio de sesión con Microsoft. Ver «Inicio de sesión con Microsoft». |
 | `SESION_SECRETO` | Secreto para firmar las sesiones (obligatorio con Entra). Se genera con `python -c "import secrets; print(secrets.token_urlsafe(48))"` y no se pega en ningún chat. Al cambiarlo, todos vuelven a ingresar una vez. |
-| `DATABASE_URL` | La base de datos. Ver «Base de datos (TiDB Cloud Starter)». |
+| `DATABASE_URL` | La base de datos: Azure SQL Database (`mssql://…`) o TiDB (`mysql://…`). Ver «Base de datos». |
 | `TEAMS_WEBHOOK_URL` (opcional) | URL del flujo de Teams que recibe el aviso «Historia lista para su aprobación». Sin ella no se envía nada a Teams (las Notificaciones de la aplicación funcionan igual). |
 | `APP_URL` (opcional) | Dirección pública de la aplicación para el enlace del aviso. En Render se usa `RENDER_EXTERNAL_URL` si falta. |
 | `FLUJOS_SIMULTANEOS` (opcional) | Cuántos flujos de agentes trabajan a la vez en segundo plano (2 por defecto, máximo 10); los demás esperan en cola y ven su puesto. |
@@ -137,7 +137,7 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_KEY`, `AZURE_STORAGE_CONTAINER` | Sí / Sí / No | Documentos de la HU (`documentos-hu` por defecto). |
 | `DOCUMENTO_TAMANO_MAXIMO_MB` | No | Tamaño máximo de cada documento adjunto (10 por defecto). |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | No | Trazas en Azure Application Insights. |
-| `DATABASE_URL` | Sí en Render | Cadena de conexión de TiDB Cloud Starter. Sin ella se usa un SQLite local que **se pierde** en cada despliegue. |
+| `DATABASE_URL` | Sí en Render | Cadena de conexión de Azure SQL Database o de TiDB Cloud Starter. Sin ella se usa un SQLite local que **se pierde** en cada despliegue. |
 | `DATABASE_SSL` | No | Con `0` desactiva TLS hacia la base (solo para una base local). |
 | `ANALISTA_REPO_DB` | No | Ruta del SQLite local cuando no hay `DATABASE_URL` (desarrollo). |
 | `ASESOR_REPOSITORIO_URL`, `ASESOR_REPOSITORIO_RAMA` | No | Repositorio de código que revisa el Asesor Técnico (https, público, **sin credenciales en la URL**). Vacío: `ejemplos/matricula_demo`. |
@@ -166,6 +166,27 @@ Está preparado pero apagado: sin `TEAMS_WEBHOOK_URL` no se envía nada. Cuando 
 1. En Teams, abra la app **Workflows** y cree un flujo con la plantilla «Post to a chat when a webhook request is received» (o a un canal).
 2. Elija el chat con el Product Owner (o el canal del equipo) y guarde. Copie la URL que muestra el flujo.
 3. En Render, agregue la variable `TEAMS_WEBHOOK_URL` con esa URL. No se versiona: contiene la firma del flujo.
+
+## Base de datos: Azure SQL Database
+
+Plan elegido para el prototipo: **Básico (DTU)**, 5 DTU y 2 GB, US$4,99 al mes fijos.
+
+1. Portal de Azure › **Bases de datos SQL** › Crear (no aplicar la oferta gratuita, que es serverless). Servidor
+   nuevo con autenticación de SQL y de Entra; **Proceso y almacenamiento › Básico**; copias **LRS**; Defender
+   «Ahora no».
+2. **Redes:** punto de conexión público y «Permitir que los servicios de Azure accedan». Mientras la app esté en
+   Render, agregue las IP de salida de Render (panel del servicio › *Connect › Outbound*).
+3. En Render, `DATABASE_URL` con este formato (la clave con caracteres especiales va codificada, `@` → `%40`):
+
+   ```
+   mssql://USUARIO:CLAVE@SERVIDOR.database.windows.net:1433/historias-usuario
+   ```
+
+   La aplicación agrega el controlador «ODBC Driver 18 for SQL Server» y `Encrypt=yes`. La imagen de Docker ya
+   trae el controlador. Las tablas se crean solas al arrancar; para empezar en limpio no hace falta reiniciar.
+4. Volver a TiDB es cambiar `DATABASE_URL` otra vez: los datos de cada base quedan donde estaban.
+
+Las mismas pruebas de los repositorios corren en el CI contra SQL Server (job `sqlserver`).
 
 ## Base de datos (TiDB Cloud Starter)
 

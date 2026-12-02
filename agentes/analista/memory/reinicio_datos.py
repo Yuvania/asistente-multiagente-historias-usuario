@@ -82,7 +82,7 @@ def _borrar_usuario_local(conexion, existente: set[str]) -> int:
     administrador_entra = conexion.execute(
         select(usuario.c.id).join(usuario_rol, usuario_rol.c.usuario_id == usuario.c.id)
         .join(rol, rol.c.id == usuario_rol.c.rol_id)
-        .where(rol.c.nombre == ROL_ADMINISTRADOR, usuario.c.entra_oid.is_not(None), usuario.c.activo.is_(True)).limit(1)
+        .where(rol.c.nombre == ROL_ADMINISTRADOR, usuario.c.entra_oid.is_not(None), usuario.c.activo == True).limit(1)  # noqa: E712 (SQL Server no admite IS 1)
     ).first()
     if administrador_entra is None:
         logger.warning("reinicio_usuarios_conservados", extra={"event": "reinicio_usuarios_conservados",

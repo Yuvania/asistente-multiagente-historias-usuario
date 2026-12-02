@@ -1,7 +1,10 @@
-"""Conexión a la base de datos del Repositorio de HU: MySQL compatible (TiDB Cloud Starter) o SQLite local.
+"""Conexión a la base de datos del Repositorio de HU: Azure SQL Database, MySQL compatible (TiDB Cloud) o SQLite.
 
 La URL llega por la variable de entorno ``DATABASE_URL`` (nunca se escribe en el repositorio ni en los logs).
 Sin esa variable se usa un archivo SQLite local, útil para desarrollo y pruebas.
+
+Azure SQL: ``mssql://usuario:clave@servidor.database.windows.net:1433/base`` (o ``mssql+pyodbc://``). Se usa el
+controlador «ODBC Driver 18 for SQL Server» con cifrado obligatorio, salvo que la URL diga otra cosa.
 """
 from __future__ import annotations
 
@@ -12,6 +15,11 @@ from pathlib import Path
 import certifi
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import URL, make_url
+
+# Registra los tipos Unicode y la sintaxis de SQL Server antes de crear cualquier tabla.
+from agentes.analista.memory import sqlserver  # noqa: F401
+
+CONTROLADOR_ODBC = "ODBC Driver 18 for SQL Server"
 
 _lock = threading.Lock()
 _engines: dict[str, Engine] = {}
@@ -31,13 +39,19 @@ def url_desde_entorno() -> str:
 
 
 def normalizar_url(valor: str | Path) -> URL:
-    """Acepta rutas de archivo, ``mysql://`` y ``mysql+pymysql://``; devuelve una URL de SQLAlchemy."""
+    """Acepta rutas de archivo, ``mysql://``, ``mssql://`` y sus variantes con controlador; devuelve una URL de
+    SQLAlchemy. A SQL Server le agrega el controlador ODBC y el cifrado si la URL no los trae."""
     texto = str(valor)
     if "://" not in texto:
         return make_url(f"sqlite:///{Path(texto).as_posix()}")
     url = make_url(texto)
     if url.drivername in ("mysql", "mariadb"):
         url = url.set(drivername="mysql+pymysql")
+    if url.drivername in ("mssql", "sqlserver"):
+        url = url.set(drivername="mssql+pyodbc")
+    if url.drivername == "mssql+pyodbc":
+        consulta = {"driver": CONTROLADOR_ODBC, "Encrypt": "yes", "TrustServerCertificate": "no", **url.query}
+        url = url.set(query=consulta)
     return url
 
 
@@ -53,6 +67,12 @@ def crear_motor(valor: str | Path | None = None) -> Engine:
             if url.database and url.database != ":memory:":
                 Path(url.database).parent.mkdir(parents=True, exist_ok=True)
             motor = create_engine(url, connect_args={"timeout": 5}, pool_pre_ping=True)
+        elif url.get_backend_name() == "mssql":
+            # Azure SQL Basic: pocas conexiones; reciclar antes de que Azure cierre las inactivas (30 min).
+            motor = create_engine(
+                url, connect_args={"timeout": 15}, fast_executemany=True,
+                pool_size=2, max_overflow=1, pool_recycle=1200, pool_pre_ping=True, pool_timeout=15,
+            )
         else:
             argumentos: dict = {}
             if os.environ.get("DATABASE_SSL", "1").strip().lower() not in ("0", "false", "no"):

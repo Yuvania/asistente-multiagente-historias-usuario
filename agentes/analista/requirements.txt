@@ -8,6 +8,8 @@ fastmcp==4.1.4
 mcp==2.3.0
 sqlalchemy==2.1.6
 pymysql==1.2.3
+# Azure SQL Database (necesita el controlador ODBC 18; la imagen de Docker lo instala).
+pyodbc==5.5.0
 certifi==2026.11.20
 pytest==9.1.1
 pytest-asyncio==1.4.1

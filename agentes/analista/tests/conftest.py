@@ -50,3 +50,32 @@ def _reintentos_sin_espera(monkeypatch):
         return None
 
     monkeypatch.setattr(reintento, "_dormir", sin_espera)
+
+
+# --- Las mismas pruebas contra Azure SQL / SQL Server ------------------------------------------------------
+# Con PRUEBA_SQLSERVER_URL (por ejemplo, el SQL Server del CI), toda base que una prueba pida como archivo SQLite
+# se abre en ese servidor, vacío al empezar cada prueba. Así los repositorios se prueban igual en los dos motores.
+_URL_SQLSERVER = os.environ.get("PRUEBA_SQLSERVER_URL", "").strip()
+
+
+@pytest.fixture(autouse=True)
+def _base_sqlserver(monkeypatch):
+    if not _URL_SQLSERVER:
+        yield
+        return
+    from sqlalchemy import MetaData
+
+    from agentes.analista.memory import base_datos
+
+    original = base_datos.normalizar_url
+
+    def a_sqlserver(valor):
+        texto = str(valor)
+        return original(_URL_SQLSERVER if "://" not in texto or texto.startswith("sqlite") else texto)
+
+    monkeypatch.setattr(base_datos, "normalizar_url", a_sqlserver)
+    motor = base_datos.crear_motor(_URL_SQLSERVER)
+    reflejo = MetaData()
+    reflejo.reflect(motor)
+    reflejo.drop_all(motor)
+    yield

@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 
+from agentes.analista.memory.sqlserver import agregar_columna_sql, indice_unico_opcional_sql
 from agentes.seguridad.catalogo import ACCION, CODIGO_ACCION, LISTA_ROL_INICIAL, ROL_ADMINISTRADOR, accion_de
 from agentes.seguridad.clave import cifrar_clave, verificar_clave
 
@@ -35,7 +36,8 @@ usuario = Table(
     Column("entra_oid", String(36)),
     # Sube al cerrar sesión o cambiar la contraseña: invalida los tokens emitidos antes.
     Column("version_sesion", Integer, nullable=False, default=0, server_default="0"),
-    Index("ux_usuario_entra_oid", "entra_oid", unique=True),
+    # Único pero opcional: en SQL Server el índice excluye los vacíos (solo admite un NULL en un índice único).
+    Index("ux_usuario_entra_oid", "entra_oid", unique=True, mssql_where=text("entra_oid IS NOT NULL")),
 )
 # Bitácora de seguridad: quién cambió qué en usuarios, roles y acciones (no se edita ni se borra desde la aplicación).
 bitacora_seguridad = Table(
@@ -131,9 +133,11 @@ class RepositorioSeguridad:
                 defecto = f" DEFAULT {columna.server_default.arg}" if columna.server_default is not None else ""
                 nulo = " NOT NULL" if not columna.nullable else ""
                 with self.motor.begin() as conexion:
-                    conexion.execute(text(f"ALTER TABLE {nombre_tabla} ADD COLUMN {nombre_columna} {tipo}{defecto}{nulo}"))
+                    conexion.execute(text(agregar_columna_sql(
+                        self.motor.dialect, nombre_tabla, nombre_columna, f"{tipo}{defecto}{nulo}")))
                     if columna.name == "entra_oid":
-                        conexion.execute(text("CREATE UNIQUE INDEX ux_usuario_entra_oid ON usuario (entra_oid)"))
+                        conexion.execute(text(indice_unico_opcional_sql(
+                            self.motor.dialect, "ux_usuario_entra_oid", "usuario", "entra_oid")))
                 logger.info("columna_agregada", extra={"event": "columna_agregada", "tabla": nombre_tabla,
                                                         "columna": nombre_columna})
 
@@ -360,7 +364,7 @@ class RepositorioSeguridad:
         consulta = (
             select(usuario.c.id).join(usuario_rol, usuario_rol.c.usuario_id == usuario.c.id)
             .join(rol_accion, rol_accion.c.rol_id == usuario_rol.c.rol_id)
-            .where(usuario.c.activo.is_(True), rol_accion.c.accion == ACCION.ROL_ADMINISTRAR).limit(1)
+            .where(usuario.c.activo == True, rol_accion.c.accion == ACCION.ROL_ADMINISTRAR).limit(1)  # noqa: E712 (SQL Server no admite IS 1)
         )
         if conexion.execute(consulta).first() is None:
             raise SeguridadError("El cambio dejaría el sistema sin nadie que pueda administrar roles. No se aplicó.")

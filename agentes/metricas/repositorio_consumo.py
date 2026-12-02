@@ -175,7 +175,7 @@ class RepositorioConsumo:
             if isinstance(dato, DecisionConfianzaPersona):
                 ultima = conexion.execute(
                     select(_E.id).where(_E.workflow_id == contexto.workflow_id, _E.agente == dato.agente[:40],
-                                        _E.pausa.is_(True), _E.decision.is_(None))
+                                        _E.pausa == True, _E.decision.is_(None))  # noqa: E712 (SQL Server no admite IS 1)
                     .order_by(_E.creado_en.desc()).limit(1)
                 ).scalar()
                 if ultima:
@@ -251,7 +251,7 @@ class RepositorioConsumo:
         consulta = select(
             _T.agente,
             func.count(_T.id).label("turnos"),
-            func.coalesce(func.sum(case((_T.exitoso.is_(False), 1), else_=0)), 0).label("fallidos"),
+            func.coalesce(func.sum(case((_T.exitoso == False, 1), else_=0)), 0).label("fallidos"),
             func.coalesce(func.sum(case((_T.intentos > 1, 1), else_=0)), 0).label("con_reintento"),
             func.coalesce(func.sum(_T.intentos - 1), 0).label("reintentos"),
             func.avg(_T.duracion_ms).label("duracion_promedio_ms"),
@@ -282,7 +282,7 @@ class RepositorioConsumo:
         return consulta
 
     def total(self, *, desde: str | None = None, historia_id: str | None = None) -> dict[str, Any]:
-        fallidas = func.coalesce(func.sum(case((_C.exitosa.is_(False), 1), else_=0)), 0).label("fallidas")
+        fallidas = func.coalesce(func.sum(case((_C.exitosa == False, 1), else_=0)), 0).label("fallidas")
         consulta = self._filtro(select(*_totales(), fallidas), desde, historia_id)
         with self.motor.connect() as conexion:
             return _limpiar(conexion.execute(consulta).one())
@@ -321,7 +321,8 @@ class RepositorioConsumo:
             return [_limpiar(fila) | {"agentes": int(fila.agentes or 0)} for fila in conexion.execute(consulta)]
 
     def por_dia(self, *, desde: str | None = None) -> list[dict[str, Any]]:
-        dia = func.substr(_C.creado_en, 1, 10)
+        # Las fechas se guardan como texto ISO: el día son los 10 primeros caracteres (SUBSTRING en SQL Server).
+        dia = (func.substring if self.motor.dialect.name == "mssql" else func.substr)(_C.creado_en, 1, 10)
         consulta = self._filtro(select(dia.label("dia"), *_totales()), desde).group_by(dia).order_by(dia)
         with self.motor.connect() as conexion:
             return [_limpiar(fila) for fila in conexion.execute(consulta)]
