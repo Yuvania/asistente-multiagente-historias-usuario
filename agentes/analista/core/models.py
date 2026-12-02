@@ -222,6 +222,15 @@ class PasoPlan(ContractModel):
     asesor_consultado: bool = False
 
 
+class HuParecida(ContractModel):
+    """HU aprobada muy parecida al requerimiento: se avisa en el Paso 2; la persona decide si sigue."""
+
+    id: str = Field(min_length=1, max_length=60)
+    codigo: str | None = Field(default=None, max_length=60)
+    titulo: str = Field(min_length=1, max_length=200)
+    similitud: float = Field(ge=0, le=1)
+
+
 class AgentTurnResponse(ContractModel):
     conversation_id: UUID4
     request_id: UUID4
@@ -248,6 +257,8 @@ class AgentTurnResponse(ContractModel):
     motivo_fuera_de_alcance: str | None = Field(default=None, max_length=500)
     # Pedidos que no pueden ir en una HU (datos personales reales, secretos): se avisan, no se preguntan.
     aviso_seguridad: list[str] = Field(default_factory=list, max_length=10)
+    # Ya existe una HU aprobada casi igual (la busca el backend, no el modelo): solo se avisa.
+    hu_parecida: HuParecida | None = None
     # Escalado por baja confianza: lo que declaró el Analista (None si no lo informó).
     confianza: float | None = campo_confianza()
     motivo_confianza: str | None = campo_motivo_confianza()

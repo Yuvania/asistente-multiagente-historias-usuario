@@ -8,6 +8,7 @@ import { PlanAgenteComponent } from '../../Comun/PlanAgenteComponent';
 import { TarjetaAnalisisComponent } from '../TarjetaAnalisisComponent';
 import { TarjetaComponent } from '../../Comun/TarjetaComponent';
 import { AvisoSeguridadComponent } from '../../Comun/AvisoSeguridadComponent';
+import { AvisoHuParecidaComponent } from './AvisoHuParecidaComponent';
 
 // Vista de un paso del asistente. El estado y las acciones vienen del controlador (useCrearHistoria).
 export const PasoAnalisisComponent = () => {
@@ -36,6 +37,7 @@ export const PasoAnalisisComponent = () => {
             El agente analizó <strong>"{requirementName}"</strong>. Es una propuesta: usted decide qué llevar a Negocio.
           </AlertaComponent>
         )}
+        <AvisoHuParecidaComponent huParecida={agentResponse?.hu_parecida} />
         <AvisoSeguridadComponent lista={agentResponse?.aviso_seguridad ?? []} />
 
         <TarjetaAnalisisComponent analysis={analysis} />

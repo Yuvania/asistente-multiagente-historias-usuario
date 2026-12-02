@@ -124,7 +124,6 @@ async def test_redactor_plans_and_gets_its_evidence_only_through_its_mcp_server(
         ]}),
         json.dumps({"como": "persona usuaria", "quiero": "consultar póliza", "para": "ver vigencia",
                     "criterios": [{"dado": "póliza activa", "cuando": "consulto", "entonces": "veo vigencia"}]}),
-        json.dumps({"consultas": [{"herramienta": "consultar_estandares", "consulta": "criterios observables"}]}),
         json.dumps({"requires_correction": False, "observations": []}),
     ]
     monkeypatch.setattr(redactor_revisor, "AzureOpenAIService", _fake_opencode(AgentId.WRITER_REVIEWER, queue, prompts))
@@ -145,7 +144,10 @@ async def test_redactor_plans_and_gets_its_evidence_only_through_its_mcp_server(
     assert all(role == AgentId.WRITER_REVIEWER for role, _namespace, _query, _limit in retriever.calls)
     # La evidencia que el agente eligió llega a su prompt final de redacción y de revisión.
     assert "STD-PRUEBA" in prompts[1] and "HU-PRUEBA" in prompts[1] and "CHK-PRUEBA" in prompts[1]
-    assert "STD-PRUEBA" in prompts[3] and "HU-PRUEBA" not in prompts[3]
+    # La revisión reutiliza la evidencia de la redacción: no vuelve a planificar (3 llamadas, no 4).
+    assert len(prompts) == 3
+    assert "FASE DE PLANIFICACIÓN" not in prompts[2]
+    assert "STD-PRUEBA" in prompts[2] and "HU-PRUEBA" in prompts[2] and "CHK-PRUEBA" in prompts[2]
 
 
 def _approved_repository():

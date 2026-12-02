@@ -308,3 +308,4 @@ async def test_a_lesson_is_created_only_when_the_suggested_question_is_given(cli
     listado = await http.get(f"/api/analista/repositorio/cambios?hu_id={base['hu_id']}")
     assert {c["clasificacion"] for c in listado.json()} == {"correccion", "aclaracion", "cambio_alcance"}
     assert (await http.get("/api/analista/repositorio/lecciones")).json() == []
+

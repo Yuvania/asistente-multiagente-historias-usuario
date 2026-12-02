@@ -535,6 +535,11 @@ class WorkflowState(TypedDict, total=False):
     decision_alcance: dict | None
     # Pedidos que no pueden ir en una HU (datos personales reales, secretos); ya anotados en la bitácora.
     aviso_seguridad: list[str]
+    # Evidencia que consultó el Redactor al redactar: la revisión la reutiliza (una llamada menos).
+    evidencia_redactor: list[dict] | None
+    # HU aprobada muy parecida al requerimiento (se busca una sola vez, en el primer análisis).
+    hu_parecida: dict | None
+    hu_parecida_revisada: bool
 
 
 class WorkflowSnapshot(BaseModel):

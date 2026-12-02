@@ -407,6 +407,15 @@ class RepositorioHU:
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
 
+    def listar_hu_para_comparar(self, limite: int = 100) -> list[dict[str, Any]]:
+        """Las HU aprobadas más recientes, con lo necesario para compararlas con un requerimiento nuevo."""
+        consulta = select(
+            hu_aprobada.c.id, hu_aprobada.c.codigo, hu_aprobada.c.titulo, hu_aprobada.c.requerimiento,
+            hu_aprobada.c.historia,
+        ).order_by(hu_aprobada.c.aprobada_en.desc()).limit(limite)
+        with self.motor.connect() as conexion:
+            return [dict(fila._mapping) for fila in conexion.execute(consulta)]
+
     def aprobada_en(self, hu_id: str) -> str | None:
         """Cuándo aprobó el PO la HU, o None si no está en el Repositorio de HU (nunca se aprobó)."""
         with self.motor.connect() as conexion:

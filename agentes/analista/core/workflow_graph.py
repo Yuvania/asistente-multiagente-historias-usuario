@@ -6,7 +6,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,7 +19,8 @@ from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.flujo import FIN, Paso, Ruta, construir_flujo
 from agentes.equipo.gestor_cambios.gestor_cambios_service import GestorCambiosService
 from agentes.analista.core.conversation_store import ConversationStore, StoreError
-from agentes.analista.core.models import AgentTurnResponse, SendMessageRequest, QuestionState
+from agentes.analista.core.models import AgentTurnResponse, HuParecida, SendMessageRequest, QuestionState
+from agentes.analista.core.hu_parecida import buscador_desde_repositorio
 from agentes.metricas.registro_consumo import MODO_CAMBIO, MODO_CREACION, contexto_consumo
 from agentes.analista.core.reintento import con_reintento
 from agentes.analista.core.confianza import (
@@ -298,6 +299,7 @@ def build_workflow_graph(
     change_manager: ChangeManagerNode | None = None,
     repository: Any | None = None,
     knowledge_retriever: Any | None = None,
+    buscador_hu_parecida: Callable[[str, Iterable[str]], Mapping[str, Any] | None] | None = None,
 ):
     """Compile pre/post-grooming orchestration with injectable agents and repository."""
     writer = RedactorRevisorService()
@@ -334,15 +336,19 @@ def build_workflow_graph(
             ],
         }
 
-    async def call_draft(state: WorkflowState) -> StoryDraftContent | Mapping[str, Any]:
+    async def call_draft(
+        state: WorkflowState, evidencia: list[dict[str, Any]] | None = None,
+    ) -> StoryDraftContent | Mapping[str, Any]:
         if draft is not None:
             return await con_reintento(AgentId.WRITER_REVIEWER.value, lambda: draft(state))
-        # El Redactor-Revisor decide qué consultar en su servidor MCP (RAG detrás).
+        # El Redactor-Revisor decide qué consultar en su servidor MCP (RAG detrás); la evidencia queda en
+        # ``evidencia`` para que la revisión la reutilice sin volver a consultar.
         return await con_reintento(AgentId.WRITER_REVIEWER.value, lambda: writer.draft(
             requirement=state["requirement_input"] or "",
             analyst_response=analysis_with_impact(state),
             previous_story=state.get("draft_story"),
             observations=state.get("review_observations", []),
+            evidencia_salida=evidencia,
         ))
 
     async def call_review(state: WorkflowState) -> StoryReviewOutput | Mapping[str, Any]:
@@ -353,6 +359,7 @@ def build_workflow_graph(
             analyst_response=analysis_with_impact(state),
             story=state["draft_story"],
             devolucion_po=_devolucion_en_curso(state),
+            evidencia_previa=state.get("evidencia_redactor"),
         ))
 
     async def call_advisor(state: WorkflowState) -> TechnicalAssessment | Mapping[str, Any]:
@@ -385,6 +392,21 @@ def build_workflow_graph(
 
             repository_instance = RepositorioHU()
         return repository_instance
+
+    buscar_parecida = buscador_hu_parecida or buscador_desde_repositorio(get_repository)
+
+    async def _hu_parecida(state: WorkflowState) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+        """La HU aprobada casi igual al requerimiento. Se busca una vez (primer análisis) y se conserva."""
+        if state.get("hu_parecida_revisada"):
+            return state.get("hu_parecida"), {}
+        excluir = [str(item) for item in (state.get("workflow_id"), state.get("approved_story_id")) if item]
+        try:
+            encontrada = await asyncio.to_thread(buscar_parecida, state.get("requirement_input") or "", excluir)
+            parecida = HuParecida.model_validate(encontrada).model_dump(mode="json") if encontrada else None
+        except Exception as exc:  # El aviso es opcional: si falla, el flujo sigue sin él.
+            logger.warning("hu_parecida_no_disponible", extra={"event": "hu_parecida_no_disponible", "error": type(exc).__name__})
+            parecida = None
+        return parecida, {"hu_parecida": parecida, "hu_parecida_revisada": True}
 
     def prepare_pre_grooming(state: WorkflowState) -> dict[str, Any]:
         if FlowMode(state["mode"]) != FlowMode.PRE_GROOMING:
@@ -662,6 +684,9 @@ def build_workflow_graph(
             }
             return await _con_confianza(state, updates, response, nodo="analyst", agente=AgentId.ANALYST,
                                         etapa=WorkflowStage.ANALYST)
+        parecida, anotar_parecida = await _hu_parecida(state)
+        if parecida:
+            response = response.model_copy(update={"hu_parecida": HuParecida.model_validate(parecida)})
         pending = [question.model_dump(mode="json") for question in response.preguntas
                    if question.estado == QuestionState.PENDING]
         ready = response.listo_para_redactor and not pending
@@ -682,6 +707,7 @@ def build_workflow_graph(
             "analyst_ready": ready,
             "pending_questions": pending,
             "aviso_seguridad": aviso_anotado,
+            **anotar_parecida,
             "current_stage": stage,
             "active_agent": agent,
             "status": status,
@@ -775,7 +801,8 @@ def build_workflow_graph(
         return updates
 
     async def writer_node(state: WorkflowState) -> dict[str, Any]:
-        content = StoryDraftContent.model_validate(await call_draft(state))
+        evidencia: list[dict[str, Any]] = []
+        content = StoryDraftContent.model_validate(await call_draft(state, evidencia))
         # La plantilla ya muestra «Como»: se quita si el modelo lo repitió al inicio del rol.
         rol = re.sub(r"^\s*como\s+", "", content.como, flags=re.IGNORECASE).strip() or content.como
         # Igual con «Dado que»: el criterio no debe empezar con «que» (se leería «Dado que que…»).
@@ -798,6 +825,8 @@ def build_workflow_graph(
         _trace_stage(observability, state, stage=WorkflowStage.WRITER, agent=AgentId.WRITER_REVIEWER)
         return {
             "draft_story": story.model_dump(mode="json"),
+            # La revisión usa la evidencia de esta redacción (None si no se consultó: entonces consulta ella).
+            "evidencia_redactor": evidencia if draft is None else None,
             **({"technical_assessment": assessment} if content.impacto_actualizado and assessment else {}),
             "current_stage": WorkflowStage.REVIEW,
             "active_agent": AgentId.WRITER_REVIEWER,
@@ -1181,6 +1210,7 @@ class WorkflowRuntime:
         repository: Any | None = None,
         knowledge_retriever: Any | None = None,
         persistencia: Any | None = None,
+        buscador_hu_parecida: Callable[[str, Iterable[str]], Mapping[str, Any] | None] | None = None,
     ) -> None:
         self.observability = observability or Observability()
         self._checkpointer = InMemorySaver(
@@ -1212,6 +1242,7 @@ class WorkflowRuntime:
             change_manager=change_manager,
             repository=repository,
             knowledge_retriever=knowledge_retriever,
+            buscador_hu_parecida=buscador_hu_parecida,
         )
 
     @property

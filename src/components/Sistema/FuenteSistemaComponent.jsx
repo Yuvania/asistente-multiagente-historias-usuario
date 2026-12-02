@@ -11,6 +11,7 @@ import { Permitido, useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { sistemasApi } from '../../services/sistemasApi';
 import { ESTADO_FUENTE, ETIQUETA_TIPO } from '../../utils/formatoSistema';
+import { CargandoComponent } from '../Comun/CargandoComponent';
 
 // Fuentes de un sistema: lo que se propuso desde el código, para aprobar, editar o descartar, y publicar.
 const LISTA_TIPO = ['regla', 'glosario', 'modulo'];
@@ -160,7 +161,7 @@ export const FuenteSistemaComponent = () => {
       <div className="sistema">
         <TituloPaginaComponent title="Fuentes del sistema" />
         {error ? <AlertaComponent type="danger" title="No se pudo cargar el sistema">{error}</AlertaComponent>
-          : <p className="form-hint">Cargando…</p>}
+          : <CargandoComponent texto="Cargando el sistema" />}
       </div>
     );
   }

@@ -215,6 +215,14 @@ Salieron de las pruebas de robustez (requerimiento de otro sistema, inyección d
 - **Relevancia de las fuentes:** la búsqueda híbrida se filtra por similitud coseno (consulta vectorial aparte)
   con `CONOCIMIENTO_SIMILITUD_MINIMA` (0,30 por defecto; 0 la desactiva). El log `busqueda_relevancia` da los
   números para calibrarla.
+- **HU duplicada:** en el primer análisis, `core/hu_parecida.py` compara el requerimiento por embeddings con las
+  últimas 100 HU aprobadas (título, requerimiento y «quiero»; una sola llamada). Si la más parecida supera
+  `HU_PARECIDA_SIMILITUD_MINIMA` (0,80 por defecto), va en `analyst_response.hu_parecida` y el Paso 2 avisa, con
+  enlaces para ver la HU o pedir un cambio. No bloquea y se busca una sola vez. El log `hu_parecida_medida` da el
+  puntaje (sin texto) para calibrar. Con muchas HU conviene pasar la búsqueda a Azure AI Search.
+- **Llamadas del Redactor-Revisor:** redactar cuesta 2 llamadas (planificar las consultas y responder). La revisión
+  reutiliza la evidencia de la redacción (`evidencia_redactor` en el estado) y cuesta 1. Si esa evidencia no está
+  (por ejemplo, el proceso se reinició entre los dos pasos), la revisión planifica y consulta como antes.
 
 ## Gobernanza
 

@@ -4,6 +4,7 @@ import { EnvolturaPaginaComponent } from './components/EnvolturaPagina/Envoltura
 import { listaRuta } from './config/rutas';
 import { ConfirmacionProvider } from './components/Comun/ConfirmacionComponent';
 import { AlertaComponent } from './components/Comun/AlertaComponent';
+import { CargandoComponent } from './components/Comun/CargandoComponent';
 import { SesionProvider, useSesion } from './components/Sesion/SesionContext';
 import { InicioSesionComponent } from './components/Sesion/InicioSesionComponent';
 
@@ -16,7 +17,7 @@ const PantallaProtegida = ({ accion, componente: Componente }) => (useSesion().p
 
 const Aplicacion = () => {
   const { cargando, seguridad, usuario } = useSesion();
-  if (cargando) return <div className="inicio-sesion"><p className="form-hint">Cargando…</p></div>;
+  if (cargando) return <CargandoComponent pantallaCompleta />;
   if (seguridad && !usuario) return <InicioSesionComponent />;
   return (
     <Routes>

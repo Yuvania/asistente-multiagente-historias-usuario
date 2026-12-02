@@ -25,6 +25,7 @@ import { aplicarRespuestas, respuestasCambiaron, respuestasDePreguntas, textoPen
 import { Save, ArrowLeft } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
 import { estaFirmada } from '../../utils/documentosHu';
+import { CargandoComponent } from '../Comun/CargandoComponent';
 
 export const EditarHistoriaUsuarioComponent = () => {
   const { id } = useParams();
@@ -94,11 +95,7 @@ export const EditarHistoriaUsuarioComponent = () => {
   }, [id]);
 
   if (loading) {
-    return (
-      <div style={{ padding: '3rem', textCenter: 'center' }}>
-        Cargando historia de usuario...
-      </div>
-    );
+    return <CargandoComponent texto="Cargando la historia de usuario" />;
   }
 
   if (!story) {

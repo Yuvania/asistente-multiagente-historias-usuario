@@ -134,3 +134,4 @@ jobs:
           agentes/analista/tests/unit/test_aprobacion_por_accion.py
           agentes/analista/tests/unit/test_reintento_y_aviso.py
           agentes/analista/tests/unit/test_reinicio_datos.py
+          agentes/analista/tests/unit/test_repositorio_comparar.py

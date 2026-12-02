@@ -90,6 +90,9 @@ services:
       # Similitud mínima (coseno) para que un resultado de la búsqueda cuente; 0 la desactiva.
       - key: CONOCIMIENTO_SIMILITUD_MINIMA
         value: "0.30"
+      # Aviso de HU duplicada: similitud mínima (coseno) con una HU aprobada para avisar en el Paso 2.
+      - key: HU_PARECIDA_SIMILITUD_MINIMA
+        value: "0.80"
       # Tiempo máximo por agente (segundos). Cada agente hace varias llamadas al modelo; 300 es el máximo.
       - key: ANALISTA_TURN_TIMEOUT_SECONDS
         value: "300"

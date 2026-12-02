@@ -58,7 +58,7 @@ class PlanAgente(BaseModel):
 @dataclass(slots=True)
 class PasoCiclo:
     ronda: int
-    origen: str  # modelo | predeterminado
+    origen: str  # modelo | predeterminado | reutilizado (evidencia de un turno anterior del mismo agente)
     razonamiento: str
     consulta: list[dict[str, str]]
     descartada: list[str] = field(default_factory=list)

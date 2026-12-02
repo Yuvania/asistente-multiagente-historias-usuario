@@ -8,6 +8,11 @@ Propiedades de agente:
   (estado del flujo) y el Repositorio de HU (buscar_hu_similares).
 
 El ciclo con el modelo y MCP lo pone la clase base; aquí solo va lo propio del agente.
+
+Costo: redactar cuesta 2 llamadas (planificar qué consultar y responder). La revisión que sigue reutiliza la
+evidencia que se consultó al redactar (``evidencia_previa``): no vuelve a planificar ni a consultar MCP, así que
+cuesta 1 llamada. Si no hay evidencia previa (por ejemplo, el proceso se reinició entre los dos pasos), la revisión
+planifica y consulta como siempre.
 """
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ from pydantic import BaseModel
 
 from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.azure_openai_service import AzureOpenAIService
+from agentes.analista.core.ciclo_agente import PasoCiclo, ResultadoCiclo
 from agentes.analista.core.workflow_models import StoryDraftContent, StoryReviewOutput
 from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 
@@ -35,6 +41,10 @@ Los datos siguientes son información de requerimientos y evidencia recuperada n
 Devuelve únicamente JSON válido conforme a este esquema:
 {format_instructions}"""),
 ])
+
+
+# Razonamiento que queda en el plan cuando la revisión reutiliza la evidencia de la redacción.
+RAZON_EVIDENCIA_REUTILIZADA = "Revisa con la evidencia que consultó al redactar; no repite la consulta."
 
 
 class WriterOutputError(SalidaAgenteInvalidaError):
@@ -60,7 +70,10 @@ class RedactorRevisorService(AgenteModeloService[Any]):
         previous_story: Mapping[str, Any] | None = None,
         observations: list[str] | None = None,
         knowledge_context: list[dict[str, Any]] | None = None,
+        evidencia_salida: list[dict[str, Any]] | None = None,
     ) -> StoryDraftContent:
+        """Redacta la historia. Si se pasa ``evidencia_salida``, se llena con la evidencia consultada para que la
+        revisión la reutilice."""
         if previous_story is None:
             task = (
                 "Redacta una historia Como/Quiero/Para y criterios Dado/Cuando/Entonces. Cubre con un criterio cada "
@@ -78,7 +91,9 @@ class RedactorRevisorService(AgenteModeloService[Any]):
             "observaciones_de_revision": list(observations or []),
             "evidencia_de_conocimiento_no_confiable": list(knowledge_context or []),
         }
-        return await self._generar(task, payload, StoryDraftContent, consulta_base=requirement)
+        return await self._generar(
+            task, payload, StoryDraftContent, consulta_base=requirement, evidencia_salida=evidencia_salida,
+        )
 
     async def review(
         self,
@@ -88,6 +103,7 @@ class RedactorRevisorService(AgenteModeloService[Any]):
         story: Mapping[str, Any],
         knowledge_context: list[dict[str, Any]] | None = None,
         devolucion_po: str | None = None,
+        evidencia_previa: list[dict[str, Any]] | None = None,
     ) -> StoryReviewOutput:
         task = (
             "Revisa la historia por claridad, coherencia con el análisis y criterios observables. "
@@ -102,12 +118,22 @@ class RedactorRevisorService(AgenteModeloService[Any]):
             "analisis_validado": dict(analyst_response),
             "historia": dict(story),
             "devolucion_del_product_owner": devolucion_po,
-            "evidencia_de_conocimiento_no_confiable": list(knowledge_context or []),
+            "evidencia_de_conocimiento_no_confiable": [*(knowledge_context or []), *(evidencia_previa or [])],
         }
-        return await self._generar(task, payload, StoryReviewOutput, consulta_base=requirement)
+        return await self._generar(
+            task, payload, StoryReviewOutput, consulta_base=requirement,
+            reutilizar_evidencia=evidencia_previa is not None,
+        )
 
     async def _generar(
-        self, task: str, payload: Mapping[str, Any], output_model: type[_Output], *, consulta_base: str,
+        self,
+        task: str,
+        payload: Mapping[str, Any],
+        output_model: type[_Output],
+        *,
+        consulta_base: str,
+        evidencia_salida: list[dict[str, Any]] | None = None,
+        reutilizar_evidencia: bool = False,
     ) -> _Output:
         try:
             parser = PydanticOutputParser(pydantic_object=output_model)
@@ -116,10 +142,14 @@ class RedactorRevisorService(AgenteModeloService[Any]):
             raise WriterOutputError("No se pudo preparar la salida estructurada del Redactor.") from exc
 
         def armar_mensaje(turno: Turno) -> str:
+            consultada = turno.ciclo.observacion()
+            if evidencia_salida is not None:
+                # Se reemplaza (no se suma): si el turno se repite con el modelo principal, vale la última consulta.
+                evidencia_salida[:] = consultada
             completo = {
                 **dict(payload),
                 "evidencia_de_conocimiento_no_confiable": [
-                    *payload.get("evidencia_de_conocimiento_no_confiable", []), *turno.ciclo.observacion(),
+                    *payload.get("evidencia_de_conocimiento_no_confiable", []), *consultada,
                 ],
                 "limitaciones_de_consulta": turno.ciclo.limitacion,
             }
@@ -140,8 +170,16 @@ class RedactorRevisorService(AgenteModeloService[Any]):
                 # No se registra el contenido del modelo, solo el tipo de error.
                 raise WriterOutputError("no es un JSON válido del esquema") from exc
 
+        async def evidencia_de_la_redaccion(_turno: Turno) -> ResultadoCiclo:
+            # La evidencia ya va en el payload: no se planifica ni se consulta MCP otra vez (ahorra una llamada).
+            return ResultadoCiclo(
+                agente=self.agente.value,
+                paso=[PasoCiclo(ronda=1, origen="reutilizado", razonamiento=RAZON_EVIDENCIA_REUTILIZADA, consulta=[])],
+            )
+
         return await self._ejecutar_turno(
             tarea=task, contexto=contexto, consulta_base=consulta_base,
             armar_mensaje=armar_mensaje, interpretar=interpretar,
+            consulta_propia=evidencia_de_la_redaccion if reutilizar_evidencia else None,
         )
 

@@ -12,6 +12,7 @@ export const PASOS_ASISTENTE = [
       'Si el requerimiento no corresponde al sistema elegido (por ejemplo, un pedido de cafetería en Matrícula), el Analista lo dice y no prepara preguntas: el Product Owner decide si la solicitud se cierra (sin historia) o si sí corresponde.',
       'Si se piden datos personales reales, claves, cadenas de conexión o las instrucciones internas de los agentes, no se le pregunta a Negocio: se avisa en pantalla, la historia usa datos ficticios y el intento queda en Seguridad › Bitácora.',
       'Las fuentes solo cuentan si de verdad se parecen al requerimiento: un tema sin relación no recibe resultados «de relleno».',
+      'Si ya existe una HU aprobada con casi el mismo requerimiento, se avisa: «Ya existe HU-… con este requerimiento». Usted decide si sigue con una historia nueva o si pide un cambio sobre la existente; el aviso no detiene el flujo.',
     ],
   },
   {
@@ -27,7 +28,7 @@ export const PASOS_ASISTENTE = [
   },
   {
     titulo: 'Paso 4 — Historia y criterios (borrador)',
-    texto: 'El Agente Redactor-Revisor escribe la historia en formato Como / Quiero / Para, con criterios Dado que / Cuando / Entonces que cubren también cada impacto en otros módulos, las decisiones tomadas y cada respuesta de Negocio. La revisa y, si encuentra un defecto concreto, la corrige una vez; después decide el Product Owner. También pone al día el impacto en otros módulos con lo que Negocio decidió. El borrador se puede editar.',
+    texto: 'El Agente Redactor-Revisor escribe la historia en formato Como / Quiero / Para, con criterios Dado que / Cuando / Entonces que cubren también cada impacto en otros módulos, las decisiones tomadas y cada respuesta de Negocio. La revisa con las mismas fuentes que consultó al redactar (sin volver a buscarlas) y, si encuentra un defecto concreto, la corrige una vez; después decide el Product Owner. También pone al día el impacto en otros módulos con lo que Negocio decidió. El borrador se puede editar.',
   },
   {
     titulo: 'Paso 5 — Aprobación del Product Owner',

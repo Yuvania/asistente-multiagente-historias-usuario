@@ -129,3 +129,69 @@ async def test_redactor_uses_simulated_opencode_and_langchain_pydantic_parsers(m
     # Ronda de review: plan inválido → plan predeterminado del backend, con constancia.
     assert "no entregó un plan válido" in calls[4]
     assert len(calls) == 5
+
+
+@pytest.mark.asyncio
+async def test_revision_reutiliza_la_evidencia_de_la_redaccion_y_ahorra_una_llamada(monkeypatch):
+    """Hallazgo 11: redactar cuesta 2 llamadas (plan + respuesta); la revisión con la evidencia de la redacción, 1."""
+    outputs = [
+        '{"razonamiento":"Reviso estándares.","consultas":['
+        '{"herramienta":"consultar_estandares","consulta":"criterios de aceptación"}]}',
+        '{"como":"persona usuaria","quiero":"consultar saldo","para":"conocer el disponible",'
+        '"criterios":[{"dado":"una cuenta activa","cuando":"consulto el saldo","entonces":"veo el disponible"}]}',
+        '{"requires_correction":false,"observations":[]}',
+    ]
+    calls = []
+
+    class FakeClient:
+        def __init__(self, *, prompt, agent_id):
+            self.settings = SimpleNamespace(turn_timeout_seconds=30)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        def set_deadline(self, _deadline):
+            pass
+
+        async def verify_agent(self, _agent):
+            return {"id": "redactor_revisor"}
+
+        async def select_model(self, _agent):
+            return {"providerID": "azure", "id": "fake-model"}
+
+        @asynccontextmanager
+        async def session(self, *, title, model):
+            yield {"id": "session-test"}
+
+        async def submit_prompt(self, _session_id, prompt):
+            calls.append(prompt)
+            return {"time": {"created": len(calls)}}
+
+        async def wait_for_assistant(self, _session_id, *, deadline, after=None):
+            return {"text": outputs.pop(0), "finish": "stop"}
+
+    monkeypatch.setattr(redactor_revisor, "AzureOpenAIService", FakeClient)
+    service = redactor_revisor.RedactorRevisorService()
+    evidencia: list = []
+    draft = await service.draft(
+        requirement="Consultar saldos de cuentas activas.",
+        analyst_response={"analisis": {"conocida": ["Cuenta activa"]}},
+        evidencia_salida=evidencia,
+    )
+    assert len(calls) == 2
+    assert any(item.get("nombre") == "consultar_estandares" for item in evidencia)
+
+    review = await service.review(
+        requirement="Consultar saldos de cuentas activas.",
+        analyst_response={"analisis": {"conocida": ["Cuenta activa"]}},
+        story=draft.model_dump(mode="json"),
+        evidencia_previa=evidencia,
+    )
+    assert review.requires_correction is False
+    # Una sola llamada más: sin fase de planificación, con la evidencia de la redacción en el mensaje.
+    assert len(calls) == 3
+    assert "FASE DE PLANIFICACIÓN" not in calls[2]
+    assert '"nombre":"consultar_estandares"' in calls[2]
