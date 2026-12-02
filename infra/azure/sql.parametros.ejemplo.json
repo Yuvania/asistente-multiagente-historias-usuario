@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "ubicacion": { "value": "centralus" },
+    "servidorNombre": { "value": "historias-usuario-sql" },
+    "baseNombre": { "value": "historias-usuario" },
+    "administradorUsuario": { "value": "adminhistorias" },
+    "entraAdministradorNombre": { "value": "<correo del administrador de Entra>" },
+    "entraAdministradorOid": { "value": "<Id. de objeto del administrador en Entra>" },
+    "plan": { "value": "Basic" },
+    "sku": { "value": "Basic" },
+    "ipAdministracion": { "value": "" },
+    "permitirServiciosAzure": { "value": true }
+  }
+}

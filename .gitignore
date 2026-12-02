@@ -59,3 +59,6 @@ repositorio_codigo/
 # Entorno virtual local
 .venv/
 repositorio_sistema/
+
+# Parámetros reales de los despliegues de Azure (correo, OID, IP): no se suben.
+infra/azure/*.parametros.json
