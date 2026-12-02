@@ -51,7 +51,6 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("mantenimiento.ver", "Acceder a Seguridad (usuarios y roles)", MODULO_SEGURIDAD),
     Accion("usuario.administrar", "Crear usuarios y asignarles roles", MODULO_SEGURIDAD),
     Accion("rol.administrar", "Crear roles y asignarles acciones", MODULO_SEGURIDAD),
-    Accion("seguridad.bitacora_ver", "Ver la bitácora de seguridad", MODULO_SEGURIDAD),
     Accion("prueba.ver", "Acceder a Pruebas automatizadas", MODULO_PRUEBA),
     Accion("prueba.ejecutar", "Ejecutar pruebas automatizadas", MODULO_PRUEBA),
     Accion("metrica.ver", "Ver el consumo del modelo (tokens y costo)", MODULO_METRICA),

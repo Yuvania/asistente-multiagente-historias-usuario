@@ -40,6 +40,7 @@ usuario = Table(
     Index("ux_usuario_entra_oid", "entra_oid", unique=True, mssql_where=text("entra_oid IS NOT NULL")),
 )
 # Bitácora de seguridad: quién cambió qué en usuarios, roles y acciones (no se edita ni se borra desde la aplicación).
+# No tiene pantalla: se conserva para la auditoría que se montará más adelante.
 bitacora_seguridad = Table(
     "bitacora_seguridad", _metadata,
     Column("id", _GUID, primary_key=True),

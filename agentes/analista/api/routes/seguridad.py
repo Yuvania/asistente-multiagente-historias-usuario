@@ -236,8 +236,3 @@ def actualizar_rol(rol_id: str, body: RolDatos, request: Request,
 def eliminar_rol(rol_id: str, request: Request, actual: Annotated[dict[str, Any], Depends(usuario_actual)]) -> None:
     _seguridad(request).eliminar_rol(rol_id, autor=actual)
 
-
-@router.get("/seguridad/bitacora", dependencies=[requiere_accion(ACCION.SEGURIDAD_BITACORA_VER)])
-def listar_bitacora(request: Request) -> list[dict[str, Any]]:
-    """Quién cambió qué en usuarios, roles y acciones (lo más reciente primero, hasta 300)."""
-    return _seguridad(request).listar_bitacora()

@@ -183,7 +183,9 @@ def test_la_bitacora_registra_quien_cambio_que_en_usuarios_y_roles(repositorio):
     cliente.put(f"/api/analista/mantenimiento/roles/{consulta['id']}", headers=admin,
                 json={"acciones": ["historia.ver"]})
 
-    bitacora = cliente.get("/api/analista/seguridad/bitacora", headers=admin).json()
+    # La bitácora no tiene pantalla ni ruta (se monta la auditoría más adelante), pero se sigue guardando.
+    assert cliente.get("/api/analista/seguridad/bitacora", headers=admin).status_code == 404
+    bitacora = repositorio.listar_bitacora()
     por_evento = {}
     for item in bitacora:  # lo más reciente primero
         por_evento.setdefault(item["evento"], item)
@@ -195,11 +197,6 @@ def test_la_bitacora_registra_quien_cambio_que_en_usuarios_y_roles(repositorio):
     assert por_evento["rol_cambio"]["detalle"] == "Acciones: − Acceder a Lecciones aprendidas."
     assert por_evento["usuario_alta"]["detalle"].startswith("Usuario «luis»")
 
-    marta_creada = cliente.post("/api/analista/mantenimiento/usuarios", headers=admin, json={
-        "usuario": "marta", "nombre": "Marta", "clave": "clave-marta-1", "roles": [po["id"]]})
-    marta = _entrar(cliente, "marta", "clave-marta-1")
-    assert marta_creada.status_code == 201
-    assert cliente.get("/api/analista/seguridad/bitacora", headers=marta).status_code == 403
 
 
 def test_con_entra_se_crean_los_roles_pero_ningun_usuario_con_clave(tmp_path):

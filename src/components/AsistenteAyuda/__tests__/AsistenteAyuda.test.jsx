@@ -133,7 +133,7 @@ describe('página de Ayuda', () => {
     });
 
     await user.click(screen.getByRole('tab', { name: /Por definir/ }));
-    // La bitácora de seguridad ya está hecha (Seguridad › Bitácora): no figura como pendiente.
+    // La bitácora de seguridad no figura como pendiente (la auditoría se planifica aparte).
     expect(screen.queryByRole('heading', { name: 'Bitácora de seguridad' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avisos fuera de la aplicación' })).toBeInTheDocument();
     expect(screen.queryByText(/Falta construir el Agente Redactor-Revisor/)).not.toBeInTheDocument();

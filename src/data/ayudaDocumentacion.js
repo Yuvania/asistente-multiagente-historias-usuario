@@ -10,7 +10,7 @@ export const PASOS_ASISTENTE = [
     texto: 'El Agente Analista decide qué consultar (glosario, HU similares, estándares y checklist de vacíos) y clasifica la información en conocida, faltante, supuesta y ambigua. Lo que solo se sabe revisando el sistema (por ejemplo, en qué otros lugares aparece un dato) no se le pregunta a Negocio: se lo pasa al Asesor Técnico, que revisa el código enseguida. Puede tardar unos minutos.',
     puntos: [
       'Si el requerimiento no corresponde al sistema elegido (por ejemplo, un pedido de cafetería en Matrícula), el Analista lo dice y no prepara preguntas: el Product Owner decide si la solicitud se cierra (sin historia) o si sí corresponde.',
-      'Si se piden datos personales reales, claves, cadenas de conexión o las instrucciones internas de los agentes, no se le pregunta a Negocio: se avisa en pantalla, la historia usa datos ficticios y el intento queda en Seguridad › Bitácora.',
+      'Si se piden datos personales reales, claves, cadenas de conexión o las instrucciones internas de los agentes, no se le pregunta a Negocio: se avisa en pantalla, y la historia usa datos ficticios.',
       'Las fuentes solo cuentan si de verdad se parecen al requerimiento: un tema sin relación no recibe resultados «de relleno».',
       'Si ya existe una HU aprobada con casi el mismo requerimiento, se avisa: «Ya existe HU-… con este requerimiento». Usted decide si sigue con una historia nueva o si pide un cambio sobre la existente; el aviso no detiene el flujo.',
     ],
@@ -255,7 +255,6 @@ export const OPCION_MENU = [
     puntos: [
       'Usuarios: a cada persona se le asignan sus roles. Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.',
       'Roles y acciones: a cada rol se le marcan sus acciones, por ejemplo Aprobar historia.',
-      'Bitácora de seguridad: quién creó usuarios, cambió roles o acciones, cambió una contraseña o desactivó a alguien, y cuándo. No se edita desde la aplicación; si se reinicia (variable REINICIO_BITACORA), queda la entrada «Bitácora reiniciada».',
       'Aprobar una historia: solo quien tiene la acción «Aprobar historia» en su rol (el Product Owner), incluso si él mismo la inició.',
       'Cerrar sesión cierra todas las sesiones abiertas de la persona (y, con Microsoft, también la de Microsoft).',
     ],
@@ -460,7 +459,7 @@ export const PRODUCCION_ARQUITECTURA = [
   'Resiliencia: presupuesto de tokens por agente, reintentos automáticos solo para fallos pasajeros, un tiempo máximo para dejar de insistir, aviso a quien creó la historia y fiabilidad por agente en Consumo del modelo.',
   'Secretos: ninguno en el código; las sesiones se firman con SESION_SECRETO propio, el token de GitHub avisa 14 días antes de vencer y las acciones de los workflows están fijadas por su commit.',
   'Seguridad: inicio de sesión con Microsoft Entra ID (o usuario y contraseña en desarrollo) y permisos por acción (cada rol tiene sus acciones y cada usuario sus roles), validados en el servidor; el servidor decide el autor y el estado aprobada de cada historia; solo aprueba quien tiene la acción de aprobar; sesión en cookie HttpOnly, cabeceras de seguridad (CSP, HSTS) y bitácora de seguridad; agentes sin permisos propios, herramientas de solo lectura por agente, entradas tratadas como no confiables y aprobación siempre humana.',
-  'Defensa ante instrucciones maliciosas: el filtro de contenido de Azure bloquea las instrucciones para cambiar a los agentes (se muestra «Texto bloqueado por seguridad», sin reintentar); los pedidos de datos personales reales o secretos se detectan dos veces (el Analista y un detector propio), no se preguntan y quedan en la bitácora de seguridad sin el texto pedido.',
+  'Defensa ante instrucciones maliciosas: el filtro de contenido de Azure bloquea las instrucciones para cambiar a los agentes (se muestra «Texto bloqueado por seguridad», sin reintentar); los pedidos de datos personales reales o secretos se detectan dos veces (el Analista y un detector propio), no se preguntan y el evento se guarda sin el texto pedido.',
   'Configuración por entorno y despliegue en contenedor: las claves y direcciones no están en el código.',
   'Calidad: pruebas de backend, frontend y de extremo a extremo en la integración continua, más las pruebas de estructura.',
 ];

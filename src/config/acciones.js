@@ -20,7 +20,6 @@ export const ACCION = Object.freeze({
   MANTENIMIENTO_VER: 'mantenimiento.ver',
   USUARIO_ADMINISTRAR: 'usuario.administrar',
   ROL_ADMINISTRAR: 'rol.administrar',
-  SEGURIDAD_BITACORA_VER: 'seguridad.bitacora_ver',
   PRUEBA_VER: 'prueba.ver',
   PRUEBA_EJECUTAR: 'prueba.ejecutar',
   METRICA_VER: 'metrica.ver',

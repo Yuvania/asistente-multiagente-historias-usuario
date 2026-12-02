@@ -16,7 +16,7 @@ import { ListaHabilidadComponent } from '../components/Habilidad/ListaHabilidadC
 import { AyudaComponent } from '../components/Ayuda/AyudaComponent';
 import { ListaLeccionComponent } from '../components/Leccion/ListaLeccionComponent';
 import {
-  MantenimientoRolesComponent, MantenimientoUsuariosComponent, SeguridadBitacoraComponent,
+  MantenimientoRolesComponent, MantenimientoUsuariosComponent,
 } from '../components/Mantenimiento/MantenimientoComponent';
 import { NotificacionesComponent } from '../components/Notificaciones/NotificacionesComponent';
 import { PruebasComponent } from '../components/Pruebas/PruebasComponent';
@@ -109,12 +109,6 @@ export const listaRuta = Object.freeze([
     componente: MantenimientoRolesComponent,
     accion: ACCION.MANTENIMIENTO_VER,
     menu: { etiqueta: 'Roles y acciones', corta: 'Roles', titulo: 'Roles y las acciones que permiten', orden: 72, grupo: 'seguridad' },
-  },
-  {
-    ruta: 'seguridad/bitacora',
-    componente: SeguridadBitacoraComponent,
-    accion: ACCION.SEGURIDAD_BITACORA_VER,
-    menu: { etiqueta: 'Bitácora de seguridad', corta: 'Bitácora', titulo: 'Quién cambió qué en usuarios, roles y acciones', orden: 73, grupo: 'seguridad' },
   },
   {
     ruta: 'mantenimiento/sistemas',
