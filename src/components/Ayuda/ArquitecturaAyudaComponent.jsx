@@ -28,7 +28,7 @@ const LISTA_GRUPO = [
         <TarjetaComponent title="En un minuto">
           <ListaPunto lista={RESUMEN_ARQUITECTURA} />
         </TarjetaComponent>
-        <TarjetaComponent title="Las tecnologías y cómo se hablan" subtitle="Todo corre en un contenedor en Render y usa servicios de Microsoft Azure">
+        <TarjetaComponent title="Las tecnologías y cómo se hablan" subtitle="Todo corre en Microsoft Azure: un contenedor en Azure Container Apps y servicios de Azure">
           <DiagramaArquitecturaComponent />
           <h5 className="ayuda-item__titulo ayuda-item__titulo--aparte">Cómo se hablan</h5>
           <TablaAyudaComponent

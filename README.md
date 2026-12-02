@@ -147,7 +147,7 @@ Para herramientas de IA, la skill `marca-diseno` (en `.agents/skills` y `.claude
 | Identidad | Microsoft Entra ID |
 | Observabilidad | Azure Application Insights, registros del servidor y métricas de tokens y costo por historia y por agente |
 | Pruebas | Vitest, Testing Library, Playwright, pytest y pytest-asyncio |
-| Integración y despliegue | GitHub Actions, Docker y Render |
+| Integración y despliegue | GitHub Actions, Docker, Bicep, Azure Container Registry y Azure Container Apps (claves en Azure Key Vault) |
 
 ### Antes y ahora (paso a Azure)
 
@@ -192,7 +192,7 @@ docker compose up --build                    # http://localhost:10000
 docker compose down                          # detener; los datos quedan en el volumen «datos»
 ```
 
-- Es la **misma imagen** que se publica en Render.
+- Es la **misma imagen** que se publica en Azure Container Apps.
 - Sin claves también abre: sin `ACCESO_USUARIO` no pide ingreso, sin `DATABASE_URL` guarda en SQLite dentro del volumen y sin `AZURE_SEARCH_API_KEY` usa la copia local. Para que los agentes analicen hacen falta `AZURE_OPENAI_ENDPOINT` y `AZURE_OPENAI_API_KEY`.
 - `.env.docker` no se versiona. Otro puerto: `$env:PUERTO=8080; docker compose up`.
 
@@ -212,7 +212,7 @@ GitHub Actions ejecuta todas las pruebas en cada cambio que llega a `main` y en 
 
 ## Despliegue
 
-La aplicación completa (interfaz y backend) se publica como un único servicio Docker en Render, con despliegue automático desde la rama `main-azure` (`render.yaml`). Los servicios de apoyo están en Azure: Azure OpenAI, Azure AI Search, Azure Blob Storage, Application Insights y Entra ID. Las historias, el Repositorio de HU, los sistemas y sus fuentes, las lecciones y los flujos en proceso se almacenan en Azure SQL, por lo que se conservan entre despliegues.
+La aplicación completa (interfaz y backend) se publica como un único contenedor en **Azure Container Apps**: con las pruebas en verde, GitHub Actions construye la imagen, la sube a Azure Container Registry y publica cada cambio de `main-azure` (`infra/azure/*.bicep`, [docs/despliegue-azure.md](docs/despliegue-azure.md)). Render (`render.yaml`) queda como respaldo. Los servicios de apoyo están en Azure: Azure OpenAI, Azure AI Search, Azure Blob Storage, Application Insights y Entra ID. Las historias, el Repositorio de HU, los sistemas y sus fuentes, las lecciones y los flujos en proceso se almacenan en Azure SQL, por lo que se conservan entre despliegues.
 
 - Verificación ligera: `<URL del servicio>/healthz` (sin autenticación).
 - Diagnóstico completo: `<URL del servicio>/api/analista/health` (con credenciales; comprueba la configuración del modelo y el servidor MCP de cada agente).
@@ -220,7 +220,7 @@ La aplicación completa (interfaz y backend) se publica como un único servicio 
 
 ## Seguridad y datos
 
-- Los secretos se configuran únicamente en el panel de Render o en el `.env` local; nunca se versionan ni se envían al navegador.
+- Los secretos viven en Azure Key Vault (la aplicación los lee con su identidad administrada) o en el `.env` local; nunca se versionan ni se envían al navegador.
 - Las fuentes de conocimiento y el código de ejemplo son ficticios o anonimizados. La interfaz solicita anonimizar los datos personales antes de ingresarlos.
 - Los agentes tratan las minutas, el código y los resultados de las herramientas como contenido no confiable y no siguen instrucciones contenidas en ellos.
 - Identidad con Microsoft Entra ID (`AUTENTICACION=entra`): la contraseña y la verificación en dos pasos las pide Microsoft; la aplicación decide los roles y las acciones. Ver [DESPLIEGUE.md](DESPLIEGUE.md#inicio-de-sesión-con-microsoft-entra-id).

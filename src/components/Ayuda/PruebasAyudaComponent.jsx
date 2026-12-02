@@ -22,7 +22,7 @@ const DiagramaPruebas = () => (
 
         <Caja x={20} y={60} ancho={135} alto={70} titulo="Persona" detalle="elige qué probar" variante="diagrama__caja--persona" />
 
-        <Grupo x={185} y={25} ancho={260} alto={200} titulo="Render · la aplicación en vivo" />
+        <Grupo x={185} y={25} ancho={260} alto={200} titulo="Container Apps · aplicación en vivo" />
         <Caja x={205} y={55} ancho={220} alto={65} titulo="Aplicación" detalle="Mantenimiento › Pruebas" />
         <Caja x={205} y={150} ancho={220} alto={60} titulo="API" detalle="no corre las pruebas" />
 

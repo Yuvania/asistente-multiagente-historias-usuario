@@ -148,7 +148,7 @@ Las listas paso a paso están en las skills `agregar-agente` y `agregar-ruta`.
 - **Configuración por entorno:** claves y URLs por variables de entorno; despliegue en contenedor (ver `DESPLIEGUE.md`).
 - **Diseño:** marca «Ciruela corporativa» documentada en `docs/marca.md`; colores solo como variables de tema, dos familias tipográficas y una estructura que se adapta a web, tablet y móvil. Pruebas de estructura la protegen.
 - **Calidad:** pruebas de backend, frontend y extremo a extremo en la integración continua, más las pruebas de estructura. Mantenimiento › Pruebas automatizadas ejecuta las de Playwright (web, tablet y móvil) en GitHub Actions a pedido, con evidencias en GitHub.
-- **Portabilidad:** `docker-compose.yml` levanta la misma imagen de Render en cualquier computadora, y las pruebas en su propia imagen de Playwright.
+- **Portabilidad:** `docker-compose.yml` levanta la misma imagen de producción (Azure Container Apps) en cualquier computadora, y las pruebas en su propia imagen de Playwright.
 
 ## Agentes en segundo plano
 
@@ -167,7 +167,7 @@ responder y reintentar un flujo responden **202 al instante** y los agentes trab
 - **Sin el encabezado** todo responde como antes (la solicitud espera): las integraciones y pruebas existentes no
   cambian. La lista «En proceso» muestra los flujos que trabajan ahora y se actualiza sola.
 
-Límite conocido: la cola y los eventos viven en la memoria del proceso (una instancia en Render). Para varias
+Límite conocido: la cola y los eventos viven en la memoria del proceso (una sola réplica en Azure Container Apps). Para varias
 instancias pasarían a un servicio compartido (cola en la base o Redis) junto con el estado de LangGraph; la API
 no cambiaría.
 

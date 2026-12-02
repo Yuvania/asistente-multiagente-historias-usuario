@@ -66,7 +66,8 @@ describe('página de Ayuda', () => {
     // El diagrama de tecnologías y la tabla que explica cada número.
     expect(within(panel).getByRole('img', { name: 'Tecnologías del sistema y cómo se comunican' })).toBeInTheDocument();
     const conexion = within(panel).getByRole('table', { name: 'Cómo se comunican las tecnologías' });
-    expect(within(conexion).getAllByRole('row')).toHaveLength(13);
+    expect(within(conexion).getAllByRole('row')).toHaveLength(14);
+    expect(within(conexion).getByText('Container Apps → Key Vault')).toBeInTheDocument();
     expect(within(conexion).getByText('Agente → Azure OpenAI')).toBeInTheDocument();
     expect(within(conexion).getByText(/Glosario, reglas, HU y código del sistema de la HU/)).toBeInTheDocument();
 

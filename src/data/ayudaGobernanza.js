@@ -185,7 +185,7 @@ export const AMENAZA = [
       'Los agentes no acceden a internet, correo ni archivos libres.',
       'Los registros no guardan lo que se le preguntó al modelo ni lo que respondió; Application Insights recibe solo cantidades.',
       'El Analista advierte si ve datos personales sin anonimizar; se prefieren modelos sin retención de datos.',
-      'Las claves están solo en Render y en GitHub, nunca en el código.',
+      'Las claves están solo en Azure Key Vault (y las de las pruebas, en GitHub), nunca en el código.',
     ],
   },
   {

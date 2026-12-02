@@ -72,7 +72,7 @@ export const NOTA_FLUJO_CONSULTA = [
 export const FLUJO_PRUEBAS = [
   { quien: 'Aplicación', texto: 'En Mantenimiento › Pruebas automatizadas elige la opción del menú y qué probar, y presiona Ejecutar pruebas.' },
   { quien: 'Conexión con GitHub', texto: 'El backend se conecta a GitHub con el token y arranca el workflow de pruebas.' },
-  { quien: 'GitHub Actions', texto: 'En una máquina de GitHub se levanta la aplicación con Docker (la misma imagen de Render), con la API simulada.' },
+  { quien: 'GitHub Actions', texto: 'En una máquina de GitHub se levanta la aplicación con Docker (la misma imagen de producción), con la API simulada.' },
   {
     quien: 'Playwright',
     texto: 'Abre un navegador real y recorre las pantallas como una persona, en web, tablet y móvil. De cada fallo guarda captura, video y traza.',
@@ -110,7 +110,9 @@ export const TECNOLOGIAS = [
   { tema: 'Trazabilidad', tecnologia: 'Application Insights', hace: 'Cada paso de cada agente, con tokens y costo.' },
   { tema: 'Observabilidad', tecnologia: 'Mantenimiento › Observabilidad', hace: 'Alertas, latencia y fallos por agente y por fuente.' },
   { tema: 'Pruebas', tecnologia: 'pytest, Vitest y Playwright', hace: 'Corren en GitHub Actions en cada cambio.' },
-  { tema: 'Despliegue', tecnologia: 'Docker en Render', hace: 'Una sola imagen; se publica sola desde main-azure.' },
+  { tema: 'Hospedaje', tecnologia: 'Azure Container Apps', hace: 'Una sola imagen en Azure Container Registry; escala a cero cuando nadie la usa.' },
+  { tema: 'Claves', tecnologia: 'Azure Key Vault', hace: 'La aplicación las lee con su identidad administrada; no están en el código ni en GitHub.' },
+  { tema: 'Despliegue', tecnologia: 'GitHub Actions y Bicep', hace: 'Con las pruebas en verde publica cada cambio de main-azure; entra a Azure por OIDC, sin clave.' },
 ];
 
 // --- Arquitectura › Cómo se hablan: lo que dicen los números del diagrama ---------------------------
@@ -126,7 +128,8 @@ export const CONEXION_ARQUITECTURA = [
   { numero: 9, de: 'Agente → Azure OpenAI', como: 'HTTPS (API v1)', para: 'Pensar y escribir (model router y tope de gasto).' },
   { numero: 10, de: 'MCP → Azure AI Search', como: 'HTTPS', para: 'Estándares, checklist y lecciones.' },
   { numero: 11, de: 'MCP → Azure SQL y repositorio', como: 'SQL y git (solo lectura)', para: 'Glosario, reglas, HU y código del sistema de la HU.' },
-  { numero: 12, de: 'GitHub Actions → Render', como: 'Despliegue automático', para: 'Probar y publicar cada cambio.' },
+  { numero: 12, de: 'GitHub Actions → Azure', como: 'OIDC (sin clave), imagen en Container Registry y Bicep', para: 'Probar y publicar cada cambio.' },
+  { numero: 13, de: 'Container Apps → Key Vault', como: 'Identidad administrada', para: 'Leer las claves al arrancar; nadie las ve.' },
 ];
 
 export const MIGRACION_AZURE = [
@@ -138,6 +141,8 @@ export const MIGRACION_AZURE = [
   { tema: 'Inicio de sesión', antes: 'Usuario y contraseña de la aplicación', ahora: 'Microsoft Entra ID (los roles los sigue dando la aplicación)' },
   { tema: 'Código que revisa el Asesor', antes: 'Un repositorio fijo en la configuración', ahora: 'El repositorio de cada sistema registrado, al día automáticamente' },
   { tema: 'Glosario, reglas y HU de ejemplo', antes: 'Archivos preparados a mano', ahora: 'Se generan del código de cada sistema y la persona los ajusta' },
+  { tema: 'Hospedaje de la aplicación', antes: 'Render', ahora: 'Azure Container Apps, con la imagen en Azure Container Registry' },
+  { tema: 'Claves', antes: 'Variables en el panel de Render', ahora: 'Azure Key Vault, leídas con la identidad administrada de la aplicación' },
 ];
 
 // --- Arquitectura: para ponerse al día rápido -------------------------------------------------
@@ -152,7 +157,7 @@ export const RESUMEN_ARQUITECTURA = [
 export const PASO_PRUEBAS = [
   'En Mantenimiento › Pruebas automatizadas elige qué probar y presiona Ejecutar pruebas.',
   'La API no corre las pruebas: arranca el workflow en GitHub Actions con un token de GitHub.',
-  'Playwright abre un navegador real y recorre la aplicación (la misma imagen de Render, con la API simulada) en web, tablet y móvil.',
+  'Playwright abre un navegador real y recorre la aplicación (la misma imagen de producción, con la API simulada) en web, tablet y móvil.',
   'Si un caso falla, el Agente de Pruebas usa Playwright MCP: un navegador que el agente maneja como herramienta.',
   'Con él abre la aplicación de prueba y lee la página, la consola y las llamadas a la API.',
   'Azure OpenAI le ayuda a explicar la causa: error de la aplicación, prueba desactualizada o ambiente.',
@@ -166,10 +171,10 @@ export const PLAYWRIGHT_Y_MCP = [
 ];
 
 export const PUNTO_PRUEBAS = [
-  'Corren en GitHub, no en Render: no le quitan memoria a la aplicación, no gastan cuota del modelo ni crean datos.',
+  'Corren en GitHub, no en Azure Container Apps: no le quitan memoria a la aplicación, no gastan cuota del modelo ni crean datos.',
   'El agente solo diagnostica (máximo 3 casos por ejecución): no cambia nada y decide una persona.',
   'En Producción solo corre la prueba rápida sin sesión: no inicia sesión ni cambia datos.',
-  'Configuración (una vez): GITHUB_PRUEBAS_TOKEN en Render, con permiso de Actions sobre el repositorio (detalle en DESPLIEGUE.md).',
+  'Configuración (una vez): GITHUB_PRUEBAS_TOKEN en Key Vault, con permiso de Actions sobre el repositorio (detalle en docs/despliegue-azure.md).',
 ];
 
 export const CAPA_ARQUITECTURA = [

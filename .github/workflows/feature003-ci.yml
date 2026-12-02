@@ -56,6 +56,10 @@ jobs:
       - name: Build React app
         run: npm run build
 
+      - name: Validate Azure Bicep templates
+        run: |
+          for plantilla in infra/azure/*.bicep; do az bicep build --file "$plantilla" --stdout > /dev/null; done
+
       - name: Validate feature 003 documents
         run: node scripts/diagnostics/validate-feature003-docs.mjs
 
@@ -137,3 +141,12 @@ jobs:
           agentes/analista/tests/unit/test_repositorio_comparar.py
           agentes/analista/tests/unit/test_conocimiento_sistema.py
           agentes/analista/tests/unit/test_paginacion_historia.py
+
+  # Con las pruebas en verde, un push a main-azure se publica en Azure Container Apps (docs/despliegue-azure.md).
+  desplegar-azure:
+    needs: [validate, sqlserver]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main-azure'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/desplegar-azure.yml

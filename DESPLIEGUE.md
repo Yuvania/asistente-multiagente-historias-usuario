@@ -1,4 +1,8 @@
-# Despliegue en Render
+# Despliegue
+
+> **Desde diciembre de 2026 la aplicación se publica en Azure Container Apps**, con las claves en Azure Key Vault y el despliegue desde GitHub Actions: ver [docs/despliegue-azure.md](docs/despliegue-azure.md). Render queda como respaldo mientras se confirma Azure; lo que sigue describe ese respaldo y la configuración de cada servicio de Azure, que vale para los dos.
+
+## Render (respaldo)
 
 La aplicación (interfaz y backend del equipo de agentes) se publica como **un solo servicio con un solo URL** en Render. Cada cambio que llega a `main-azure` se despliega solo. Los servicios de apoyo están en Azure: Azure OpenAI (modelo y embeddings), Azure AI Search (conocimiento), Azure Blob Storage (documentos de la HU), Application Insights (trazas) y Microsoft Entra ID (inicio de sesión). Los datos viven en TiDB Cloud.
 
