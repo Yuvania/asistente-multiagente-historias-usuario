@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
 
@@ -104,11 +104,16 @@ def validar_url(url: str) -> str:
     partes = urlsplit(url)
     if partes.scheme != "https" or not partes.hostname:
         raise RepositorioCodigoError("El repositorio debe indicarse con una URL https.")
-    if partes.username or partes.password or "@" in partes.netloc:
+    if partes.password:
         # Las credenciales nunca viajan en la URL: quedarían en logs y en la configuración.
         raise RepositorioCodigoError("La URL del repositorio no debe incluir credenciales.")
     if partes.query or partes.fragment:
         raise RepositorioCodigoError("La URL del repositorio no debe incluir parámetros.")
+    if partes.username:
+        # Azure DevOps copia el enlace como «https://organizacion@dev.azure.com/...»: el usuario sobra (no es
+        # una clave) y se quita; el acceso a un repositorio privado lo da la credencial del proveedor.
+        host = partes.hostname + (f":{partes.port}" if partes.port else "")
+        url = urlunsplit((partes.scheme, host, partes.path, "", ""))
     return url
 
 
@@ -118,7 +123,17 @@ def nombre_publico(url: str) -> str:
     return f"{partes.hostname}/{ruta}"
 
 
-def _ejecutar_git(argumento: list[str], *, cwd: Path | None = None) -> str:
+class RepositorioSinAccesoError(RepositorioCodigoError):
+    """El repositorio rechazó la descarga: es privado y falta la credencial, o la credencial no alcanza."""
+
+
+# Lo que dice git cuando el repositorio pide acceso (privado) o la credencial no sirve.
+_SIN_ACCESO = ("authentication failed", "could not read username", "403", "401", "repository not found",
+               "not found", "tf401019", "access denied", "permission denied", "terminal prompts disabled")
+
+
+def _ejecutar_git(argumento: list[str], *, cwd: Path | None = None, extra: dict[str, str] | None = None,
+                  mensaje_sin_acceso: str | None = None) -> str:
     entorno = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": os.environ.get("HOME", "/tmp"),
@@ -129,6 +144,7 @@ def _ejecutar_git(argumento: list[str], *, cwd: Path | None = None) -> str:
     for clave in ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "GIT_SSL_CAINFO", "SSL_CERT_FILE"):
         if clave in os.environ:
             entorno[clave] = os.environ[clave]
+    entorno.update(extra or {})
     try:
         resultado = subprocess.run(
             ["git", *argumento], cwd=cwd, env=entorno, capture_output=True, text=True,
@@ -139,6 +155,9 @@ def _ejecutar_git(argumento: list[str], *, cwd: Path | None = None) -> str:
     except subprocess.TimeoutExpired as exc:
         raise RepositorioCodigoError("La descarga del repositorio superó el tiempo permitido.") from exc
     if resultado.returncode != 0:
+        salida = (resultado.stderr or "").casefold()
+        if mensaje_sin_acceso and any(marca in salida for marca in _SIN_ACCESO) and "remote branch" not in salida:
+            raise RepositorioSinAccesoError(mensaje_sin_acceso)
         raise RepositorioCodigoError("git no pudo descargar el repositorio (revise URL, rama y visibilidad).")
     return resultado.stdout.strip()
 
@@ -197,13 +216,21 @@ def sincronizar(
     destino.parent.mkdir(parents=True, exist_ok=True)
     if destino.is_symlink():
         raise RepositorioCodigoError("La carpeta del repositorio no puede ser un enlace simbólico.")
+    from agentes.conocimiento.credencial_repositorio import (
+        CredencialRepositorioError, credencial_para, entorno_git, mensaje_sin_acceso,
+    )
+
+    try:
+        credencial = credencial_para(url)  # repositorios privados: una credencial por proveedor
+    except CredencialRepositorioError as exc:
+        raise RepositorioSinAccesoError(f"Sin acceso al repositorio: {exc}") from exc
     temporal = Path(tempfile.mkdtemp(prefix=".repositorio_codigo_", dir=root))
     try:
         clon = temporal / "clon"
         _ejecutar_git([
             "-c", "core.symlinks=false", "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never",
             "clone", "--depth", "1", "--single-branch", "--no-tags", "--branch", rama, "--", url, str(clon),
-        ])
+        ], extra=entorno_git(url, credencial), mensaje_sin_acceso=mensaje_sin_acceso(url, credencial))
         commit = _ejecutar_git(["rev-parse", "HEAD"], cwd=clon)
         cantidad = _depurar(clon)
         if cantidad == 0:

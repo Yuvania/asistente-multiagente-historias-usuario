@@ -10,6 +10,7 @@ calcula una vez y solo se recalcula si el texto cambia.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -18,6 +19,8 @@ from sqlalchemy import (
     Column, Index, Integer, MetaData, String, Table, Text, UniqueConstraint, delete, func, insert, select, update,
 )
 from sqlalchemy.dialects import mysql
+
+logger = logging.getLogger(__name__)
 
 ESTADO_SISTEMA_ACTIVO = "activo"  # aparece al crear una HU
 
@@ -45,6 +48,9 @@ sistema = Table(
     Column("estado", String(20), nullable=False),  # activo
     Column("commit_codigo", String(40)),
     Column("revisado_en", String(40)),  # última lectura del código
+    # Por qué no se pudo leer el código la última vez (por ejemplo, repositorio privado sin credencial).
+    # Vacío si se leyó bien. Lo ve la persona en Sistemas y aparece como alerta en Observabilidad.
+    Column("aviso_codigo", String(300)),
     Column("publicado_en", String(40)),
     Column("publicado_por", String(120)),
     Column("creado_por", String(120)),
@@ -82,6 +88,8 @@ vector_texto = Table(
     Column("actualizado_en", String(40), nullable=False),
 )
 
+_COLUMNA_NUEVA_SISTEMA = ("aviso_codigo",)
+
 _S = sistema.c
 _F = fuente_sistema.c
 _V = vector_texto.c
@@ -97,7 +105,23 @@ class RepositorioSistema:
         self.motor = motor
         if preparar:
             _metadata.create_all(motor)
+            self._agregar_columna_nueva()
             self._pasar_al_flujo_sin_aprobacion()
+
+    def _agregar_columna_nueva(self) -> None:
+        """create_all no altera tablas existentes: agrega las columnas nuevas a las bases anteriores."""
+        from sqlalchemy import inspect, text
+
+        from agentes.analista.memory.sqlserver import agregar_columna_sql
+
+        existentes = {columna["name"] for columna in inspect(self.motor).get_columns("sistema")}
+        for nombre in _COLUMNA_NUEVA_SISTEMA:
+            if nombre in existentes:
+                continue
+            tipo = sistema.c[nombre].type.compile(dialect=self.motor.dialect)
+            with self.motor.begin() as conexion:
+                conexion.execute(text(agregar_columna_sql(self.motor.dialect, "sistema", nombre, tipo)))
+            logger.info("columna_agregada", extra={"event": "columna_agregada", "tabla": "sistema", "columna": nombre})
 
     def _pasar_al_flujo_sin_aprobacion(self) -> None:
         """Bases del flujo anterior: lo pendiente o aprobado queda vigente, lo descartado queda eliminado y todo

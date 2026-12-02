@@ -140,7 +140,10 @@ Se cambian en el panel de Render (**Environment**); al guardar, Render reinicia 
 | `DATABASE_URL` | Sí en Render | Cadena de conexión de Azure SQL Database o de TiDB Cloud Starter. Sin ella se usa un SQLite local que **se pierde** en cada despliegue. |
 | `DATABASE_SSL` | No | Con `0` desactiva TLS hacia la base (solo para una base local). |
 | `ANALISTA_REPO_DB` | No | Ruta del SQLite local cuando no hay `DATABASE_URL` (desarrollo). |
-| `SISTEMA_REVISION_DIAS` | No | Cada cuántos días se revisa solo el código de todos los sistemas (15; admite decimales, por ejemplo 0.5). Al crear un sistema su código se lee de inmediato. El repositorio de cada sistema se registra en Mantenimiento › Sistemas (https, público, **sin credenciales en la URL**); ya no hay un repositorio fijo. |
+| `SISTEMA_REVISION_DIAS` | No | Cada cuántos días se revisa solo el código de todos los sistemas (15; admite decimales, por ejemplo 0.5). Al crear un sistema su código se lee de inmediato. El repositorio de cada sistema se registra en Mantenimiento › Sistemas (https, **sin credenciales en la URL**); ya no hay un repositorio fijo. |
+| `REPOSITORIO_AZURE_DEVOPS_CON_ENTRA` | No | `true`: los repositorios privados de Azure DevOps se leen con la identidad de la aplicación en Entra ID (las mismas `ENTRA_*`). Ver [docs/repositorios-privados.md](docs/repositorios-privados.md). |
+| `REPOSITORIO_TOKEN_AZURE_DEVOPS` | No | PAT de Azure DevOps con **Code (Read)** para repositorios privados (si no se usa Entra ID). |
+| `REPOSITORIO_TOKEN_GITHUB` | No | Token *fine-grained* de GitHub con **Contents: Read-only** para repositorios privados. |
 | `ANALISTA_MCP_TRANSPORTE` | No | `memoria` (recomendado en Render) o `stdio` (cada servidor MCP en su propio proceso). |
 | `ANALISTA_TURN_TIMEOUT_SECONDS` | No | Tiempo máximo por agente, en segundos (90 por defecto; 300 en `render.yaml`, el máximo). |
 | `ANALISTA_UMBRAL_SIMILITUD_VACIO` | No | Similitud (0 a 1, `0.9` por defecto) a partir de la cual un vacío se considera el mismo tema que una pregunta ya respondida. |

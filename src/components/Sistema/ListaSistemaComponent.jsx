@@ -12,6 +12,7 @@ import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { Permitido } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { sistemasApi } from '../../services/sistemasApi';
+import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { textoFuente } from '../../utils/formatoSistema';
 import { fechaCorta, normalizarTexto } from '../../utils/paginacionHistoria';
 
@@ -60,7 +61,13 @@ export const ListaSistemaComponent = () => {
       ),
     },
     { titulo: 'Sistema', clave: 'nombre' },
-    { titulo: 'Fuentes', render: (item) => textoFuente(item.resumen) },
+    {
+      titulo: 'Fuentes',
+      // Si no se pudo leer el código (por ejemplo, repositorio privado sin credencial), se ve aquí mismo.
+      render: (item) => (item.aviso_codigo
+        ? <InsigniaComponent variant="pendiente">Sin acceso al código</InsigniaComponent>
+        : textoFuente(item.resumen)),
+    },
     { titulo: 'Fecha de creación', className: 'tabla-paginada__fecha', render: (item) => fechaCorta(item.creado_en) },
   ];
 

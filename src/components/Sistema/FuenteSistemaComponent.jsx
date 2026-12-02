@@ -180,6 +180,12 @@ export const FuenteSistemaComponent = () => {
       {aviso?.aviso && <AlertaComponent type="warning" title="Lectura del código">{aviso.aviso}</AlertaComponent>}
       {aviso && !aviso.aviso && <AlertaComponent type="info" title="Código leído">{textoRevision(aviso)}</AlertaComponent>}
       {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
+      {sistema.aviso_codigo && !aviso?.aviso && (
+        <AlertaComponent type="warning" title="No se pudo leer el código">
+          {sistema.aviso_codigo} Mientras tanto, el Asesor Técnico no revisa el impacto en el código y el glosario y las
+          {' '}reglas no se actualizan. Se vuelve a intentar solo en la próxima revisión automática.
+        </AlertaComponent>
+      )}
 
       <section className="card detalle-datos" aria-labelledby="sistema-datos-titulo">
         <h2 id="sistema-datos-titulo" className="detalle-datos__titulo">Datos generales</h2>

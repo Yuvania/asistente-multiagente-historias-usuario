@@ -85,6 +85,14 @@ def revision_pendiente(revisado_en: Any, ahora_: datetime | None = None) -> bool
     return fecha is None or (ahora_ or datetime.now(UTC)) - fecha >= timedelta(days=revision_dia())
 
 
+def _aviso_de(exc: Exception) -> str:
+    """Lo que ve la persona cuando no se pudo leer el código (mensaje seguro, sin URL ni salida de git)."""
+    if isinstance(exc, RepositorioCodigoError):
+        texto = str(exc)
+        return texto if texto.startswith("Sin acceso") else f"No se pudo leer el código: {texto}"
+    return "No se pudo leer el código del sistema."
+
+
 class SistemaError(Exception):
     """Una regla de los sistemas no se cumple. El mensaje es para la persona usuaria."""
 
@@ -178,12 +186,12 @@ class SistemaService:
             lista_propuesta = proponer_fuente(raiz)
         except (RepositorioCodigoError, OSError) as exc:
             logger.warning("sistema_codigo_no_leido", extra={"event": "sistema_codigo_no_leido", "error": type(exc).__name__})
-            aviso = f"No se pudo leer el código: {exc}" if isinstance(exc, RepositorioCodigoError) else \
-                "No se pudo leer el código del sistema."
+            aviso = _aviso_de(exc)
+            self.repositorio.actualizar_sistema(sistema_id, aviso_codigo=aviso[:300])
             return {**self.obtener(sistema_id), "revision": {"nuevas": 0, "actualizadas": 0, "quitadas": 0, "aviso": aviso}}
         nuevas, actualizadas, quitadas = self._fusionar(sistema_id, lista_propuesta)
         self.repositorio.actualizar_sistema(sistema_id, commit_codigo=(commit or None) and commit[:40],
-                                            revisado_en=ahora())
+                                            revisado_en=ahora(), aviso_codigo=None)
         if not lista_propuesta:
             aviso = "El código no tiene constantes, tipos ni módulos para generar fuentes. Revise la rama o el repositorio."
         return {**self.obtener(sistema_id), "revision": {
@@ -215,15 +223,18 @@ class SistemaService:
             except (RepositorioCodigoError, OSError) as exc:
                 logger.warning("codigo_sistema_no_descargado", extra={
                     "event": "codigo_sistema_no_descargado", "sistema_id": sistema_id, "error": type(exc).__name__})
+                self.repositorio.actualizar_sistema(sistema_id, aviso_codigo=_aviso_de(exc)[:300])
                 return CODIGO_NO_DISPONIBLE
             estado = CODIGO_DESCARGADO
+            if item.get("aviso_codigo"):
+                self.repositorio.actualizar_sistema(sistema_id, aviso_codigo=None)  # ya se pudo leer
             if toca_revisar:
                 lista_propuesta = proponer_fuente(raiz)
                 nuevas = actualizadas = quitadas = 0
                 if lista_propuesta:
                     nuevas, actualizadas, quitadas = self._fusionar(sistema_id, lista_propuesta)
                 self.repositorio.actualizar_sistema(sistema_id, commit_codigo=(commit or None) and commit[:40],
-                                                    revisado_en=ahora())
+                                                    revisado_en=ahora(), aviso_codigo=None)
                 estado = CODIGO_REGENERADO
                 logger.info("fuentes_sistema_revisadas", extra={
                     "event": "fuentes_sistema_revisadas", "sistema_id": sistema_id, "nuevas": nuevas,
@@ -268,6 +279,11 @@ class SistemaService:
     def _candado_de(self, sistema_id: str) -> threading.Lock:
         with self._candado_general:
             return self._candado.setdefault(sistema_id, threading.Lock())
+
+    def sistema_sin_codigo(self) -> list[dict[str, Any]]:
+        """Los sistemas cuyo código no se pudo leer la última vez, con el motivo (para Observabilidad)."""
+        return [{"nombre": item["nombre"], "aviso": item["aviso_codigo"]}
+                for item in self.repositorio.listar_sistema() if item.get("aviso_codigo")]
 
     # --- HU aprobadas antes de guardar su sistema ---------------------------------------------------
     def completar_sistema_de_hu(self, repositorio_hu: Any) -> int:

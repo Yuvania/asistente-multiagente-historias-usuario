@@ -54,7 +54,9 @@ export function validarRepositorio(url) {
     return 'Escriba una dirección completa, por ejemplo https://dev.azure.com/organizacion/proyecto/_git/sistema.';
   }
   if (partes.protocol !== 'https:') return 'El repositorio debe indicarse con una dirección https.';
-  if (partes.username || partes.password) return 'La dirección no debe incluir usuario ni clave.';
+  // «https://organizacion@dev.azure.com/...» (como lo copia Azure DevOps) se acepta: el servidor quita el usuario.
+  // Una clave nunca: el acceso a un repositorio privado lo da la credencial del proveedor, no la dirección.
+  if (partes.password) return 'La dirección no debe incluir una clave.';
   if (partes.search || partes.hash) return 'La dirección no debe incluir parámetros.';
   return '';
 }

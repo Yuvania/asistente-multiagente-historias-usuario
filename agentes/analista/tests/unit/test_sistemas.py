@@ -339,3 +339,33 @@ def test_la_revision_es_automatica_cada_15_dias_para_todos_los_sistemas(entorno,
     servicio.repositorio.actualizar_sistema(detalle["id"], revisado_en=hace_16_dias)
     assert servicio.asegurar_codigo(detalle["id"]) == "no_disponible"  # sin código, la HU sigue
     assert servicio.asegurar_codigo("no-existe") == "no_disponible"
+
+
+def test_un_repositorio_sin_acceso_queda_avisado_en_sistemas_y_en_observabilidad(entorno):
+    from agentes.conocimiento.repositorio_codigo import RepositorioSinAccesoError
+    from agentes.metricas.observabilidad_service import ObservabilidadService
+
+    servicio, _raiz, estado, _ = entorno
+    original = servicio._sincronizador
+
+    def sin_acceso(*_args):
+        raise RepositorioSinAccesoError("Sin acceso al repositorio: parece privado y falta la credencial de Azure DevOps.")
+
+    servicio._sincronizador = sin_acceso
+    detalle = servicio.registrar({"nombre": "Restaurante",
+                                  "repositorio_url": "https://org@dev.azure.com/org/proyecto/_git/restaurante"}, None)
+    assert detalle["repositorio_url"] == "https://dev.azure.com/org/proyecto/_git/restaurante"  # sin el usuario
+    assert detalle["aviso_codigo"] == "Sin acceso al repositorio: parece privado y falta la credencial de Azure DevOps."
+    assert detalle["revision"]["aviso"] == detalle["aviso_codigo"]
+    assert servicio.sistema_sin_codigo() == [{"nombre": "Restaurante", "aviso": detalle["aviso_codigo"]}]
+
+    alerta = ObservabilidadService(None, None, sistema_sin_codigo=servicio.sistema_sin_codigo)._alerta_codigo()
+    assert alerta[0]["titulo"] == "1 sistema(s) sin acceso a su código"
+    assert "Restaurante" in alerta[0]["detalle"]
+
+    # Con la credencial ya configurada, la siguiente revisión lo lee y el aviso desaparece solo.
+    servicio._sincronizador = original
+    servicio.repositorio.actualizar_sistema(detalle["id"], revisado_en=None)
+    assert servicio.asegurar_codigo(detalle["id"]) == "regenerado"
+    assert servicio.obtener(detalle["id"])["aviso_codigo"] is None
+    assert servicio.sistema_sin_codigo() == []

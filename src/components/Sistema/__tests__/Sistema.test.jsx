@@ -118,6 +118,22 @@ describe('Mantenimiento › Sistemas', () => {
     expect(await within(dialogo).findByText(/Ya existe «Estudiante»/)).toBeInTheDocument();
   });
 
+  it('avisa cuando no hay acceso al código (repositorio privado sin credencial)', async () => {
+    const aviso = 'Sin acceso al repositorio: parece privado y falta la credencial de Azure DevOps.';
+    vi.mocked(sistemasApi.listar).mockResolvedValueOnce({ sistemas: [{ ...SISTEMA, aviso_codigo: aviso }] });
+    conRutas('/mantenimiento/sistemas');
+    const fila = (await screen.findByText('Matrícula Demo')).closest('tr');
+    expect(within(fila).getByText('Sin acceso al código')).toBeInTheDocument();
+  });
+
+  it('el detalle explica el aviso de acceso al código', async () => {
+    const aviso = 'Sin acceso al repositorio: parece privado y falta la credencial de Azure DevOps.';
+    vi.mocked(sistemasApi.obtener).mockResolvedValue({ ...conFuente(), aviso_codigo: aviso });
+    conRutas(`/mantenimiento/sistemas/${SISTEMA.id}`);
+    expect(await screen.findByText('No se pudo leer el código')).toBeInTheDocument();
+    expect(screen.getByText(/falta la credencial de Azure DevOps/)).toBeInTheDocument();
+  });
+
   it('no tiene botón para revisar el código: muestra la revisión automática', async () => {
     vi.mocked(sistemasApi.obtener).mockResolvedValue({
       ...conFuente(), revisado_en: '2026-12-02T10:00:00+00:00', proxima_revision: '2026-12-17T10:00:00+00:00', revision_dia: 15,

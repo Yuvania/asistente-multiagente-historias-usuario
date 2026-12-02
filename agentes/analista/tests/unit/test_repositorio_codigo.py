@@ -16,6 +16,7 @@ from agentes.conocimiento.repositorio_codigo import (
     origen_repositorio,
     raiz_codigo_relativa,
     sincronizar,
+    validar_url,
 )
 from agentes.conocimiento.sources import AuthorizedSourceLoader
 
@@ -32,8 +33,9 @@ def _git_simulado(monkeypatch, origen: Path, *, falla: bool = False):
     """Simula git: el «clon» copia una carpeta e incluye archivos que deben depurarse."""
     llamada = []
 
-    def ejecutar(argumento, *, cwd=None):
+    def ejecutar(argumento, *, cwd=None, extra=None, mensaje_sin_acceso=None):
         llamada.append(argumento)
+        ejecutar.extra = extra
         if falla:
             raise RepositorioCodigoError("git no pudo descargar el repositorio (revise URL, rama y visibilidad).")
         if "clone" in argumento:
@@ -136,3 +138,86 @@ def test_loader_skips_empty_code_files_instead_of_failing(tmp_path):
 
     assert registro
     assert all(not item.source_ref.endswith("vacio.py") for item in registro)
+
+
+# --- Repositorios privados: una credencial por proveedor, nunca en la URL -----------------------------------
+def test_la_url_de_azure_devops_con_usuario_se_limpia_pero_con_clave_se_rechaza():
+    assert validar_url("https://org@dev.azure.com/org/proyecto/_git/restaurante") == \
+        "https://dev.azure.com/org/proyecto/_git/restaurante"
+    with pytest.raises(RepositorioCodigoError):
+        validar_url("https://org:pat@dev.azure.com/org/proyecto/_git/restaurante")
+
+
+def test_la_credencial_se_elige_por_proveedor_y_va_en_un_encabezado(monkeypatch):
+    import base64
+
+    from agentes.conocimiento.credencial_repositorio import credencial_para, entorno_git, estado_credencial
+
+    for variable in ("REPOSITORIO_TOKEN_AZURE_DEVOPS", "REPOSITORIO_TOKEN_GITHUB", "REPOSITORIO_AZURE_DEVOPS_CON_ENTRA"):
+        monkeypatch.delenv(variable, raising=False)
+    devops = "https://dev.azure.com/org/proyecto/_git/restaurante"
+    assert credencial_para(devops) is None and entorno_git(devops, None) == {}  # público: nada
+
+    monkeypatch.setenv("REPOSITORIO_TOKEN_AZURE_DEVOPS", "pat-secreto")
+    monkeypatch.setenv("REPOSITORIO_TOKEN_GITHUB", "gh-secreto")
+    credencial = credencial_para(devops)
+    entorno = entorno_git(devops, credencial)
+    assert entorno["GIT_CONFIG_KEY_0"] == "http.https://dev.azure.com/.extraHeader"  # solo ese dominio
+    assert entorno["GIT_CONFIG_VALUE_0"] == "Authorization: Basic " + base64.b64encode(b":pat-secreto").decode()
+    github = credencial_para("https://github.com/org/x.git")
+    assert github.encabezado == "Authorization: Basic " + base64.b64encode(b"x-access-token:gh-secreto").decode()
+    assert credencial_para("https://gitlab.com/org/x.git") is None
+    assert estado_credencial() == {"azure_devops": "token", "github": "token"}  # sin revelar el valor
+
+
+def test_azure_devops_con_la_identidad_de_entra_id(monkeypatch):
+    import sys
+    import types
+
+    from agentes.conocimiento.credencial_repositorio import ALCANCE_AZURE_DEVOPS, credencial_para
+
+    alcance = []
+
+    class Cliente:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def acquire_token_for_client(self, scopes):
+            alcance.extend(scopes)
+            return {"access_token": "token-entra"}
+
+    monkeypatch.setitem(sys.modules, "msal", types.SimpleNamespace(ConfidentialClientApplication=Cliente))
+    monkeypatch.setenv("REPOSITORIO_AZURE_DEVOPS_CON_ENTRA", "true")
+    for variable in ("ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "ENTRA_CLIENT_SECRET"):
+        monkeypatch.setenv(variable, "x")
+    credencial = credencial_para("https://dev.azure.com/org/proyecto/_git/restaurante")
+    assert credencial.origen == "entra" and credencial.encabezado == "Authorization: Bearer token-entra"
+    assert alcance == [ALCANCE_AZURE_DEVOPS]
+
+
+def test_un_repositorio_privado_sin_credencial_da_un_aviso_claro_sin_la_url(tmp_path, monkeypatch):
+    import subprocess
+
+    from agentes.conocimiento import repositorio_codigo
+
+    monkeypatch.delenv("REPOSITORIO_TOKEN_AZURE_DEVOPS", raising=False)
+    monkeypatch.delenv("REPOSITORIO_AZURE_DEVOPS_CON_ENTRA", raising=False)
+    recibido = {}
+
+    def correr(argumento, **kwargs):
+        recibido.update(kwargs["env"])
+        return subprocess.CompletedProcess(argumento, 128, "", "fatal: Authentication failed for 'https://dev.azure.com/org/'")
+
+    monkeypatch.setattr(repositorio_codigo.subprocess, "run", correr)
+    raiz = _proyecto(tmp_path)
+    with pytest.raises(repositorio_codigo.RepositorioSinAccesoError) as error:
+        sincronizar("https://dev.azure.com/org/proyecto/_git/restaurante", "main", project_root=raiz)
+    assert str(error.value) == "Sin acceso al repositorio: parece privado y falta la credencial de Azure DevOps."
+    assert "dev.azure.com" not in str(error.value)
+    assert "GIT_CONFIG_VALUE_0" not in recibido  # sin credencial no se envía encabezado
+
+    monkeypatch.setenv("REPOSITORIO_TOKEN_AZURE_DEVOPS", "pat-secreto")
+    with pytest.raises(repositorio_codigo.RepositorioSinAccesoError) as error:
+        sincronizar("https://dev.azure.com/org/proyecto/_git/restaurante", "main", project_root=raiz)
+    assert "no tiene permiso de lectura o venció" in str(error.value)
+    assert recibido["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")

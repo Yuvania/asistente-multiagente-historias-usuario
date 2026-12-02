@@ -147,7 +147,8 @@ async def lifespan(app: FastAPI):
     app.state.presupuesto = PresupuestoService(repositorio_consumo)
     agregar_guardian(app.state.presupuesto)
     # Observabilidad: latencia por paso, alertas y estado de cada traza (pantalla aparte del consumo).
-    app.state.observabilidad = ObservabilidadService(repositorio_consumo, app.state.presupuesto)
+    app.state.observabilidad = ObservabilidadService(
+        repositorio_consumo, app.state.presupuesto, sistema_sin_codigo=app.state.sistemas.sistema_sin_codigo)
     # Carga del conocimiento común (estándares, checklist, lecciones) en Azure AI Search, en segundo plano.
     app.state.sincronizador = SincronizadorConocimiento(repositorio=app.state.repositorio)
     app.state.repositorio.al_cambiar_conocimiento = app.state.sincronizador.programar_repositorio

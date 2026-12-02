@@ -100,6 +100,15 @@ services:
       # tantos días, para todos los sistemas. Menos días = revisiones más seguidas (admite decimales).
       - key: SISTEMA_REVISION_DIAS
         value: "15"
+      # Repositorios privados: una credencial de solo lectura por proveedor (nunca en la URL ni por sistema).
+      # Azure DevOps: la identidad de la aplicación en Entra ID (true) o un PAT con «Code (Read)».
+      - key: REPOSITORIO_AZURE_DEVOPS_CON_ENTRA
+        value: "false"
+      - key: REPOSITORIO_TOKEN_AZURE_DEVOPS
+        sync: false
+      # GitHub: token fine-grained con «Contents: Read-only» solo sobre los repositorios necesarios.
+      - key: REPOSITORIO_TOKEN_GITHUB
+        sync: false
       # Pestaña Pruebas: token fine-grained de GitHub con «Actions: Read and write» solo sobre este repositorio.
       # El repositorio y la rama salen de Render; para cambiar de repositorio se cambia solo el token.
       - key: GITHUB_PRUEBAS_TOKEN

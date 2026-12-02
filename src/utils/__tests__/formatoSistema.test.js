@@ -29,7 +29,8 @@ describe('formato de la pantalla Sistemas', () => {
   it('valida el repositorio como el servidor: https, sin clave ni parámetros', () => {
     expect(validarRepositorio('https://dev.azure.com/org/proyecto/_git/sistema')).toBe('');
     expect(validarRepositorio('http://github.com/org/x.git')).toMatch(/https/);
-    expect(validarRepositorio('https://usuario:clave@github.com/org/x.git')).toMatch(/usuario ni clave/);
+    expect(validarRepositorio('https://usuario:clave@github.com/org/x.git')).toMatch(/una clave/);
+    expect(validarRepositorio('https://org@dev.azure.com/org/proyecto/_git/restaurante')).toBe('');
     expect(validarRepositorio('https://github.com/org/x.git?token=1')).toMatch(/parámetros/);
     expect(validarRepositorio('')).toMatch(/Indique/);
   });

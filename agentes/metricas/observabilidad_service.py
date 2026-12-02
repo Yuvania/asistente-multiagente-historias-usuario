@@ -13,17 +13,22 @@ Umbrales de alerta aprobados (``UMBRAL``):
 5. Llamadas con costo estimado o sin precio (el costo no es exacto).
 6. El tope de gasto: el mes pasó el 80 % (o el 100 %) o una historia se detuvo por su tope.
 7. Baja confianza: un agente declaró una confianza menor a su umbral (escalado a una persona).
+8. Un sistema cuyo código no se pudo leer en la última revisión (por ejemplo, repositorio privado sin credencial).
 """
 from __future__ import annotations
 
+import logging
 import math
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from collections.abc import Callable
 from typing import Any
 
 from agentes.metricas.metricas_service import LISTA_PERIODO, NOMBRE_AGENTE, PeriodoInvalidoError
 from agentes.metricas.presupuesto_service import PROPORCION_ADVERTENCIA, PresupuestoService
 from agentes.metricas.repositorio_consumo import RepositorioConsumo, desde_dias
+
+logger = logging.getLogger(__name__)
 
 UMBRAL = {
     "costo_multiplo": 2.0,
@@ -90,9 +95,12 @@ def _nombre(agente: str) -> str:
 
 
 class ObservabilidadService:
-    def __init__(self, repositorio: RepositorioConsumo, presupuesto: PresupuestoService) -> None:
+    def __init__(self, repositorio: RepositorioConsumo, presupuesto: PresupuestoService,
+                 sistema_sin_codigo: Callable[[], list[dict[str, Any]]] | None = None) -> None:
         self.repositorio = repositorio
         self.presupuesto = presupuesto
+        # Sistemas cuyo código no se pudo leer (nombre y motivo); lo da la pantalla Sistemas.
+        self._sistema_sin_codigo = sistema_sin_codigo
 
     @staticmethod
     def _desde(periodo: str) -> str | None:
@@ -116,7 +124,7 @@ class ObservabilidadService:
             "umbral": UMBRAL,
             "presupuesto": presupuesto,
             "alerta": [*self._alertas(lista_turno, turno_periodo, costo_flujo, presupuesto, desde),
-                       *self._alerta_confianza(lista_confianza, costo_flujo)],
+                       *self._alerta_confianza(lista_confianza, costo_flujo), *self._alerta_codigo()],
             # Un paso que no corrió porque se alcanzó el tope no es lentitud ni fallo del agente.
             "latencia_agente": self._latencia_agente([t for t in turno_periodo if not _es_tope(t)]),
             "latencia_herramienta": self._latencia_herramienta(lista_herramienta),
@@ -230,6 +238,22 @@ class ObservabilidadService:
                           "titulo": f"{inexacto} llamada(s) con costo estimado o sin precio",
                           "detalle": "Falta el precio del modelo en MODELO_PRECIO_USD; el tope de gasto puede quedarse corto. Los tokens sí son exactos."})
         return sorted(lista, key=lambda alerta: alerta["nivel"] != NIVEL_CRITICA)
+
+    # --- Código de los sistemas --------------------------------------------------------------------
+    def _alerta_codigo(self) -> list[dict[str, Any]]:
+        if self._sistema_sin_codigo is None:
+            return []
+        try:
+            lista = self._sistema_sin_codigo()
+        except Exception:  # La alerta es informativa: si no se puede leer, el panel se muestra igual.
+            logger.warning("alerta_codigo_no_calculada", extra={"event": "alerta_codigo_no_calculada"})
+            return []
+        if not lista:
+            return []
+        detalle = " ".join(f"{item['nombre']}: {item['aviso']}" for item in lista[:3])
+        return [{"id": "codigo_sistema", "nivel": NIVEL_ADVERTENCIA,
+                 "titulo": f"{len(lista)} sistema(s) sin acceso a su código",
+                 "detalle": f"{detalle} Sin código el Asesor Técnico no revisa el impacto y el glosario y las reglas no se actualizan."}]
 
     # --- Escalado por baja confianza -----------------------------------------------------------------
     def _alerta_confianza(self, lista: list[dict[str, Any]], costo_flujo: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
