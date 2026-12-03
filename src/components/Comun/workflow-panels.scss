@@ -63,3 +63,6 @@
   font-size: 0.875rem;
   color: var(--color-text-secondary);
 }
+
+// Botones dentro del aviso de la solicitud de cambio en curso.
+.solicitud-cambio__acciones { display: flex; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; }

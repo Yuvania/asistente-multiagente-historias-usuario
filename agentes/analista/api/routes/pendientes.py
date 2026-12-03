@@ -44,7 +44,8 @@ def listar_pendiente(request: Request, usuario: Annotated[dict[str, Any], Depend
         if regla and any(codigo in usuario["acciones"] for codigo in regla[0]):
             por_decidir.append({
                 "tipo": regla[1], "workflow_id": flujo["id"], "titulo": flujo.get("titulo") or "Sin título",
-                "modo": flujo.get("modo"), "creado_por": flujo.get("creado_por"),
+                "modo": flujo.get("modo"), "etapa": flujo.get("etapa"), "historia_id": flujo.get("historia_id"),
+                "creado_por": flujo.get("creado_por"),
                 "actualizado_en": flujo.get("actualizado_en"),
             })
     repositorio = _repositorio(request)

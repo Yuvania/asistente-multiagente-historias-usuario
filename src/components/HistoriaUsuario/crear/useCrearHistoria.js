@@ -28,8 +28,9 @@ export function useCrearHistoria() {
   const flujoRetomado = new URLSearchParams(ubicacion.search).get('flujo');
   const prefill = ubicacion.state?.prefill;
   const reanalizarId = ubicacion.state?.reanalizarId;
-  // Revisión: el cambio de alcance se analiza sobre la misma HU (mismo código), no como una HU nueva.
-  const revisionDeId = ubicacion.state?.revisionDeId;
+  // Revisión: el cambio de alcance se analiza sobre la misma HU (mismo código), no como una HU nueva. Al retomarla
+  // otro día llega en la dirección (?flujo=<id>&revision=<HU aprobada>).
+  const revisionDeId = ubicacion.state?.revisionDeId ?? new URLSearchParams(ubicacion.search).get('revision');
   const [historiaOrigen] = useState(() => (revisionDeId ? getStoryById(revisionDeId) : null));
   // Borrador automático: solo para una historia nueva (no al reanalizar o prellenar).
   const [borrador] = useState(() => (prefill || reanalizarId || workflowFromChange || flujoRetomado ? null : leerBorrador()));
@@ -692,7 +693,9 @@ export function useCrearHistoria() {
     };
     // Revisión: la misma HU pasa a la revisión siguiente y la anterior queda en su historial.
     const saved = historiaOrigen
-      ? updateStory(historiaOrigen.id, aplicarRevision(historiaOrigen, datosAprobados, prefill?.motivoRevision)) ?? historiaOrigen
+      ? updateStory(historiaOrigen.id, aplicarRevision(
+        historiaOrigen, datosAprobados, prefill?.motivoRevision ?? workflowResponse?.change_request,
+      )) ?? historiaOrigen
       : addStory({ ...datosAprobados, id });
     if (reanalizarId) deleteStory(reanalizarId);
     borrarBorrador();

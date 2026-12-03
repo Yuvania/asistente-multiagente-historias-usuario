@@ -210,6 +210,7 @@ class WorkflowResumen(BaseModel):
     espera: str | None = None
     creado_en: str
     actualizado_en: str
+    historia_id: str | None = None  # HU aprobada, en una solicitud de cambio
 
 
 class BorradorRespuestas(BaseModel):

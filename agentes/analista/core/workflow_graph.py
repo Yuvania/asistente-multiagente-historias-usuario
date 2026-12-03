@@ -242,6 +242,7 @@ def _public_snapshot(state: Mapping[str, Any]) -> WorkflowSnapshot:
         "technical_assessment", "impact_decisions", "completion_reason",
         "po_decision", "persistence_result",
         "change_recommendation", "change_decision", "change_persistence_result",
+        "change_request", "approved_story_id",
     }
     return WorkflowSnapshot.model_validate({key: value for key, value in state.items() if key in allowed})
 
@@ -1360,6 +1361,8 @@ class WorkflowRuntime:
                 "espera": pendiente["payload"].get("kind") if pendiente else None,
                 "formulario": meta.get("formulario") or {}, "punto_control": punto,
                 "sistema_id": values.get("sistema_id") or meta.get("sistema_id"),
+                # En una solicitud de cambio, la HU aprobada: desde ella se retoma la solicitud.
+                "historia_id": values.get("approved_story_id"),
             })
         except Exception as exc:
             logger.warning("No se pudo guardar el flujo %s: %s", workflow_id, type(exc).__name__)
@@ -1420,6 +1423,7 @@ class WorkflowRuntime:
             "creado_por": meta.get("creado_por"), "creado_por_usuario": meta.get("creado_por_usuario"),
             "estado": "trabajando", "etapa": str(valores.get("current_stage", "analista")), "espera": None,
             "creado_en": meta.get("creado_en") or ahora, "actualizado_en": ahora,
+            "historia_id": valores.get("approved_story_id"),
         }
 
     def listar(self) -> list[dict[str, Any]]:

@@ -9,7 +9,13 @@ import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { SelectorComponent } from '../Comun/SelectorComponent';
 import { AreaTextoComponent } from '../Comun/AreaTextoComponent';
 import { repositorioApi, repositorioErrorMessage } from '../../services/repositorioApi';
-import { getWorkflow, resumeWorkflow, startWorkflow, WorkflowApiError } from '../../services/workflowApi';
+import {
+  deleteWorkflow, getWorkflow, listWorkflows, resumeWorkflow, startWorkflow, WorkflowApiError,
+} from '../../services/workflowApi';
+import { useConfirmacion } from '../Comun/ConfirmacionComponent';
+import { useSesion } from '../Sesion/SesionContext';
+import { ACCION } from '../../config/acciones';
+import { rutaRetomar } from '../../utils/flujoRetomar';
 import { construirRevision } from '../../utils/revisiones';
 import { rotuloCategoria } from '../../data/rotulosPregunta';
 import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
@@ -27,11 +33,21 @@ export const ROOT_CAUSES = [
 const CLASIFICACION_ANTERIOR = { aclaracion: 'Aclaración', correccion: 'Corrección de error' };
 const LESSON_LABEL = { propuesta: 'Lección propuesta', aprobada: 'Lección aprobada', rechazada: 'Lección rechazada' };
 
+const ESTADO_TERMINADO = new Set(['completado', 'cancelado']);
+
+// La solicitud de cambio en curso de esta HU (guardada en la base): se retoma al volver, aunque la aplicación se
+// haya reiniciado o detenido.
+export const buscarSolicitudEnCurso = (lista, historiaId) => (lista ?? []).find((flujo) => (
+  flujo.modo === 'post_grooming' && flujo.historia_id === historiaId && !ESTADO_TERMINADO.has(flujo.estado)
+)) ?? null;
+
 const yaAplicada = (story, solicitud) => story.motivoRevision === solicitud
   || (story.revisiones ?? []).some((revision) => revision.motivo === solicitud);
 
 export const SolicitudCambioComponent = ({ story }) => {
   const navigate = useNavigate();
+  const confirmar = useConfirmacion();
+  const { puede } = useSesion();
   const [changes, setChanges] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [submitError, setSubmitError] = useState('');
@@ -46,6 +62,8 @@ export const SolicitudCambioComponent = ({ story }) => {
   const workflowControllerRef = React.useRef(null);
   const submissionRef = React.useRef(false);
   const [sinVacio, setSinVacio] = useState(false);
+  // Solicitud ya aceptada como cambio de alcance y en revisión (nuevo análisis o aprobación): se sigue en el asistente.
+  const [revisionEnCurso, setRevisionEnCurso] = useState(null);
   const [form, setForm] = useState({ solicitud: '', clasificacion: 'aclaracion', causa_raiz: 'Reglas de negocio', pregunta_sugerida: '', terminos: '' });
 
   const loadChanges = useCallback(async () => {
@@ -59,6 +77,53 @@ export const SolicitudCambioComponent = ({ story }) => {
 
   useEffect(() => { void loadChanges(); }, [loadChanges]);
   useEffect(() => () => workflowControllerRef.current?.abort(), []);
+
+  // Al abrir, retoma la solicitud en curso de esta HU, si hay una guardada.
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const enCurso = buscarSolicitudEnCurso(await listWorkflows({ signal: controller.signal }), story.id);
+        if (!enCurso) return;
+        const ruta = rutaRetomar(enCurso);
+        if (!ruta.endsWith('/solicitar-cambio')) {
+          setRevisionEnCurso({ ...enCurso, ruta });
+          return;
+        }
+        const snapshot = await getWorkflow(enCurso.workflow_id, { signal: controller.signal });
+        setWorkflowSnapshot(snapshot);
+      } catch (cause) {
+        if (cause?.name === 'AbortError') return;
+        // Retomar es una ayuda: si falla, la persona puede iniciar una solicitud nueva.
+        console.warn('No se pudo retomar la solicitud de cambio en curso:', cause?.message ?? cause);
+      }
+    })();
+    return () => controller.abort();
+  }, [story.id]);
+
+  // Iniciar otra solicitud: la que está en curso se descarta (si la persona puede) para que no quede a medias.
+  const iniciarOtra = async () => {
+    const id = workflowSnapshot?.workflow_id;
+    const terminada = ['completed', 'cancelled'].includes(workflowSnapshot?.status);
+    if (id && !terminada && puede(ACCION.HISTORIA_DESCARTAR_EN_PROCESO)) {
+      const acepta = await confirmar({
+        titulo: 'Iniciar otra solicitud',
+        mensaje: 'La solicitud en curso se descarta y se pierde su avance.',
+        textoConfirmar: 'Descartar e iniciar otra',
+        textoCancelar: 'Seguir con esta',
+        peligro: true,
+      });
+      if (!acepta) return;
+      try {
+        await deleteWorkflow(id);
+      } catch (cause) {
+        console.warn('No se pudo descartar la solicitud en curso:', cause?.message ?? cause);
+        setWorkflowError('No se pudo descartar la solicitud en curso. Intente de nuevo.');
+        return;
+      }
+    }
+    setWorkflowSnapshot(null);
+  };
 
   const callWorkflow = async (operation) => {
     if (workflowOperationRef.current) return null;
@@ -189,18 +254,26 @@ export const SolicitudCambioComponent = ({ story }) => {
                 title="Después del grooming — Solicitudes de cambio"
                 subtitle="El Gestor de Cambios clasifica la solicitud con base en la HU aprobada real. Una decisión humana acepta, rechaza o devuelve la recomendación."
               >
+                {revisionEnCurso && (
+                  <AlertaComponent type="info" title="Esta HU tiene una revisión en curso">
+                    La solicitud «{revisionEnCurso.titulo}» se aceptó como cambio de alcance y su revisión no ha terminado.
+                    <div className="solicitud-cambio__acciones">
+                      <BotonComponent variant="primary" onClick={() => navigate(revisionEnCurso.ruta)}>Continuar la revisión</BotonComponent>
+                    </div>
+                  </AlertaComponent>
+                )}
                 {workflowSnapshot ? (
                   <div>
-                    <AlertaComponent type="info" title="Workflow de cambio activo en memoria">
-                      El workflow usa un checkpoint temporal del backend. Si se reinicia el proceso, el checkpoint se pierde; consulte el estado o inicie otro flujo. No se guarda el identificador en localStorage.
-                      {approvedHu && <p>HU aprobada del Repositorio: <strong>{approvedHu.titulo}</strong> ({approvedHu.id})</p>}
-                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+                    <AlertaComponent type="info" title="El avance se guarda automáticamente">
+                      Puede salir y volver a esta HU otro día: la solicitud continúa donde quedó, aunque la aplicación se haya reiniciado.
+                      {approvedHu && <p>HU aprobada: <strong>{approvedHu.titulo}</strong></p>}
+                      <div className="solicitud-cambio__acciones">
                         <BotonComponent variant="secondary" onClick={refreshWorkflow} disabled={workflowBusy}>Consultar estado</BotonComponent>
-                        <BotonComponent variant="secondary" onClick={() => setWorkflowSnapshot(null)} disabled={workflowBusy}>Iniciar solicitud nueva</BotonComponent>
+                        <BotonComponent variant="secondary" onClick={iniciarOtra} disabled={workflowBusy}>Iniciar solicitud nueva</BotonComponent>
                       </div>
                     </AlertaComponent>
 
-                    {workflowError && <AlertaComponent type={workflowErrorStatus === 404 ? 'warning' : 'danger'} title={workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible'}>{workflowError}{workflowErrorStatus === 404 && <p>El checkpoint no se recuperó; inicie un flujo nuevo.</p>}</AlertaComponent>}
+                    {workflowError && <AlertaComponent type={workflowErrorStatus === 404 ? 'warning' : 'danger'} title={workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible'}>{workflowError}{workflowErrorStatus === 404 && <p>La solicitud ya no está disponible; inicie una nueva.</p>}</AlertaComponent>}
                     {workflowSnapshot.results?.change_recommendation && (
                       <div className="workflow-results__card">
                         <h3>Recomendación del Gestor de Cambios: {workflowSnapshot.results.change_recommendation.recommendation}</h3>
@@ -226,9 +299,6 @@ export const SolicitudCambioComponent = ({ story }) => {
                   </div>
                 ) : (
                   <form onSubmit={handleSubmit}>
-                    <AlertaComponent type="info" title="Los workflows no se recuperan automáticamente">
-                      El identificador no se guarda en localStorage y el checkpoint vive en memoria del backend. Si perdió el estado, inicie una solicitud nueva; la interfaz no recupera checkpoints después de un reinicio.
-                    </AlertaComponent>
                     {workflowError && <AlertaComponent type={workflowErrorStatus === 404 ? 'warning' : 'danger'} title={workflowErrorStatus ? `Workflow: HTTP ${workflowErrorStatus}` : 'Workflow no disponible'}>
                       {workflowError}
                       {!manualFallback && <div style={{ marginTop: '0.6rem' }}><BotonComponent type="button" variant="secondary" onClick={() => setManualFallback(true)}>Continuar en modo manual</BotonComponent></div>}

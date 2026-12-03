@@ -582,5 +582,8 @@ class WorkflowSnapshot(BaseModel):
     change_recommendation: ChangeRecommendation | None = None
     change_decision: ChangeDecisionSubmission | None = None
     change_persistence_result: ChangePersistenceResult | None = None
+    # En una solicitud de cambio: lo que se pidió y la HU aprobada (para retomar la revisión otro día).
+    change_request: str | None = None
+    approved_story_id: str | None = None
     completion_reason: str | None = None
 

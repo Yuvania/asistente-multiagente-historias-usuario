@@ -138,6 +138,7 @@ workflow_guardado = Table(
     Column("creado_en", String(40), nullable=False),
     Column("actualizado_en", String(40), nullable=False),
     Column("sistema_id", String(36)),  # sistema registrado de la HU (para el aviso de HU duplicada)
+    Column("historia_id", String(36)),  # HU aprobada de una solicitud de cambio (para retomarla desde esa HU)
     Index("ix_workflow_guardado_estado", "estado"),
 )
 
@@ -207,7 +208,10 @@ def _verificar_esquema(motor) -> None:
 
 
 # Columnas agregadas después de crear la tabla: create_all no altera tablas existentes.
-_COLUMNA_NUEVA = {"hu_aprobada": ("seguimiento", "sistema_id"), "workflow_guardado": ("creado_por_usuario", "sistema_id")}
+_COLUMNA_NUEVA = {
+    "hu_aprobada": ("seguimiento", "sistema_id"),
+    "workflow_guardado": ("creado_por_usuario", "sistema_id", "historia_id"),
+}
 
 
 def _agregar_columnas_nuevas(motor) -> None:
@@ -328,6 +332,8 @@ class RepositorioHU:
         }
         if registro.get("sistema_id"):
             valores["sistema_id"] = str(registro["sistema_id"])[:36]
+        if registro.get("historia_id"):
+            valores["historia_id"] = str(registro["historia_id"])[:36]
         with self.motor.begin() as conexion:
             existe = conexion.execute(
                 select(workflow_guardado.c.id).where(workflow_guardado.c.id == registro["id"])).first()
@@ -353,6 +359,7 @@ class RepositorioHU:
             workflow_guardado.c.id, workflow_guardado.c.modo, workflow_guardado.c.titulo,
             workflow_guardado.c.creado_por, workflow_guardado.c.creado_por_usuario, workflow_guardado.c.estado, workflow_guardado.c.etapa,
             workflow_guardado.c.espera, workflow_guardado.c.creado_en, workflow_guardado.c.actualizado_en,
+            workflow_guardado.c.historia_id,
         ).order_by(workflow_guardado.c.actualizado_en.desc())
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]

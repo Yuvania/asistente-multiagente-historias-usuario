@@ -478,3 +478,26 @@ async def test_scope_change_leads_to_new_analysis_and_waits_for_po_approval():
     assert final.persistence_result.story_id == APPROVED_ID
     assert repository.saved[0]["id"] == APPROVED_ID
 
+
+
+@pytest.mark.asyncio
+async def test_la_solicitud_de_cambio_se_guarda_con_su_hu_y_se_retoma_despues_de_un_reinicio(tmp_path):
+    from agentes.analista.memory.repositorio import RepositorioHU
+
+    guardado = RepositorioHU(tmp_path / "flujos.db")
+    repository = RepositoryDouble()
+
+    async def manager(_state, _repo):
+        return _recommendation("cambio_alcance")
+
+    primero = WorkflowRuntime(repository=repository, change_manager=manager, persistencia=guardado)
+    pausado = await primero.execute(_post_request())
+    [registro] = guardado.listar_workflow()
+    assert (registro["modo"], registro["espera"], registro["historia_id"]) == ("post_grooming", "change_decision", APPROVED_ID)
+
+    # La aplicación se reinicia (o se detiene el contenedor): un runtime nuevo la recupera de la base de datos.
+    segundo = WorkflowRuntime(repository=repository, change_manager=manager, persistencia=guardado)
+    assert segundo.get(pausado.workflow_id).change_recommendation.recommendation.value == "cambio_alcance"
+    final = await segundo.resume(pausado.workflow_id, {"decision": "rechazar"})
+    assert final.status == WorkflowStatus.CANCELLED
+    assert guardado.listar_workflow()[0]["estado"] == "cancelado"

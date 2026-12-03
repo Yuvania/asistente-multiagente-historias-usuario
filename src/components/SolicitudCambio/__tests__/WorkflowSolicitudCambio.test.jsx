@@ -3,13 +3,14 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SolicitudCambioComponent } from '../SolicitudCambioComponent.jsx';
+import { SolicitudCambioComponent, buscarSolicitudEnCurso } from '../SolicitudCambioComponent.jsx';
+import { rutaRetomar } from '../../../utils/flujoRetomar.js';
 import { repositorioApi } from '../../../services/repositorioApi.js';
-import { resumeWorkflow, startWorkflow } from '../../../services/workflowApi.js';
+import { getWorkflow, listWorkflows, resumeWorkflow, startWorkflow } from '../../../services/workflowApi.js';
 
 vi.mock('../../../services/analystApi.js', () => ({ request: vi.fn() }));
 vi.mock('../../../services/workflowApi.js', () => ({
-  startWorkflow: vi.fn(), getWorkflow: vi.fn(), resumeWorkflow: vi.fn(),
+  startWorkflow: vi.fn(), getWorkflow: vi.fn(), resumeWorkflow: vi.fn(), listWorkflows: vi.fn(), deleteWorkflow: vi.fn(),
   WorkflowApiError: class WorkflowApiError extends Error {},
 }));
 vi.mock('../../../services/repositorioApi.js', async (importOriginal) => {
@@ -52,9 +53,48 @@ describe('Gestor de Cambios post_grooming', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     repositorioApi.listChanges.mockResolvedValue([]);
+    listWorkflows.mockResolvedValue([]);
     repositorioApi.listStories.mockResolvedValue([{ id: HU_ID, titulo: 'HU aprobada', aprobada_en: '2026-11-20T12:00:00Z' }]);
   });
   afterEach(() => cleanup());
+
+  it('retoma la solicitud en curso de esta HU al abrir (sigue guardada aunque la aplicación se reinicie)', async () => {
+    listWorkflows.mockResolvedValue([
+      { workflow_id: 'otro', modo: 'post_grooming', historia_id: 'otra-hu', estado: 'esperando', etapa: 'decision_humana' },
+      { workflow_id: pendingDecision.workflow_id, modo: 'post_grooming', historia_id: HU_ID, estado: 'esperando', etapa: 'decision_humana' },
+    ]);
+    getWorkflow.mockResolvedValue(pendingDecision);
+    renderPanel();
+    expect(await screen.findByText(/Recomendación del Gestor de Cambios/)).toBeInTheDocument();
+    expect(getWorkflow).toHaveBeenCalledWith(pendingDecision.workflow_id, expect.anything());
+    expect(screen.getByText('El avance se guarda automáticamente')).toBeInTheDocument();
+    expect(startWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('si la solicitud ya está en revisión, ofrece continuarla en el asistente', async () => {
+    const user = userEvent.setup();
+    listWorkflows.mockResolvedValue([
+      { workflow_id: 'rev-1', modo: 'post_grooming', historia_id: HU_ID, estado: 'esperando', etapa: 'espera_negocio', titulo: 'Nota 75 solo nuevos' },
+    ]);
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Continuar la revisión' }));
+    expect(getWorkflow).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('workflow-review')).toBeInTheDocument();
+  });
+
+  it('busca solo la solicitud sin terminar de la misma HU y la retoma desde su HU', () => {
+    const lista = [
+      { workflow_id: 'a', modo: 'post_grooming', historia_id: HU_ID, estado: 'completado', etapa: 'aplicar_decision' },
+      { workflow_id: 'b', modo: 'pre_grooming', historia_id: null, estado: 'esperando', etapa: 'espera_negocio' },
+      { workflow_id: 'c', modo: 'post_grooming', historia_id: HU_ID, estado: 'error', etapa: 'gestor_cambios' },
+    ];
+    expect(buscarSolicitudEnCurso(lista, HU_ID)?.workflow_id).toBe('c');
+    expect(buscarSolicitudEnCurso([], HU_ID)).toBeNull();
+    expect(rutaRetomar(lista[2])).toBe(`/historias/${HU_ID}/solicitar-cambio`);
+    expect(rutaRetomar(lista[1])).toBe('/historias/nueva?flujo=b');
+    // Aceptada como cambio de alcance: la revisión sigue en el asistente, sobre la misma HU.
+    expect(rutaRetomar({ ...lista[2], etapa: 'aprobacion_po' })).toBe(`/historias/nueva?flujo=c&revision=${HU_ID}`);
+  });
 
   it('starts from the real approved HU, shows clarification recommendation, and records only a confirmed decision', async () => {
     const user = userEvent.setup();

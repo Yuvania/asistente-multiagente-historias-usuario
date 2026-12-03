@@ -45,7 +45,7 @@ El Product Owner revisa la historia, el impacto en otros módulos, las decisione
 
 ### Retomar o descartar (HU en proceso)
 
-Las HU que todavía no terminan aparecen arriba del listado, en «En proceso», con lo que están esperando y quién las inició. Retomar abre el paso donde quedó, con lo que ya se respondió; Descartar borra el avance guardado.
+Las HU y las solicitudes de cambio que todavía no terminan aparecen arriba del listado, en «En proceso», con lo que están esperando y quién las inició. Retomar abre el paso donde quedó, con lo que ya se respondió; Descartar borra el avance guardado.
 
 ### Ver detalle
 
@@ -65,6 +65,7 @@ Se usa cuando Negocio cambia el alcance. Siempre lleva a un nuevo análisis.
 - Se describe lo que pide Negocio. Si fue un vacío del análisis, se escribe la pregunta que debió hacerse y queda como lección propuesta para que el Product Owner la apruebe; si Negocio solo cambió de decisión, se marca la casilla y no hay lección.
 - Al pulsar "Registrar y analizar cambio" se abre el asistente sobre la misma HU, con el mismo código y el cambio ya cargado.
 - Al aprobar, sube a la siguiente revisión y la anterior queda en el Historial.
+- La solicitud también se guarda: si sale o la aplicación se reinicia, al volver a Solicitar cambio de esa HU (o desde «En proceso» o Notificaciones) sigue donde quedó.
 
 ### Descargar
 

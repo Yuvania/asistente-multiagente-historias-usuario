@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
 import { usePendientes } from '../../hooks/usePendientes';
+import { rutaRetomar } from '../../utils/flujoRetomar';
 
 // Notificaciones: una sola lista. Cada notificación lleva su categoría como etiqueta y arriba se filtra.
 // Primero lo que requiere acción, después los avisos sin leer y al final los leídos, del más nuevo al más viejo.
@@ -57,6 +58,7 @@ export const unirNotificaciones = (porDecidir = [], avisos = []) => {
     leido: false,
     requiereAccion: true,
     workflowId: item.workflow_id,
+    ruta: rutaRetomar(item),
   }));
   const listaAviso = avisos.map((aviso) => ({
     id: aviso.id,
@@ -80,7 +82,7 @@ export const NotificacionesComponent = () => {
   const { por_decidir: porDecidir, avisos, cargando, marcarLeido, marcarTodoLeido } = usePendientes();
   const [filtro, setFiltro] = useState(FILTRO_TODAS);
   const listaNotificacion = useMemo(() => unirNotificaciones(porDecidir, avisos), [porDecidir, avisos]);
-  const abrir = (workflowId) => navigate(`/historias/nueva?flujo=${encodeURIComponent(workflowId)}`);
+  const abrir = (item) => navigate(item.ruta ?? rutaRetomar({ workflow_id: item.workflowId }));
 
   const listaFiltro = [
     { id: FILTRO_TODAS, texto: 'Todas', incluye: () => true },
@@ -139,12 +141,12 @@ export const NotificacionesComponent = () => {
                   </div>
                   <div className="notificaciones__acciones">
                     {item.requiereAccion && (
-                      <BotonComponent variant="primary" size="sm" onClick={() => abrir(item.workflowId)}>
+                      <BotonComponent variant="primary" size="sm" onClick={() => abrir(item)}>
                         {item.categoria === 'por_aprobar' ? 'Revisar y decidir' : 'Revisar'}
                       </BotonComponent>
                     )}
                     {tieneBotonAbrir(item) && (
-                      <BotonComponent variant={item.categoria === 'lista' ? 'primary' : 'secondary'} size="sm" onClick={() => abrir(item.workflowId)}>
+                      <BotonComponent variant={item.categoria === 'lista' ? 'primary' : 'secondary'} size="sm" onClick={() => abrir(item)}>
                         {BOTON_ABRIR[item.categoria]}
                       </BotonComponent>
                     )}

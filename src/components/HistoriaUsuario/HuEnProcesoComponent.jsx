@@ -7,6 +7,7 @@ import { deleteWorkflow, listWorkflows } from '../../services/workflowApi';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
+import { esSolicitudCambio, rutaRetomar } from '../../utils/flujoRetomar';
 
 // Qué espera cada flujo guardado, en lenguaje de la persona usuaria.
 const ROTULO_ESPERA = {
@@ -38,7 +39,8 @@ const fecha = (valor) => {
   return instante && !Number.isNaN(instante.getTime()) ? instante.toLocaleString('es-CR') : '';
 };
 
-// HU que todavía no terminan: se pueden retomar en el paso donde quedaron, aunque haya pasado un día.
+// HU y solicitudes de cambio que todavía no terminan: se retoman en el paso donde quedaron, aunque haya pasado un día.
+// Una solicitud de cambio se retoma desde su HU aprobada (Solicitar cambio).
 export const HuEnProcesoComponent = () => {
   const navigate = useNavigate();
   const { puede } = useSesion();
@@ -52,7 +54,8 @@ export const HuEnProcesoComponent = () => {
   useEffect(() => {
     const controller = new AbortController();
     listWorkflows({ signal: controller.signal })
-      .then((lista) => setListaFlujo((lista ?? []).filter((flujo) => !ESTADO_TERMINADO.has(flujo.estado) && flujo.modo === 'pre_grooming')))
+      .then((lista) => setListaFlujo((lista ?? []).filter((flujo) => !ESTADO_TERMINADO.has(flujo.estado)
+        && (flujo.modo === 'pre_grooming' || esSolicitudCambio(flujo)))))
       .catch((cause) => {
         if (cause?.name === 'AbortError') return;
         // La lista es complementaria: si el servicio no responde, la página sigue sin ella.
@@ -101,7 +104,7 @@ export const HuEnProcesoComponent = () => {
             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', padding: '0.6rem 0', borderTop: '1px solid var(--color-border)' }}
           >
             <div>
-              <strong>{flujo.titulo}</strong>
+              <strong>{esSolicitudCambio(flujo) ? `Solicitud de cambio: ${flujo.titulo}` : flujo.titulo}</strong>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
                 {describirFlujo(flujo)}
                 {flujo.creado_por ? ` · Iniciada por ${flujo.creado_por}` : ''}
@@ -109,7 +112,7 @@ export const HuEnProcesoComponent = () => {
               </div>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <BotonComponent variant="primary" icon={PlayCircle} onClick={() => navigate(`/historias/nueva?flujo=${encodeURIComponent(flujo.workflow_id)}`)}>
+              <BotonComponent variant="primary" icon={PlayCircle} onClick={() => navigate(rutaRetomar(flujo))}>
                 {flujo.estado === 'trabajando' ? 'Ver avance' : 'Retomar'}
               </BotonComponent>
               {puede(ACCION.HISTORIA_DESCARTAR_EN_PROCESO) && flujo.estado !== 'trabajando' && (
