@@ -1,19 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Eye, Pencil, PlusCircle, Trash2 } from 'lucide-react';
-import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
+import { useNavigate } from 'react-router-dom';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { BotonIconoComponent } from '../Comun/BotonIconoComponent';
-import { AlertaComponent } from '../Comun/AlertaComponent';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
-import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { PaginaListadoComponent } from '../Comun/PaginaListadoComponent';
 import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
-import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
-import { Permitido, useSesion } from '../Sesion/SesionContext';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
+import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
+import { useAviso } from '../../hooks/useAviso';
+import { useFiltro } from '../../hooks/useFiltro';
+import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
+import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { sistemasApi } from '../../services/sistemasApi';
-import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { textoFuente } from '../../utils/formatoSistema';
 import { fechaCorta, normalizarTexto } from '../../utils/paginacionHistoria';
 
@@ -23,15 +22,14 @@ const FILTRO_VACIO = Object.freeze({ nombre: '' });
 // Eliminar, que solo se permite si el sistema no tiene historias de usuario (primero se eliminan sus HU).
 export const ListaSistemaComponent = () => {
   const navegar = useNavigate();
-  const ubicacion = useLocation();
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const [listaSistema, setListaSistema] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState(ubicacion.state?.aviso ?? '');
-  const [borrador, setBorrador] = useState(FILTRO_VACIO);
-  const [filtro, setFiltro] = useState(FILTRO_VACIO);
+  const [aviso, setAviso] = useAviso();
+  const filtroSistema = useFiltro(FILTRO_VACIO);
+  const { borrador, filtro, cambiar } = filtroSistema;
   const puedeEditar = puede([ACCION.SISTEMA_ADMINISTRAR, ACCION.SISTEMA_FUENTE_APROBAR]);
   const puedeEliminar = puede(ACCION.SISTEMA_ADMINISTRAR);
 
@@ -106,28 +104,20 @@ export const ListaSistemaComponent = () => {
   ];
 
   return (
-    <div className="sistema">
-      <TituloPaginaComponent
-        title="Sistemas"
-        description="Los sistemas que pueden recibir historias de usuario. Al crearlos quedan disponibles para las HU."
-        action={(
-          <Permitido accion={ACCION.SISTEMA_ADMINISTRAR}>
-            <BotonComponent icon={PlusCircle} onClick={() => navegar('/mantenimiento/sistemas/nuevo')}>Crear</BotonComponent>
-          </Permitido>
-        )}
-      />
-
-      <FiltroBusquedaComponent
-        etiqueta="Filtros de sistemas"
-        onBuscar={() => setFiltro({ ...borrador })}
-        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
-      >
+    <PaginaListadoComponent
+      className="sistema"
+      titulo="Sistemas"
+      descripcion="Los sistemas que pueden recibir historias de usuario. Al crearlos quedan disponibles para las HU."
+      onCrear={puedeEliminar ? () => navegar('/mantenimiento/sistemas/nuevo') : null}
+      aviso={aviso}
+      error={error}
+      etiquetaFiltro="Filtros de sistemas"
+      filtro={filtroSistema}
+      campos={(
         <CampoTextoComponent label="Nombre del sistema" id="filtro-sistema-nombre" value={borrador.nombre} maxLength={120}
-          placeholder="Parte del nombre" onChange={(evento) => setBorrador({ ...borrador, nombre: evento.target.value })} />
-      </FiltroBusquedaComponent>
-
-      {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
-      {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
+          placeholder="Parte del nombre" onChange={cambiar('nombre')} />
+      )}
+    >
       <TablaPaginadaComponent
         etiqueta="Sistemas"
         columnas={columnas}
@@ -138,6 +128,6 @@ export const ListaSistemaComponent = () => {
         onCambiarCantidad={pagina.cambiarCantidad}
         mensajeVacio="No hay sistemas que coincidan con el filtro."
       />
-    </div>
+    </PaginaListadoComponent>
   );
 };

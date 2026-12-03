@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ScanSearch } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
 import { EstadoVacioComponent } from '../Comun/EstadoVacioComponent';
-import { EncabezadoDetalleComponent } from '../Comun/EncabezadoDetalleComponent';
-import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
+import { PaginaDetalleComponent } from '../Comun/PaginaDetalleComponent';
 import { sistemasApi } from '../../services/sistemasApi';
 import { validarRepositorio } from '../../utils/formatoSistema';
 import { DATO_VACIO, FormularioSistemaComponent } from './DatosSistemaComponent';
@@ -52,32 +50,29 @@ export const CrearSistemaComponent = () => {
   };
 
   return (
-    <div className="sistema">
-      <EncabezadoDetalleComponent etiqueta="Crear sistema" titulo={dato.nombre.trim() || 'Sistema nuevo'}
-        onVolver={() => navegar(LISTADO)} />
-      <SeccionesConPestanasComponent
-        etiqueta="Secciones del sistema"
-        inicial="datos"
-        secciones={[
-          {
-            id: 'datos', titulo: 'Datos generales',
-            contenido: (
-              <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del sistema">
-                <FormularioSistemaComponent dato={dato} onCambiar={setDato} error={tocado ? errorCampo : {}}
-                  nota={<p className="form-hint">El sistema queda activo de una vez y aparece al crear una HU. Su código se vuelve a leer solo cada 15 días; lo que usted agregue o edite no se toca.</p>} />
-              </form>
-            ),
-          },
-          { id: 'glosario', titulo: 'Glosario', contenido: <PendienteDeCodigo nombre="El glosario" /> },
-          { id: 'regla', titulo: 'Reglas', contenido: <PendienteDeCodigo nombre="Las reglas" /> },
-        ]}
-      />
-      {error && <AlertaComponent type="danger" title="No se pudo crear el sistema">{error}</AlertaComponent>}
-      {guardando && <AlertaComponent type="info">Leyendo el código del repositorio… puede tardar hasta un minuto.</AlertaComponent>}
-      <div className="mantenimiento__botones">
-        <Link className="btn btn--outline btn--md" to={LISTADO}>Cancelar</Link>
-        <BotonComponent type="submit" form={FORMULARIO} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
-      </div>
-    </div>
+    <PaginaDetalleComponent
+      className="sistema"
+      etiqueta="Crear sistema"
+      titulo={dato.nombre.trim() || 'Sistema nuevo'}
+      onVolver={() => navegar(LISTADO)}
+      etiquetaSecciones="Secciones del sistema"
+      secciones={[
+        {
+          id: 'datos', titulo: 'Datos generales',
+          contenido: (
+            <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del sistema">
+              <FormularioSistemaComponent dato={dato} onCambiar={setDato} error={tocado ? errorCampo : {}}
+                nota={<p className="form-hint">El sistema queda activo de una vez y aparece al crear una HU. Su código se vuelve a leer solo cada 15 días; lo que usted agregue o edite no se toca.</p>} />
+            </form>
+          ),
+        },
+        { id: 'glosario', titulo: 'Glosario', contenido: <PendienteDeCodigo nombre="El glosario" /> },
+        { id: 'regla', titulo: 'Reglas', contenido: <PendienteDeCodigo nombre="Las reglas" /> },
+      ]}
+      pie={{
+        formulario: FORMULARIO, volverA: LISTADO, guardando, error,
+        nota: guardando && <AlertaComponent type="info">Leyendo el código del repositorio… puede tardar hasta un minuto.</AlertaComponent>,
+      }}
+    />
   );
 };

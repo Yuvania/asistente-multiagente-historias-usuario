@@ -122,7 +122,7 @@ ADENDA = {"motivo": "Se corrige el nombre de la pantalla en el criterio 2.",
 def test_al_subir_la_firmada_la_hu_queda_firmada(entorno):
     repositorio, servicio, almacen = entorno
     historia_id = _hu_aprobada(repositorio)
-    assert servicio.resumen(historia_id) == {"firmada": False, "firmada_en": None, "adendas": 0}
+    assert servicio.resumen(historia_id) == {"firmada": False, "firmada_en": None, "adendas": 0, "otros": 0}
 
     documento = servicio.subir_firmada(historia_id, nombre="HU firmada.pdf", contenido=PDF, usuario=USUARIO)
 
@@ -164,6 +164,30 @@ def test_la_adenda_exige_firmada_y_leccion_y_la_leccion_queda_aprobada(entorno):
     assert cambio["clasificacion"] == "adenda" and cambio["solicitud"].startswith("Adenda de forma:")
     assert servicio.resumen(historia_id)["adendas"] == 1
     assert [item["tipo"] for item in servicio.listar(historia_id)["documentos"]] == ["firmada", "adenda"]
+
+
+def test_otro_documento_va_en_cualquier_estado_y_no_cambia_la_hu(entorno):
+    repositorio, servicio, _ = entorno
+    historia_id = _hu_aprobada(repositorio, status="borrador")
+    minuta = servicio.subir_otro(historia_id, nombre="Minuta.pdf", contenido=PDF, usuario=USUARIO,
+                                 descripcion="  Minuta de la reunión con Negocio  ")
+    assert (minuta["tipo"], minuta["motivo"]) == ("otro", "Minuta de la reunión con Negocio")
+    sin_descripcion = servicio.subir_otro(historia_id, nombre="Anexo.pdf", contenido=PDF + b"anexo", usuario=USUARIO)
+    assert sin_descripcion["motivo"] is None
+    assert servicio.resumen(historia_id) == {"firmada": False, "firmada_en": None, "adendas": 0, "otros": 2}
+    assert repositorio.obtener_historia(historia_id)["status"] == "borrador"
+    with pytest.raises(DocumentoError, match="datos personales"):
+        servicio.subir_otro(historia_id, nombre="Correo.pdf", contenido=PDF + b"c", usuario=USUARIO,
+                            descripcion="Correo de ana.mora@ejemplo.com")
+
+
+def test_otro_documento_se_adjunta_tambien_a_una_hu_firmada(entorno):
+    repositorio, servicio, _ = entorno
+    historia_id = _hu_aprobada(repositorio)
+    servicio.subir_firmada(historia_id, nombre="HU firmada.pdf", contenido=PDF, usuario=USUARIO)
+    servicio.subir_otro(historia_id, nombre="Correo.pdf", contenido=PDF + b"c", usuario=USUARIO)
+    tipos = [item["tipo"] for item in servicio.listar(historia_id)["documentos"]]
+    assert tipos == ["firmada", "otro"] and servicio.esta_firmada(historia_id)
 
 
 def test_no_acepta_el_mismo_archivo_dos_veces(entorno):
@@ -274,7 +298,8 @@ def test_la_api_sube_lista_descarga_y_protege_la_hu_firmada(api):
 
     # La lista de historias dice que está firmada; el resumen no se guarda con la historia.
     [historia] = cliente.get("/api/analista/historias").json()
-    assert historia["documentos"] == {"firmada": True, "firmada_en": historia["documentos"]["firmada_en"], "adendas": 0}
+    assert historia["documentos"] == {"firmada": True, "firmada_en": historia["documentos"]["firmada_en"], "adendas": 0,
+                                      "otros": 0}
     actual = repositorio.obtener_historia(historia_id)
     nota = cliente.put(f"/api/analista/historias/{historia_id}", json={**actual, "bitacora": [{"texto": "Nota"}],
                                                                        "documentos": {"firmada": True}})
@@ -305,7 +330,7 @@ def test_subir_y_eliminar_piden_sus_acciones(api):
     assert cliente.get(base).status_code == 200  # ver es de quien ve historias
     negado = cliente.post(base, data={"tipo": "firmada"}, files={"archivo": ("HU.pdf", PDF)})
     assert negado.status_code == 403
-    assert "Adjuntar la HU firmada" in negado.json()["error"]["message"]
+    assert "Adjuntar documentos a una HU" in negado.json()["error"]["message"]
 
 
 def test_el_product_owner_adjunta_y_solo_el_administrador_elimina():

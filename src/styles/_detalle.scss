@@ -207,3 +207,12 @@
 
   &__estado { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
 }
+
+// Pie de Editar y Crear (PieFormularioComponent): Cancelar y Guardar a la derecha.
+.pie-formulario {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}

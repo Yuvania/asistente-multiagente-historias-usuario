@@ -1,26 +1,11 @@
 import React from 'react';
+import { CampoFormularioComponent, atributoCampo } from './CampoFormularioComponent';
 
+// Campo de texto de varias líneas.
 export const AreaTextoComponent = ({
-  label,
-  id,
-  required = false,
-  hint,
-  error,
-  rows = 4,
-  className = '',
-  ...props
-}) => {
-  return (
-    <div className="form-group">
-      {label && (
-        <label htmlFor={id}>
-          {label}
-          {required && <span className="required">*</span>}
-        </label>
-      )}
-      <textarea id={id} rows={rows} className={`textarea ${className}`} {...props} />
-      {hint && <p className="form-hint">{hint}</p>}
-      {error && <p className="form-hint" style={{ color: 'var(--color-danger-text)' }}>{error}</p>}
-    </div>
-  );
-};
+  label, id, required = false, hint, error, rows = 4, className = '', claseGrupo = '', ...props
+}) => (
+  <CampoFormularioComponent id={id} label={label} required={required} hint={hint} error={error} className={claseGrupo}>
+    <textarea id={id} rows={rows} className={`textarea ${className}`.trim()} {...atributoCampo({ id, required, hint, error })} {...props} />
+  </CampoFormularioComponent>
+);

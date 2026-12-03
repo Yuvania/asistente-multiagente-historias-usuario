@@ -80,14 +80,15 @@ Mayúsculas solo al inicio de la oración («Nueva historia», no «Nueva Histor
 | Botón principal | `btn btn--primary`: morado relleno, texto blanco, 40 px de alto (44 en táctil). Uno por pantalla. |
 | Botón secundario | `btn btn--secondary`: superficie con borde. |
 | Botón de peligro | `btn btn--danger`: solo para eliminar o rechazar, siempre con confirmación (`useConfirmacion`). |
-| Campos | `input`, `select`, `textarea` de 40 px, borde `--color-border-dark`, etiqueta de 13 px arriba. |
+| Campos | Siempre con los componentes comunes: `CampoTextoComponent`, `AreaTextoComponent`, `SelectorComponent`, `CasillaComponent` y `CampoArchivoComponent` (todos sobre `CampoFormularioComponent`: etiqueta de 13 px arriba, asterisco si es obligatorio, ayuda y error debajo, conectados al campo para el lector de pantalla). Controles de 40 px, borde `--color-border-dark`. La prueba de estructura no deja escribir `<input>`, `<select>` ni `<textarea>` sueltos. |
 | Selectores | `<select className="select">` (o `SelectorComponent`): sin el aspecto nativo, flecha propia en `--color-text-muted`, borde morado al pasar y foco morado. La lista abierta la dibuja el navegador. |
 | Desplegables | `<details className="desplegable">` con el contenido en `desplegable__cuerpo`: título de 14 px en 600, flecha propia, 44 px de alto y divisor de 1 px. |
 | Listados | `TablaPaginadaComponent` para todo listado que crece (Historias, Roles, Sistemas, acciones de un rol): columna Acciones primero, con íconos; registros por página 10, 25, 50 o 100; paginador «« ‹ 1 2 3 4 5 › »» con la página actual en morado y «Mostrando x–y de z». Lo que no es columna (quién creó, repositorio, fuentes) va en el detalle, en «Datos generales». |
 | Filtros | `FiltroBusquedaComponent`: todo espacio de filtros lleva Limpiar y Buscar, centrados debajo de los campos. Los filtros se aplican con Buscar (o Enter), no al escribir. |
-| Botón de alta | Se llama **Crear** en todas las pantallas (Historias, Roles, Sistemas) y va arriba a la derecha. |
+| Botón de alta | Se llama **Crear** en todas las pantallas (Historias, Sistemas, Usuarios, Roles) y va arriba a la derecha, en el título. |
+| Pantalla de listado | `PaginaListadoComponent`, siempre en este orden: título con Crear, lo propio de la pantalla, aviso, error, filtros y tabla. La pantalla solo pone sus campos de filtro (con `useFiltro`) y sus columnas. |
 | Ventanas modales | `ModalComponent`: solo para agregar o editar **una fila** de una tabla dentro de una pantalla (un término, una regla) y para confirmar. Título, X para cerrar (y Escape), cuerpo y pie con Cancelar y la acción principal a la derecha. Pequeña (480 px). Un registro completo nunca se edita en un modal: tiene su pantalla. |
-| Detalle | `EncabezadoDetalleComponent`: qué es y su nombre o código a la izquierda; a la derecha, quién lo creó y modificó con su fecha, y Volver. Debajo, `SeccionesConPestanasComponent` (ver «Ver, Editar y Crear»). |
+| Detalle | `PaginaDetalleComponent`: `EncabezadoDetalleComponent` (qué es y su nombre o código a la izquierda; a la derecha, quién lo creó y modificó, y Volver), «Cargando» o error, las secciones y, en Editar y Crear, el pie con Cancelar y Guardar. Los datos de solo lectura van en `DatosGeneralesComponent` (lista de etiqueta y valor). |
 | Texto de un agente | `contenido-markdown`: títulos de 14 px en 600 (no los tamaños de `h2`), listas alineadas con el texto. |
 | Insignias de estado | `badge badge--<estado>`: radio 4, 12 px, peso 500. |
 | Tablas | Encabezado en `--color-surface-alt` con texto tenue de 12 px; filas con divisor de 1 px; números tabulares. |

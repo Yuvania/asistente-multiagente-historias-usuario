@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Eye, Pencil, PlusCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Eye, Pencil } from 'lucide-react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { SelectorComponent } from '../Comun/SelectorComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
 import { BotonIconoComponent } from '../Comun/BotonIconoComponent';
-import { AlertaComponent } from '../Comun/AlertaComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
-import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { PaginaListadoComponent } from '../Comun/PaginaListadoComponent';
 import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
+import { useAviso } from '../../hooks/useAviso';
+import { useFiltro } from '../../hooks/useFiltro';
 import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 import { normalizarTexto } from '../../utils/paginacionHistoria';
+import { LISTADO_USUARIO } from './DatosUsuarioComponent';
 
 const SIN_ROL = '__sin_rol__';
 const FILTRO_VACIO = Object.freeze({ texto: '', rol: '', estado: '' });
@@ -21,20 +22,19 @@ const OPCION_ESTADO = [
   { value: '', label: 'Todos' }, { value: 'activo', label: 'Activo' }, { value: 'inactivo', label: 'Inactivo' },
 ];
 
-// Usuarios: filtros y tabla paginada con Acciones primero. Ver (ojo) y Editar (lápiz) abren su propia pantalla;
-// aquí solo se lista, no se mezcla con el formulario.
-export const UsuariosMantenimientoComponent = ({ listaRol }) => {
+// Seguridad › Usuarios: filtros y tabla paginada con Acciones primero. Ver (ojo) y Editar (lápiz) abren su propia
+// pantalla; aquí solo se lista, no se mezcla con el formulario.
+export const UsuariosMantenimientoComponent = ({ listaRol, errorCarga = '', reemplazo = null }) => {
   const { puede, autenticacion } = useSesion();
   const navegar = useNavigate();
-  const ubicacion = useLocation();
   // Con Microsoft las personas se dan de alta solas al primer ingreso: no se crean aquí.
   const conMicrosoft = autenticacion === 'entra';
   const editable = puede(ACCION.USUARIO_ADMINISTRAR);
   const [listaUsuario, setListaUsuario] = useState([]);
-  const [borrador, setBorrador] = useState(FILTRO_VACIO);
-  const [filtro, setFiltro] = useState(FILTRO_VACIO);
   const [error, setError] = useState('');
-  const aviso = ubicacion.state?.aviso ?? '';
+  const [aviso] = useAviso();
+  const filtroUsuario = useFiltro(FILTRO_VACIO);
+  const { borrador, filtro, cambiar } = filtroUsuario;
 
   const cargar = useCallback(async () => {
     try {
@@ -45,7 +45,9 @@ export const UsuariosMantenimientoComponent = ({ listaRol }) => {
     }
   }, []);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    if (!reemplazo) cargar();
+  }, [cargar, reemplazo]);
 
   const filtrada = useMemo(() => listaUsuario.filter((item) => {
     const texto = normalizarTexto(filtro.texto);
@@ -69,7 +71,7 @@ export const UsuariosMantenimientoComponent = ({ listaRol }) => {
       titulo: 'Acciones',
       className: 'tabla-paginada__acciones',
       render: (item) => {
-        const ruta = `/seguridad/usuarios/${encodeURIComponent(item.id)}`;
+        const ruta = `${LISTADO_USUARIO}/${encodeURIComponent(item.id)}`;
         return (
           <div className="acciones-historia">
             <BotonIconoComponent icon={Eye} etiqueta={`Ver a ${item.nombre}`} onClick={() => navegar(ruta)} />
@@ -95,34 +97,31 @@ export const UsuariosMantenimientoComponent = ({ listaRol }) => {
   ];
 
   return (
-    <div className="mantenimiento">
-      {editable && !conMicrosoft && (
-        <div className="mantenimiento__crear">
-          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => navegar('/seguridad/usuarios/nuevo')}>Crear</BotonComponent>
-        </div>
-      )}
-      {conMicrosoft && (
+    <PaginaListadoComponent
+      titulo="Usuarios"
+      descripcion="Busque a una persona para ver o editar sus datos y sus roles."
+      onCrear={editable && !conMicrosoft ? () => navegar(`${LISTADO_USUARIO}/nuevo`) : null}
+      reemplazo={reemplazo}
+      antes={conMicrosoft && (
         <p className="form-hint">
           Las personas aparecen aquí la primera vez que inician sesión con Microsoft, sin roles. Asígneles sus roles;
           la contraseña y la verificación en dos pasos las administra Microsoft.
         </p>
       )}
-      {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
-      {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
-
-      <FiltroBusquedaComponent
-        etiqueta="Filtros de usuarios"
-        onBuscar={() => setFiltro({ ...borrador })}
-        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
-      >
-        <CampoTextoComponent label="Nombre o usuario" id="filtro-usuario-texto" value={borrador.texto} maxLength={120}
-          placeholder="Parte del nombre o del usuario" onChange={(evento) => setBorrador({ ...borrador, texto: evento.target.value })} />
-        <SelectorComponent label="Rol" id="filtro-usuario-rol" value={borrador.rol} options={opcionRol}
-          onChange={(evento) => setBorrador({ ...borrador, rol: evento.target.value })} />
-        <SelectorComponent label="Estado" id="filtro-usuario-estado" value={borrador.estado} options={OPCION_ESTADO}
-          onChange={(evento) => setBorrador({ ...borrador, estado: evento.target.value })} />
-      </FiltroBusquedaComponent>
-
+      aviso={aviso}
+      error={errorCarga || error}
+      etiquetaFiltro="Filtros de usuarios"
+      filtro={filtroUsuario}
+      campos={(
+        <>
+          <CampoTextoComponent label="Nombre o usuario" id="filtro-usuario-texto" value={borrador.texto} maxLength={120}
+            placeholder="Parte del nombre o del usuario" onChange={cambiar('texto')} />
+          <SelectorComponent label="Rol" id="filtro-usuario-rol" value={borrador.rol} options={opcionRol} onChange={cambiar('rol')} />
+          <SelectorComponent label="Estado" id="filtro-usuario-estado" value={borrador.estado} options={OPCION_ESTADO}
+            onChange={cambiar('estado')} />
+        </>
+      )}
+    >
       <TablaPaginadaComponent
         etiqueta="Usuarios"
         columnas={columnas}
@@ -132,6 +131,6 @@ export const UsuariosMantenimientoComponent = ({ listaRol }) => {
         onCambiarCantidad={pagina.cambiarCantidad}
         mensajeVacio="No hay usuarios que coincidan con los filtros."
       />
-    </div>
+    </PaginaListadoComponent>
   );
 };

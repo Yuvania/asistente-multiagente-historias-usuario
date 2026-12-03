@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Download, FilePlus2, FileSignature, FileText, FileType2, Trash2 } from 'lucide-react';
+import { Download, FileText, FileType2, Trash2, Upload } from 'lucide-react';
 import { AlertaComponent } from '../../Comun/AlertaComponent';
 import { BotonComponent } from '../../Comun/BotonComponent';
 import { BotonIconoComponent } from '../../Comun/BotonIconoComponent';
 import { TarjetaComponent } from '../../Comun/TarjetaComponent';
+import { InsigniaComponent } from '../../Comun/InsigniaEstadoComponent';
 import { useConfirmacion } from '../../Comun/ConfirmacionComponent';
 import { useSesion } from '../../Sesion/SesionContext';
 import { ACCION } from '../../../config/acciones';
@@ -15,19 +16,29 @@ import { etiquetaRevision } from '../../../utils/revisiones';
 import { TIPO_DOCUMENTO, formatoFecha, formatoTamano } from '../../../utils/documentosHu';
 import { FormularioDocumentoComponent } from './FormularioDocumentoComponent';
 
-// Pestaña «Documentos» del detalle: la HU generada (Word o PDF de la revisión vigente), la HU firmada y sus adendas.
-// Aquí se adjuntan y se descargan; las reglas (quién, cuándo y qué archivo) las valida el servidor.
+// Pestaña «Documentos» del detalle: la HU generada (Word o PDF de la revisión vigente) y los documentos adjuntos.
+// Un solo «Adjuntar documento» con su tipo (HU firmada, Adenda u Otro). Adjuntar a tiempo la firmada y las adendas es
+// responsabilidad del Product Owner; las reglas (quién, cuándo y qué archivo) las valida el servidor.
+
+// Firmada en verde y adenda en ámbar (las mismas insignias que en el listado); lo demás en gris.
+const VARIANTE_TIPO = { firmada: 'firmada', adenda: 'adenda' };
+
+const TEXTO_ADJUNTO = {
+  firmada: 'Se adjuntó la HU firmada: la HU quedó firmada.',
+  adenda: 'Se adjuntó la adenda y se guardó la lección aprendida. La HU sigue firmada.',
+  otro: 'Se adjuntó el documento.',
+};
+
 export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const { datos, cargando, error, subir, eliminar, descargar } = useDocumentosHistoria(story.id);
-  const [formulario, setFormulario] = useState(null);
+  const [adjuntando, setAdjuntando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
 
   const lista = datos?.documentos ?? [];
   const resumen = datos?.resumen ?? { firmada: false, adendas: 0 };
   const configurado = datos?.almacenamiento_configurado !== false;
-  const aprobada = story.status === 'aprobada';
   const puedeAdjuntar = puede(ACCION.HISTORIA_DOCUMENTO_ADJUNTAR) && configurado;
   const puedeEliminar = puede(ACCION.HISTORIA_DOCUMENTO_ELIMINAR);
 
@@ -43,17 +54,18 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
 
   const enviar = async (envio) => {
     await subir(envio);
-    setFormulario(null);
-    setMensaje({ tipo: 'success', texto: envio.tipo === 'firmada' ? 'Se adjuntó la HU firmada: la HU quedó firmada.' : 'Se adjuntó la adenda y se guardó la lección aprendida.' });
+    setAdjuntando(false);
+    setMensaje({ tipo: 'success', texto: TEXTO_ADJUNTO[envio.tipo] });
   };
 
   const quitar = async (documento) => {
-    const esFirmada = documento.tipo === 'firmada';
+    const efecto = {
+      firmada: ' y la HU volverá a estar Aprobada',
+      adenda: '. La lección aprendida se conserva',
+    }[documento.tipo] ?? '';
     const ok = await confirmar({
-      titulo: `Eliminar ${TIPO_DOCUMENTO[documento.tipo].toLowerCase()}`,
-      mensaje: esFirmada
-        ? `Se eliminará «${documento.nombre}» y la HU volverá a estar aprobada sin firmar. Queda registrado quién lo eliminó.`
-        : `Se eliminará «${documento.nombre}». La lección aprendida se conserva. Queda registrado quién lo eliminó.`,
+      titulo: `Eliminar ${(TIPO_DOCUMENTO[documento.tipo] ?? 'documento').toLowerCase()}`,
+      mensaje: `Se eliminará «${documento.nombre}»${efecto}. Queda registrado quién lo eliminó.`,
       textoConfirmar: 'Eliminar',
       peligro: true,
     });
@@ -62,21 +74,6 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
 
   return (
     <div className="documentos">
-      {!aprobada && (
-        <AlertaComponent type="info" title="La HU todavía no está aprobada">
-          La HU firmada se adjunta cuando el Product Owner la apruebe. Mientras tanto puede descargar la HU generada.
-        </AlertaComponent>
-      )}
-      {aprobada && !resumen.firmada && (
-        <AlertaComponent type="warning" title="Aprobada, falta la HU firmada">
-          Descargue la HU, fírmela fuera de la aplicación y adjúntela aquí. Al adjuntarla, la HU queda firmada y ya no admite revisiones.
-        </AlertaComponent>
-      )}
-      {resumen.firmada && (
-        <AlertaComponent type="success" title={`HU firmada${resumen.firmada_en ? ` el ${formatoFecha(resumen.firmada_en)}` : ''}`}>
-          Ya no admite revisiones ni ediciones. Si cambia la funcionalidad, cree una HU nueva; si el cambio es solo de forma, adjunte una adenda.
-        </AlertaComponent>
-      )}
       {datos && !configurado && (
         <AlertaComponent type="warning" title="No se pueden adjuntar documentos">
           El almacenamiento de documentos no está configurado. Avise a quien administra la aplicación.
@@ -85,26 +82,22 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
       {error && <AlertaComponent type="danger" title="No se pudieron consultar los documentos">{error}</AlertaComponent>}
       {mensaje && <AlertaComponent type={mensaje.tipo}>{mensaje.texto}</AlertaComponent>}
 
-      {!formulario && (
-        <div className="documentos__acciones">
-          {aprobada && !resumen.firmada && puedeAdjuntar && (
-            <BotonComponent variant="primary" icon={FileSignature} onClick={() => setFormulario('firmada')}>Adjuntar HU firmada</BotonComponent>
-          )}
-          {resumen.firmada && puedeAdjuntar && (
-            <BotonComponent variant="secondary" icon={FilePlus2} onClick={() => setFormulario('adenda')}>Adjuntar adenda</BotonComponent>
-          )}
-          {resumen.firmada && puede(ACCION.HISTORIA_CREAR) && (
-            <BotonComponent variant="secondary" icon={FileText} onClick={onCrearHuNueva}>Crear HU nueva</BotonComponent>
-          )}
-        </div>
-      )}
-      {formulario && (
+      <div className="documentos__acciones">
+        {puedeAdjuntar && (
+          <BotonComponent variant="primary" icon={Upload} onClick={() => { setMensaje(null); setAdjuntando(true); }}>
+            Adjuntar documento
+          </BotonComponent>
+        )}
+        {resumen.firmada && puede(ACCION.HISTORIA_CREAR) && (
+          <BotonComponent variant="secondary" icon={FileText} onClick={onCrearHuNueva}>Crear HU nueva</BotonComponent>
+        )}
+      </div>
+      {adjuntando && (
         <FormularioDocumentoComponent
-          tipo={formulario}
           maximoMb={datos?.tamano_maximo_mb}
           categorias={datos?.categorias_leccion}
           onEnviar={enviar}
-          onCancelar={() => setFormulario(null)}
+          onCancelar={() => setAdjuntando(false)}
         />
       )}
 
@@ -117,7 +110,7 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
             <tbody>
               <tr>
                 <td data-etiqueta="Documento">{etiquetaHistoria(story)} — {story.title}</td>
-                <td data-etiqueta="Tipo">HU generada</td>
+                <td data-etiqueta="Tipo"><InsigniaComponent variant="borrador">HU generada</InsigniaComponent></td>
                 <td data-etiqueta="Revisión">{etiquetaRevision(story)}</td>
                 <td data-etiqueta="Subido">Se arma al descargar</td>
                 <td className="documentos__celda-botones">
@@ -138,8 +131,13 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
                         <span><strong>Lección aprendida:</strong> {documento.leccion}</span>
                       </span>
                     )}
+                    {documento.tipo === 'otro' && documento.motivo && <span className="documentos__dato">{documento.motivo}</span>}
                   </td>
-                  <td data-etiqueta="Tipo">{TIPO_DOCUMENTO[documento.tipo] ?? documento.tipo}</td>
+                  <td data-etiqueta="Tipo">
+                    <InsigniaComponent variant={VARIANTE_TIPO[documento.tipo] ?? 'borrador'}>
+                      {TIPO_DOCUMENTO[documento.tipo] ?? documento.tipo}
+                    </InsigniaComponent>
+                  </td>
                   <td data-etiqueta="Revisión">Rev. {documento.revision}</td>
                   <td data-etiqueta="Subido">{documento.subido_por || 'Sin identificar'} · {formatoFecha(documento.subido_en)}</td>
                   <td className="documentos__celda-botones">

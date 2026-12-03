@@ -50,7 +50,8 @@ describe('TablaPaginadaComponent', () => {
 
 describe('filtros del listado de historias (sin backend)', () => {
   const lista = [
-    { id: '1', number: 'HU-MAT-EST-001', title: 'Teléfono opcional', status: 'aprobada', system: 'Matrícula Demo', createdAt: '2026-11-30' },
+    { id: '1', number: 'HU-MAT-EST-001', title: 'Teléfono opcional', status: 'aprobada', system: 'Matrícula Demo', createdAt: '2026-11-30',
+      documentos: { firmada: false, adendas: 0, otros: 1 } },
     { id: '2', number: 'HU-BIB-PRE-001', title: 'Renovar préstamo', status: 'borrador', system: 'Biblioteca Demo', createdAt: '2025-03-01',
       documentos: { firmada: true, adendas: 1 } },
   ];
@@ -61,7 +62,9 @@ describe('filtros del listado de historias (sin backend)', () => {
     expect(filtrarHistoria(lista, { sistema: 'biblioteca demo' }).map((h) => h.id)).toEqual(['2']);
     expect(filtrarHistoria(lista, { anio: '2025' }).map((h) => h.id)).toEqual(['2']);
     expect(filtrarHistoria(lista, { estado: 'firmada' }).map((h) => h.id)).toEqual(['2']);
-    expect(filtrarHistoria(lista, { estado: 'con_adenda' }).map((h) => h.id)).toEqual(['2']);
+    expect(filtrarHistoria(lista, { documento: 'con_adenda' }).map((h) => h.id)).toEqual(['2']);
+    expect(filtrarHistoria(lista, { documento: 'con_otro' }).map((h) => h.id)).toEqual(['1']);
+    expect(filtrarHistoria(lista, { estado: 'firmada', documento: 'con_otro' })).toEqual([]);
     expect(listaAnio(lista)).toEqual([2026, 2025]);
     expect(fechaCorta('2026-11-30')).toBe('30/11/2026');
   });

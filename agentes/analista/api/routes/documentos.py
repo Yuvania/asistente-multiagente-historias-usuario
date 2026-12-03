@@ -1,4 +1,4 @@
-"""Documentos de una HU: la historia firmada y sus adendas (ver agentes/documentos/documento_service.py).
+"""Documentos de una HU: la historia firmada, sus adendas y otros documentos (ver agentes/documentos/documento_service.py).
 
 - Ver la lista y descargar: quien puede ver historias.
 - Adjuntar: la acción «Adjuntar documentos a una HU»; eliminar: «Eliminar documentos de una HU».
@@ -15,7 +15,7 @@ from agentes.analista.api.sesion import requiere_accion, usuario_actual
 from agentes.documentos.documento_service import (
     CODIGO_ALMACENAMIENTO_NO_CONFIGURADO, CODIGO_DOCUMENTO_GRANDE, DocumentoError, DocumentoService,
 )
-from agentes.documentos.repositorio_documento import TIPO_FIRMADA
+from agentes.documentos.repositorio_documento import TIPO_FIRMADA, TIPO_OTRO
 from agentes.documentos.validacion import tamano_maximo_bytes
 from agentes.seguridad.catalogo import ACCION
 
@@ -48,10 +48,11 @@ async def subir(
     request: Request,
     usuario: Annotated[dict[str, Any], Depends(usuario_actual)],
     archivo: Annotated[UploadFile, File()],
-    tipo: Annotated[Literal["firmada", "adenda"], Form()],
+    tipo: Annotated[Literal["firmada", "adenda", "otro"], Form()],
     motivo: Annotated[str, Form(max_length=2000)] = "",
     leccion: Annotated[str, Form(max_length=500)] = "",
     categoria: Annotated[str, Form(max_length=60)] = "",
+    descripcion: Annotated[str, Form(max_length=300)] = "",
 ) -> dict[str, Any]:
     servicio = _servicio(request)
     maximo = tamano_maximo_bytes()
@@ -63,6 +64,8 @@ async def subir(
     nombre = archivo.filename or "documento"
     if tipo == TIPO_FIRMADA:
         return servicio.subir_firmada(historia_id, nombre=nombre, contenido=contenido, usuario=usuario)
+    if tipo == TIPO_OTRO:
+        return servicio.subir_otro(historia_id, nombre=nombre, contenido=contenido, usuario=usuario, descripcion=descripcion)
     return servicio.subir_adenda(historia_id, nombre=nombre, contenido=contenido, usuario=usuario,
                                  motivo=motivo, leccion=leccion, categoria=categoria)
 

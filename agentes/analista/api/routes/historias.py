@@ -10,6 +10,7 @@ from agentes.analista.api.errors import WorkflowApiError
 from agentes.analista.api.sesion import requiere_accion, seguridad_activa, usuario_actual
 from agentes.analista.core.models import ErrorCode
 from agentes.historias.campos_servidor import EstadoNoPermitidoError, campos_del_servidor
+from agentes.documentos.repositorio_documento import RESUMEN_VACIO
 from agentes.historias.paginacion import CANTIDAD_PREDETERMINADA, FiltroHistoria, paginar_historia
 from agentes.seguridad.catalogo import ACCION
 from agentes.analista.memory.repositorio import RepositorioError, RepositorioHU
@@ -42,10 +43,9 @@ def listar(request: Request) -> list[dict[str, Any]]:
     servicio = servicio_documento(request)
     if servicio is None:
         return lista
-    # Cada historia lleva si está firmada y cuántas adendas tiene (lo calcula el servidor; no se guarda).
+    # Cada historia lleva si está firmada y cuántas adendas y otros documentos tiene (lo calcula el servidor; no se guarda).
     resumen = servicio.resumen_todas()
-    vacio = {"firmada": False, "firmada_en": None, "adendas": 0}
-    return [{**item, CAMPO_RESUMEN: resumen.get(str(item.get("id")), vacio)} for item in lista]
+    return [{**item, CAMPO_RESUMEN: resumen.get(str(item.get("id")), dict(RESUMEN_VACIO))} for item in lista]
 
 
 @router.get("/historias/pagina", dependencies=[requiere_accion(ACCION.HISTORIA_VER)])
@@ -58,6 +58,7 @@ def listar_pagina(
     estado: Annotated[str, Query(max_length=40)] = "",
     sistema: Annotated[str, Query(max_length=120)] = "",
     anio: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+    documento: Annotated[str, Query(max_length=20)] = "",
 ) -> dict[str, Any]:
     """Una página de historias con filtros: solo el resumen de cada fila y los datos del paginador."""
     servicio = servicio_documento(request)
@@ -65,7 +66,7 @@ def listar_pagina(
     return paginar_historia(
         _repo(request).listar_historias(),
         filtro=FiltroHistoria(codigo=codigo.strip(), titulo=titulo.strip(), estado=estado.strip(),
-                              sistema=sistema.strip(), anio=anio),
+                              sistema=sistema.strip(), anio=anio, documento=documento.strip()),
         pagina=pagina, cantidad=cantidad, resumen_documento=resumen, campo_documento=CAMPO_RESUMEN,
     )
 

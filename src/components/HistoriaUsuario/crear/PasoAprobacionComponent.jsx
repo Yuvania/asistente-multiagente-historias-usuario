@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAsistenteHistoria } from './AsistenteHistoriaContext';
 import { AlertaComponent } from '../../Comun/AlertaComponent';
+import { CasillaComponent } from '../../Comun/CasillaComponent';
 import { AreaTextoComponent } from '../../Comun/AreaTextoComponent';
 import { ArrowLeft, CheckCircle2, FileDown, Save } from 'lucide-react';
 import { BotonComponent } from '../../Comun/BotonComponent';
@@ -93,10 +94,10 @@ export const PasoAprobacionComponent = () => {
           </AlertaComponent>
         ) : workflowResponse?.interrupt?.kind === 'po_approval' && !workflowStoryEdited ? (
           <>
-            <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', margin: '1rem 0', fontSize: '0.95rem' }}>
-              <input type="checkbox" checked={confirmAnonymized} onChange={(e) => setConfirmAnonymized(e.target.checked)} style={{ marginTop: '0.2rem' }} />
-              <span>Confirmo que revisé la anonimización y que mi selección de Product Owner es deliberada.</span>
-            </label>
+            <CasillaComponent
+              id="aprobacion-confirmar-flujo" checked={confirmAnonymized} onChange={(e) => setConfirmAnonymized(e.target.checked)}
+              label="Confirmo que revisé la anonimización y que mi selección de Product Owner es deliberada."
+            />
             <WorkflowResultsPanel results={workflowResponse.results} />
             <WorkflowInterruptionForm
               interrupt={workflowResponse.interrupt}
@@ -119,17 +120,10 @@ export const PasoAprobacionComponent = () => {
             {workflowResponse.results?.completion_reason || `Etapa actual: ${workflowResponse.stage}.`}
           </AlertaComponent>
         ) : (
-          <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', margin: '1rem 0', fontSize: '0.95rem' }}>
-            <input
-              type="checkbox"
-              checked={confirmAnonymized}
-              onChange={(e) => setConfirmAnonymized(e.target.checked)}
-              style={{ marginTop: '0.2rem' }}
-            />
-            <span>
-              Apruebo esta HU como Product Owner y confirmo que no contiene datos personales reales (estudiantes, identificaciones, correos o teléfonos).
-            </span>
-          </label>
+          <CasillaComponent
+            id="aprobacion-confirmar" checked={confirmAnonymized} onChange={(e) => setConfirmAnonymized(e.target.checked)}
+            label="Apruebo esta HU como Product Owner y confirmo que no contiene datos personales reales (estudiantes, identificaciones, correos o teléfonos)."
+          />
         )}
 
         {approvalError && <AlertaComponent type="danger" title="No se pudo aprobar">{approvalError}</AlertaComponent>}

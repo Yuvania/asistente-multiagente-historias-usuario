@@ -42,15 +42,12 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     });
     await page.evaluate((datos) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([datos])), historia);
 
-    await test.step('La HU aprobada avisa que falta la firmada', async () => {
+    await test.step('Adjunta la HU firmada con «Adjuntar documento»', async () => {
       await page.goto(`/historias/${HISTORIA.id}`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('tab', { name: /Documentos/ }).click();
-      await expect(page.getByText('Aprobada, falta la HU firmada')).toBeVisible();
-    });
-
-    await test.step('Adjunta la HU firmada', async () => {
-      await page.getByRole('button', { name: 'Adjuntar HU firmada' }).click();
-      const formulario = page.getByRole('form', { name: 'Adjuntar la HU firmada' });
+      await page.getByRole('button', { name: 'Adjuntar documento' }).click();
+      const formulario = page.getByRole('dialog', { name: 'Adjuntar documento' });
+      await formulario.getByLabel(/Tipo de documento/).selectOption('firmada');
       await formulario.getByLabel(/Archivo/).setInputFiles(PDF);
       await formulario.getByRole('button', { name: 'Adjuntar', exact: true }).click();
       await expect(page.getByText(/la HU quedó firmada/)).toBeVisible();
@@ -62,8 +59,9 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     });
 
     await test.step('La adenda no se adjunta sin la lección aprendida', async () => {
-      await page.getByRole('button', { name: 'Adjuntar adenda' }).click();
-      const formulario = page.getByRole('form', { name: 'Adjuntar una adenda' });
+      await page.getByRole('button', { name: 'Adjuntar documento' }).click();
+      const formulario = page.getByRole('dialog', { name: 'Adjuntar documento' });
+      await formulario.getByLabel(/Tipo de documento/).selectOption('adenda');
       await formulario.getByLabel(/Archivo/).setInputFiles(DOCX);
       await formulario.getByLabel(/Qué cambia/).fill(ADENDA.motivo);
       await formulario.getByRole('button', { name: 'Adjuntar', exact: true }).click();

@@ -179,12 +179,15 @@ _SECCION_SIN_REGISTRO = {"src/components/Ayuda/AyudaComponent.jsx", "src/compone
 
 def test_las_pantallas_de_detalle_empiezan_por_datos_generales():
     """Ver, Editar y Crear (docs/marca.md › Ver, Editar y Crear): «1. Datos generales» es siempre la primera sección."""
-    patron = re.compile(r"secciones=\{\[\s*\{\s*id: '([a-z_]+)',\s*titulo: '([^']+)'")
+    # secciones={[ … ]} o secciones={registro ? [ … ] : []} (PaginaDetalleComponent mientras carga).
+    patron = re.compile(r"secciones=\{(?:[\w?.]+ \? )?\[\s*\{\s*id: '([a-z_]+)',\s*titulo: '([^']+)'")
     lista_pantalla = []
     for ruta in (RAIZ / "src").rglob("*.jsx"):
         relativa = ruta.relative_to(RAIZ).as_posix()
         texto = ruta.read_text(encoding="utf-8")
-        if "__tests__" in ruta.parts or relativa in _SECCION_SIN_REGISTRO or "<SeccionesConPestanasComponent" not in texto:
+        usa_secciones = "<SeccionesConPestanasComponent" in texto or "<PaginaDetalleComponent" in texto
+        if "__tests__" in ruta.parts or relativa.startswith("src/components/Comun/") or relativa in _SECCION_SIN_REGISTRO \
+                or not usa_secciones:
             continue
         lista_pantalla.append(relativa)
         encontrado = patron.search(texto)
@@ -196,3 +199,27 @@ def test_las_pantallas_de_detalle_empiezan_por_datos_generales():
         "El detalle de la HU (detalle/secciones.js) debe empezar por «Datos generales»."
     marca = (RAIZ / "docs" / "marca.md").read_text(encoding="utf-8")
     assert "## Ver, Editar y Crear" in marca and "«1. Datos generales» es siempre la primera sección" in marca
+
+
+# Campos que no usan los componentes comunes, con su motivo.
+_CAMPO_PROPIO = {
+    "src/components/AsistenteAyuda/AsistenteAyudaComponent.jsx": "caja de mensaje del chat de ayuda",
+    "src/components/AsistenteAnalista/PanelAsistenteComponent.jsx": "caja de mensaje del chat del asistente",
+    "src/components/AsistenteAnalista/MarkdownAsistenteComponent.jsx": "casilla de solo lectura del texto de un agente",
+    "src/components/Habilidad/ListaHabilidadComponent.jsx": "pendiente: Habilidades se ordena después de la presentación",
+    "src/components/Habilidad/ModalDetalleHabilidadComponent.jsx": "pendiente: Habilidades se ordena después de la presentación",
+}
+
+
+def test_los_formularios_usan_los_campos_comunes():
+    """Texto, área, lista, casilla y archivo se arman con src/components/Comun (etiqueta, ayuda y error accesibles)."""
+    patron = re.compile(r"<(input|select|textarea)\b")
+    infractor = []
+    for ruta in (RAIZ / "src").rglob("*.jsx"):
+        relativa = ruta.relative_to(RAIZ).as_posix()
+        if "__tests__" in ruta.parts or relativa.startswith("src/components/Comun/") or relativa in _CAMPO_PROPIO:
+            continue
+        if patron.search(ruta.read_text(encoding="utf-8")):
+            infractor.append(relativa)
+    assert not infractor, ("Use CampoTexto, AreaTexto, Selector, Casilla o CampoArchivo (src/components/Comun) en: "
+                           f"{infractor}")

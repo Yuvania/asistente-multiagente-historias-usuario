@@ -264,7 +264,7 @@ describe('workflow LangGraph conectado al wizard de HU', () => {
     expect(screen.queryByText(/polizas\.py/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Aprobación del Product Owner/i }));
     await user.click(screen.getByRole('checkbox'));
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'aprobar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'aprobar');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     await aceptarConfirmacion(user);
 
@@ -299,7 +299,7 @@ describe('workflow LangGraph conectado al wizard de HU', () => {
     await screen.findByLabelText(/^Quiero/i);
     await user.click(screen.getByRole('button', { name: /Aprobación del Product Owner/i }));
     await user.click(screen.getByRole('checkbox'));
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'devolver_redactor');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'devolver_redactor');
     await user.type(screen.getByLabelText(/Motivo de devolución/i), 'Aclare el criterio');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     await aceptarConfirmacion(user);

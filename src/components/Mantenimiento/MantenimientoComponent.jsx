@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { AlertaComponent } from '../Comun/AlertaComponent';
 import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
@@ -24,45 +23,24 @@ const useSeguridad = () => {
   }, []);
 
   useEffect(() => {
-    if (!seguridad) return;
-    cargarRol();
+    if (seguridad) cargarRol();
   }, [seguridad, cargarRol]);
 
-  return { seguridad, listaRol, error, cargarRol };
+  // Sin seguridad activa no hay usuarios ni roles: se explica en lugar de los filtros y la tabla.
+  const reemplazo = seguridad ? null : (
+    <AlertaComponent type="info" title="La seguridad no está activa en este ambiente">
+      En desarrollo local (sin ACCESO_USUARIO y ACCESO_CLAVE) todas las acciones están permitidas y no hay usuarios.
+    </AlertaComponent>
+  );
+  return { listaRol, errorCarga: error, cargarRol, reemplazo };
 };
 
-const PaginaSeguridad = ({ titulo, descripcion, children, seguridad, error }) => (
-  <div>
-    <TituloPaginaComponent title={titulo} description={descripcion} />
-    {!seguridad ? (
-      <AlertaComponent type="info" title="La seguridad no está activa en este ambiente">
-        En desarrollo local (sin ACCESO_USUARIO y ACCESO_CLAVE) todas las acciones están permitidas y no hay usuarios.
-      </AlertaComponent>
-    ) : (
-      <>
-        {error && <AlertaComponent type="danger" title="No se pudo cargar">{error}</AlertaComponent>}
-        {children}
-      </>
-    )}
-  </div>
-);
-
 export const MantenimientoUsuariosComponent = () => {
-  const { seguridad, listaRol, error } = useSeguridad();
-  return (
-    <PaginaSeguridad titulo="Usuarios" descripcion="Busque a una persona para ver o editar sus datos y sus roles."
-      seguridad={seguridad} error={error}>
-      <UsuariosMantenimientoComponent listaRol={listaRol} />
-    </PaginaSeguridad>
-  );
+  const { listaRol, errorCarga, reemplazo } = useSeguridad();
+  return <UsuariosMantenimientoComponent listaRol={listaRol} errorCarga={errorCarga} reemplazo={reemplazo} />;
 };
 
 export const MantenimientoRolesComponent = () => {
-  const { seguridad, listaRol, error, cargarRol } = useSeguridad();
-  return (
-    <PaginaSeguridad titulo="Roles y acciones" descripcion="Cree roles y asígneles acciones. Un rol inactivo deja de dar sus acciones."
-      seguridad={seguridad} error={error}>
-      <RolesMantenimientoComponent listaRol={listaRol} alCambiar={cargarRol} />
-    </PaginaSeguridad>
-  );
+  const { listaRol, errorCarga, cargarRol, reemplazo } = useSeguridad();
+  return <RolesMantenimientoComponent listaRol={listaRol} errorCarga={errorCarga} reemplazo={reemplazo} alCambiar={cargarRol} />;
 };

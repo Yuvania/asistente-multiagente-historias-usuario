@@ -23,43 +23,62 @@ describe('Documentos de la HU', () => {
     vi.mocked(documentosApi.subir).mockClear();
   });
 
-  it('una HU aprobada sin firmar avisa que falta la firmada y la adjunta', async () => {
+  it('un solo «Adjuntar documento»: se elige el tipo y la HU firmada se adjunta', async () => {
     const usuario = userEvent.setup();
     render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
-    expect(await screen.findByText('Aprobada, falta la HU firmada')).toBeInTheDocument();
     // La HU generada (Word o PDF de la revisión vigente) siempre se puede descargar.
-    const tabla = screen.getByRole('table', { name: 'Documentos de la HU' });
+    const tabla = await screen.findByRole('table', { name: 'Documentos de la HU' });
     expect(within(tabla).getByText('HU generada')).toBeInTheDocument();
     expect(within(tabla).getByText('Rev. 2')).toBeInTheDocument();
+    expect(screen.queryByText(/falta la HU firmada/)).not.toBeInTheDocument();
 
-    await usuario.click(screen.getByRole('button', { name: 'Adjuntar HU firmada' }));
-    const formulario = screen.getByRole('form', { name: 'Adjuntar la HU firmada' });
+    await usuario.click(await screen.findByRole('button', { name: 'Adjuntar documento' }));
+    const formulario = screen.getByRole('dialog', { name: 'Adjuntar documento' });
     await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(within(formulario).getByText('Elija el tipo de documento.')).toBeInTheDocument();
     expect(within(formulario).getByText('Elija un archivo.')).toBeInTheDocument();
     expect(documentosApi.subir).not.toHaveBeenCalled();
 
+    await usuario.selectOptions(within(formulario).getByLabelText(/Tipo de documento/), 'firmada');
     await usuario.upload(within(formulario).getByLabelText(/Archivo/), archivo('HU firmada.pdf'));
     await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
     expect(documentosApi.subir).toHaveBeenCalledWith('h-1', expect.objectContaining({ tipo: 'firmada' }));
     expect(await screen.findByText(/la HU quedó firmada/)).toBeInTheDocument();
   });
 
-  it('una HU firmada ofrece la adenda (con lección obligatoria) y crear una HU nueva', async () => {
+  it('«Otro» lleva una descripción opcional y se ve en la tabla con su tipo', async () => {
+    const usuario = userEvent.setup();
+    const MINUTA = { ...FIRMADA, id: 'd-2', tipo: 'otro', nombre: 'Minuta.pdf', motivo: 'Minuta con Negocio' };
+    vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, documentos: [MINUTA] });
+    render(<SeccionDocumentosComponent story={{ ...HISTORIA, status: 'borrador' }} onCrearHuNueva={vi.fn()} />);
+    const tabla = await screen.findByRole('table', { name: 'Documentos de la HU' });
+    expect(within(tabla).getByText('Otro')).toBeInTheDocument();
+    expect(within(tabla).getByText('Minuta con Negocio')).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Adjuntar documento' }));
+    const formulario = screen.getByRole('dialog', { name: 'Adjuntar documento' });
+    await usuario.selectOptions(within(formulario).getByLabelText(/Tipo de documento/), 'otro');
+    await usuario.upload(within(formulario).getByLabelText(/Archivo/), archivo('Correo.pdf'));
+    await usuario.type(within(formulario).getByLabelText(/Descripción/), 'Correo de Negocio');
+    await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
+    expect(documentosApi.subir).toHaveBeenCalledWith('h-1', expect.objectContaining({ tipo: 'otro', descripcion: 'Correo de Negocio' }));
+  });
+
+  it('la adenda pide la lección obligatoria; con la HU firmada se ofrece crear una HU nueva', async () => {
     const usuario = userEvent.setup();
     const onCrearHuNueva = vi.fn();
     vi.mocked(documentosApi.listar).mockResolvedValue({
       ...LISTA_BASE, documentos: [FIRMADA], resumen: { firmada: true, firmada_en: '2030-01-02T10:00:00Z', adendas: 0 },
     });
     render(<SeccionDocumentosComponent story={{ ...HISTORIA, documentos: { firmada: true } }} onCrearHuNueva={onCrearHuNueva} />);
-    expect(await screen.findByText(/Ya no admite revisiones/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Adjuntar HU firmada' })).not.toBeInTheDocument();
-    expect(screen.getByText('HU firmada.pdf')).toBeInTheDocument();
+    expect(await screen.findByText('HU firmada.pdf')).toBeInTheDocument();
 
     await usuario.click(screen.getByRole('button', { name: 'Crear HU nueva' }));
     expect(onCrearHuNueva).toHaveBeenCalled();
 
-    await usuario.click(screen.getByRole('button', { name: 'Adjuntar adenda' }));
-    const formulario = screen.getByRole('form', { name: 'Adjuntar una adenda' });
+    await usuario.click(screen.getByRole('button', { name: 'Adjuntar documento' }));
+    const formulario = screen.getByRole('dialog', { name: 'Adjuntar documento' });
+    await usuario.selectOptions(within(formulario).getByLabelText(/Tipo de documento/), 'adenda');
     await usuario.upload(within(formulario).getByLabelText(/Archivo/), archivo('Adenda.docx'));
     await usuario.type(within(formulario).getByLabelText(/Qué cambia/), 'Se corrige el nombre de la pantalla.');
     await usuario.click(within(formulario).getByRole('button', { name: 'Adjuntar' }));
@@ -86,7 +105,7 @@ describe('Documentos de la HU', () => {
     vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, almacenamiento_configurado: false });
     render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
     expect(await screen.findByText('No se pueden adjuntar documentos')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Adjuntar HU firmada' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adjuntar documento' })).not.toBeInTheDocument();
   });
 });
 

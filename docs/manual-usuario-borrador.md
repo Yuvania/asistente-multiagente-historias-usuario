@@ -70,14 +70,17 @@ Se usa cuando Negocio cambia el alcance. Siempre lleva a un nuevo análisis.
 
 En el detalle › Documentos. La HU generada se arma en Word o PDF con la plantilla de documento (código de formato, encabezado, pie con número de página) y la revisión vigente; las observaciones salen en una página final como tabla (Fecha, Tipo, Origen, Comentario, Estado). Ahí también se descargan la HU firmada y las adendas.
 
-### HU firmada y adendas
+### Documentos: HU firmada, adendas y otros
 
-La firma se hace fuera de la aplicación; en el detalle › Documentos se adjunta la HU firmada para guardarla (acción «Adjuntar la HU firmada y sus adendas»).
-- Una HU aprobada sin firmar lo avisa. Al adjuntar la firmada, la HU pasa a «Firmada».
-- Una HU firmada queda cerrada: no se edita, no admite solicitudes de cambio ni se elimina. Si cambia la funcionalidad, se crea una HU nueva (sin vínculo con la original); si el cambio es solo de forma, se adjunta una adenda.
-- La adenda exige escribir qué cambia y la lección aprendida (por qué fue necesaria). La lección queda aprobada y los agentes la usan en las próximas historias.
+En el detalle › Documentos, un solo botón: «Adjuntar documento» (acción «Adjuntar documentos a una HU»). Al adjuntar se elige el tipo:
+- **HU firmada:** la firma se hace fuera de la aplicación. Se adjunta cuando la HU está aprobada y la HU pasa a su último estado, «Firmada». Adjuntarla a tiempo le corresponde al Product Owner.
+- **Adenda:** sobre una HU firmada, solo para cambios de forma. Pide qué cambia y la lección aprendida (por qué fue necesaria); la lección queda aprobada y los agentes la usan en las próximas historias. La HU sigue firmada.
+- **Otro:** minuta, correo de Negocio, anexo… En cualquier estado, con una descripción opcional. No cambia la HU.
+
+Además:
+- Una HU firmada queda cerrada: no se edita, no admite solicitudes de cambio ni se elimina. Si cambia la funcionalidad, se crea una HU nueva (sin vínculo con la original).
 - Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB. Cada archivo guarda quién lo subió y cuándo; si se elimina, quién y cuándo.
-- El listado muestra «Firmada» y «Con adenda», y se puede filtrar por ellos.
+- En el listado, «Firmada» es un estado y la adenda se ve como «Con adenda» junto a él. El filtro Documentos busca las HU con adenda o con otros documentos.
 
 ### Eliminar
 
@@ -104,12 +107,12 @@ Aquí llegan los avisos, en una sola lista. Cada uno lleva su categoría y se pu
 
 Todo lo de las historias, desde el listado:
 - Ver el listado y las que están en proceso, para retomarlas o descartarlas.
-- El listado es una tabla paginada (10, 25, 50 o 100 por página) con filtros por Código, Título, Estado, Sistema y Año: se aplican con Buscar y Limpiar los quita. Muestra Acciones, Número de HU, Título, Estado, Sistema y Fecha de creación.
+- El listado es una tabla paginada (10, 25, 50 o 100 por página) con filtros por Código, Título, Estado, Sistema, Año y Documentos: se aplican con Buscar y Limpiar los quita. Muestra Acciones, Número de HU, Título, Estado, Sistema y Fecha de creación.
 - Crear (botón arriba a la derecha) abre el asistente de los agentes para una historia nueva.
 - Ver el detalle, editar y solicitar un cambio sobre una HU aprobada. El detalle muestra arriba el número de la HU, quién la creó y quién la modificó; el título, el estado y el sistema están en «Datos generales».
-- En el detalle › Documentos: descargar la HU en Word o PDF, adjuntar la HU firmada y sus adendas.
+- En el detalle › Documentos: descargar la HU en Word o PDF y adjuntar documentos (HU firmada, adenda u otro).
 - Una HU firmada ya no se edita ni admite cambios: si cambia la funcionalidad se crea una HU nueva; si el cambio es solo de forma se adjunta una adenda con su lección aprendida (obligatoria).
-- El listado muestra «Firmada» y «Con adenda», y se puede filtrar por ellos.
+- Estados: Borrador, En análisis, Pendiente de información, Generada, Revisada, Aprobada y Firmada (el último). «Con adenda» no es un estado: se busca con el filtro Documentos.
 
 ### Seguridad
 

@@ -41,7 +41,7 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("historia.rechazar", "Rechazar historia", MODULO_HISTORIA),
     Accion("historia.eliminar", "Eliminar historia", MODULO_HISTORIA),
     Accion("historia.descartar_en_proceso", "Descartar historia en proceso", MODULO_HISTORIA),
-    Accion("historia.documento_adjuntar", "Adjuntar la HU firmada y sus adendas", MODULO_HISTORIA),
+    Accion("historia.documento_adjuntar", "Adjuntar documentos a una HU", MODULO_HISTORIA),
     Accion("historia.documento_eliminar", "Eliminar documentos de una HU", MODULO_HISTORIA),
     Accion("cambio.solicitar", "Solicitar cambio a una historia aprobada", MODULO_CAMBIO),
     Accion("cambio.decidir", "Decidir sobre un cambio", MODULO_CAMBIO),

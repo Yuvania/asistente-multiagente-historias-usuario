@@ -1,18 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Eye, Pencil, PlusCircle, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Eye, Pencil, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { SelectorComponent } from '../Comun/SelectorComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
 import { BotonIconoComponent } from '../Comun/BotonIconoComponent';
-import { AlertaComponent } from '../Comun/AlertaComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
-import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
+import { PaginaListadoComponent } from '../Comun/PaginaListadoComponent';
 import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
+import { useConfirmacion } from '../Comun/ConfirmacionComponent';
+import { useAviso } from '../../hooks/useAviso';
+import { useFiltro } from '../../hooks/useFiltro';
 import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
-import { useConfirmacion } from '../Comun/ConfirmacionComponent';
 import { ACCION } from '../../config/acciones';
 import { normalizarTexto } from '../../utils/paginacionHistoria';
 import { LISTADO_ROL, ROL_ADMINISTRADOR } from './DatosRolComponent';
@@ -24,15 +24,14 @@ const OPCION_ESTADO = [
 
 // Roles y acciones: filtros, tabla paginada y, por fila, Ver (ojo), Editar (lápiz), Activar o Inactivar y Eliminar.
 // Crear, Ver y Editar abren su propia pantalla, con los datos generales y las acciones del rol.
-export const RolesMantenimientoComponent = ({ listaRol, alCambiar }) => {
+export const RolesMantenimientoComponent = ({ listaRol, alCambiar, errorCarga = '', reemplazo = null }) => {
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const editable = puede(ACCION.ROL_ADMINISTRAR);
-  const [borrador, setBorrador] = useState(FILTRO_VACIO);
-  const [filtro, setFiltro] = useState(FILTRO_VACIO);
+  const filtroRol = useFiltro(FILTRO_VACIO);
+  const { borrador, filtro, cambiar } = filtroRol;
   const navegar = useNavigate();
-  const ubicacion = useLocation();
-  const [aviso, setAviso] = useState(ubicacion.state?.aviso ?? '');
+  const [aviso, setAviso] = useAviso();
   const [error, setError] = useState('');
 
   const filtrada = useMemo(() => listaRol.filter((rol) => {
@@ -128,26 +127,24 @@ export const RolesMantenimientoComponent = ({ listaRol, alCambiar }) => {
   ];
 
   return (
-    <div className="mantenimiento">
-      {editable && (
-        <div className="mantenimiento__crear">
-          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => navegar(`${LISTADO_ROL}/nuevo`)}>Crear</BotonComponent>
-        </div>
+    <PaginaListadoComponent
+      titulo="Roles y acciones"
+      descripcion="Cree roles y asígneles acciones. Un rol inactivo deja de dar sus acciones."
+      onCrear={editable ? () => navegar(`${LISTADO_ROL}/nuevo`) : null}
+      reemplazo={reemplazo}
+      aviso={aviso}
+      error={errorCarga || error}
+      etiquetaFiltro="Filtros de roles"
+      filtro={filtroRol}
+      campos={(
+        <>
+          <CampoTextoComponent label="Nombre del rol" id="filtro-rol-nombre" value={borrador.nombre} maxLength={80}
+            placeholder="Parte del nombre" onChange={cambiar('nombre')} />
+          <SelectorComponent label="Estado" id="filtro-rol-estado" value={borrador.estado} options={OPCION_ESTADO}
+            onChange={cambiar('estado')} />
+        </>
       )}
-      {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
-      {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
-
-      <FiltroBusquedaComponent
-        etiqueta="Filtros de roles"
-        onBuscar={() => setFiltro({ ...borrador })}
-        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
-      >
-        <CampoTextoComponent label="Nombre del rol" id="filtro-rol-nombre" value={borrador.nombre} maxLength={80}
-          placeholder="Parte del nombre" onChange={(evento) => setBorrador({ ...borrador, nombre: evento.target.value })} />
-        <SelectorComponent label="Estado" id="filtro-rol-estado" value={borrador.estado} options={OPCION_ESTADO}
-          onChange={(evento) => setBorrador({ ...borrador, estado: evento.target.value })} />
-      </FiltroBusquedaComponent>
-
+    >
       <TablaPaginadaComponent
         etiqueta="Roles"
         columnas={columnas}
@@ -157,7 +154,6 @@ export const RolesMantenimientoComponent = ({ listaRol, alCambiar }) => {
         onCambiarCantidad={pagina.cambiarCantidad}
         mensajeVacio="No hay roles que coincidan con los filtros."
       />
-
-    </div>
+    </PaginaListadoComponent>
   );
 };

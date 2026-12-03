@@ -14,7 +14,9 @@ from sqlalchemy.dialects import mysql
 
 TIPO_FIRMADA = "firmada"
 TIPO_ADENDA = "adenda"
-LISTA_TIPO = (TIPO_FIRMADA, TIPO_ADENDA)
+TIPO_OTRO = "otro"
+LISTA_TIPO = (TIPO_FIRMADA, TIPO_ADENDA, TIPO_OTRO)
+RESUMEN_VACIO = {"firmada": False, "firmada_en": None, "adendas": 0, "otros": 0}
 
 _metadata = MetaData()
 _Largo = Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
@@ -23,7 +25,7 @@ documento_hu = Table(
     "documento_hu", _metadata,
     Column("id", String(36), primary_key=True),
     Column("historia_id", String(36), nullable=False),
-    Column("tipo", String(20), nullable=False),  # firmada | adenda
+    Column("tipo", String(20), nullable=False),  # firmada | adenda | otro
     Column("revision", Integer, nullable=False),  # revisión de la HU a la que corresponde
     Column("nombre", String(160), nullable=False),  # nombre original, ya limpio
     Column("extension", String(10), nullable=False),
@@ -31,7 +33,7 @@ documento_hu = Table(
     Column("tamano", Integer, nullable=False),
     Column("sha256", String(64), nullable=False),
     Column("clave", String(300), nullable=False),  # dónde está en el almacenamiento
-    Column("motivo", _Largo),  # adenda: qué cambió y por qué
+    Column("motivo", _Largo),  # adenda: qué cambia; otro: su descripción (opcional)
     Column("leccion_id", String(36)),  # adenda: la lección aprendida que se registró con ella
     Column("leccion", _Largo),  # adenda: el texto de esa lección, para mostrarlo junto al documento
     Column("subido_por", String(120)),
@@ -69,9 +71,10 @@ class RepositorioDocumento:
         return dict(fila._mapping) if fila else None
 
     def listar(self, historia_id: str) -> list[dict[str, Any]]:
-        """Los documentos vigentes de la HU: primero la firmada, después las adendas, de la más antigua a la más nueva."""
+        """Los documentos vigentes de la HU: la firmada, las adendas y los otros, de los más antiguos a los más nuevos."""
+        orden_tipo = case((_D.tipo == TIPO_FIRMADA, 0), (_D.tipo == TIPO_ADENDA, 1), else_=2)
         consulta = select(documento_hu).where(_D.historia_id == historia_id, _D.eliminado_en.is_(None)) \
-            .order_by(_D.tipo.desc(), _D.subido_en)
+            .order_by(orden_tipo, _D.subido_en)
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
 
@@ -86,7 +89,7 @@ class RepositorioDocumento:
                              .values(eliminado_por=(por or None) and por[:120], eliminado_en=_ahora()))
 
     def resumen(self, historia_id: str | None = None) -> dict[str, dict[str, Any]]:
-        """Por HU: si está firmada (y cuándo) y cuántas adendas tiene. Solo documentos vigentes."""
+        """Por HU: si está firmada (y cuándo), cuántas adendas y cuántos otros documentos tiene. Solo los vigentes."""
         # sum(case) y min(case) en lugar de FILTER: TiDB/MySQL no lo soportan.
         es_firmada = _D.tipo == TIPO_FIRMADA
         consulta = select(
@@ -94,6 +97,7 @@ class RepositorioDocumento:
             func.sum(case((es_firmada, 1), else_=0)).label("firmadas"),
             func.min(case((es_firmada, _D.subido_en), else_=None)).label("firmada_en"),
             func.sum(case((_D.tipo == TIPO_ADENDA, 1), else_=0)).label("adendas"),
+            func.sum(case((_D.tipo == TIPO_OTRO, 1), else_=0)).label("otros"),
         ).where(_D.eliminado_en.is_(None)).group_by(_D.historia_id)
         if historia_id:
             consulta = consulta.where(_D.historia_id == historia_id)
@@ -104,6 +108,7 @@ class RepositorioDocumento:
                 "firmada": int(fila.firmadas or 0) > 0,
                 "firmada_en": fila.firmada_en,
                 "adendas": int(fila.adendas or 0),
+                "otros": int(fila.otros or 0),
             }
             for fila in filas
         }

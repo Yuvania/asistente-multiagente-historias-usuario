@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertaComponent } from '../Comun/AlertaComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
-import { CargandoComponent } from '../Comun/CargandoComponent';
-import { EncabezadoDetalleComponent } from '../Comun/EncabezadoDetalleComponent';
-import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
+import { useNavigate, useParams } from 'react-router-dom';
+import { PaginaDetalleComponent } from '../Comun/PaginaDetalleComponent';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
 import { useUsuario } from '../../hooks/useUsuario';
 import { mantenimientoApi } from '../../services/seguridadApi';
@@ -42,16 +38,6 @@ export const EditarUsuarioComponent = () => {
   }, [usuario, dato]);
 
   const etiqueta = esNuevo ? 'Crear usuario' : 'Editar usuario';
-  if (!dato) {
-    return (
-      <div className="mantenimiento">
-        <EncabezadoDetalleComponent etiqueta={etiqueta} titulo="Usuario" onVolver={volver} />
-        {errorCarga ? <AlertaComponent type="danger" title="No se pudo cargar el usuario">{errorCarga}</AlertaComponent>
-          : <CargandoComponent texto="Cargando el usuario" />}
-      </div>
-    );
-  }
-
   const asignado = esNuevo ? rolPendiente : (usuario?.roles ?? []).map((rol) => rol.id);
 
   const alternarRol = async (rol, asignar) => {
@@ -109,42 +95,42 @@ export const EditarUsuarioComponent = () => {
     }
   };
 
+  const listo = Boolean(dato);
   return (
-    <div className="mantenimiento">
-      <EncabezadoDetalleComponent etiqueta={etiqueta} titulo={esNuevo ? 'Nuevo usuario' : usuario.nombre} onVolver={volver} />
-      <SeccionesConPestanasComponent
-        etiqueta="Secciones del usuario"
-        inicial="datos"
-        secciones={[
-          {
-            id: 'datos', titulo: 'Datos generales',
-            contenido: (
-              // Formulario solo de esta sección: la tabla de roles tiene sus propios filtros.
-              <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del usuario">
-                <FormularioUsuarioComponent dato={dato} onCambiar={setDato} esNuevo={esNuevo} conMicrosoft={conMicrosoft}
-                  puedeDesactivar={usuario?.id !== actual?.id} />
-              </form>
-            ),
-          },
-          {
-            id: 'roles', titulo: 'Roles', contador: asignado.length,
-            contenido: (
-              <>
-                <p className="form-hint">
-                  {esNuevo ? 'Los roles marcados se asignan al guardar.' : 'Marcar o desmarcar un rol aplica de inmediato.'}
-                </p>
-                <TablaRolUsuarioComponent listaRol={listaRol} asignado={asignado} onAlternar={alternarRol} error={errorRol} />
-              </>
-            ),
-          },
-        ]}
-      />
-      {error && <AlertaComponent type="danger" title="No se pudo guardar">{error}</AlertaComponent>}
-      <div className="mantenimiento__botones">
-        <Link className="btn btn--outline btn--md" to={LISTADO_USUARIO}>Cancelar</Link>
-        <BotonComponent type="submit" form={FORMULARIO} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
-      </div>
-    </div>
+    <PaginaDetalleComponent
+      className="mantenimiento"
+      etiqueta={etiqueta}
+      titulo={esNuevo ? 'Nuevo usuario' : (usuario?.nombre ?? 'Usuario')}
+      onVolver={volver}
+      listo={listo}
+      errorCarga={errorCarga}
+      textoCargando="Cargando el usuario"
+      etiquetaSecciones="Secciones del usuario"
+      secciones={listo ? [
+        {
+          id: 'datos', titulo: 'Datos generales',
+          contenido: (
+            // Formulario solo de esta sección: la tabla de roles tiene sus propios filtros.
+            <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del usuario">
+              <FormularioUsuarioComponent dato={dato} onCambiar={setDato} esNuevo={esNuevo} conMicrosoft={conMicrosoft}
+                puedeDesactivar={usuario?.id !== actual?.id} />
+            </form>
+          ),
+        },
+        {
+          id: 'roles', titulo: 'Roles', contador: asignado.length,
+          contenido: (
+            <>
+              <p className="form-hint">
+                {esNuevo ? 'Los roles marcados se asignan al guardar.' : 'Marcar o desmarcar un rol aplica de inmediato.'}
+              </p>
+              <TablaRolUsuarioComponent listaRol={listaRol} asignado={asignado} onAlternar={alternarRol} error={errorRol} />
+            </>
+          ),
+        },
+      ] : []}
+      pie={{ formulario: FORMULARIO, volverA: LISTADO_USUARIO, guardando, error }}
+    />
   );
 };
 

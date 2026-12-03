@@ -55,20 +55,20 @@ describe('WorkflowInterruptionForm', () => {
     );
     // La sesión se lee al montar: «Aprobar» aparece cuando llegan las acciones del usuario.
     expect(await screen.findByRole('option', { name: 'Aprobar HU' })).toBeInTheDocument();
-    const opciones = within(screen.getByLabelText('Decisión')).getAllByRole('option').map((opcion) => opcion.value);
+    const opciones = within(screen.getByLabelText(/^Decisión\*?$/)).getAllByRole('option').map((opcion) => opcion.value);
     expect(opciones).toContain('devolver_analista');
     // «Detener flujo» hacía lo mismo que rechazar: ya no se ofrece.
     expect(opciones).not.toContain('detener');
     expect(opciones).toContain('rechazar');
     // La decisión empieza vacía: nadie detiene ni rechaza un flujo por accidente.
-    expect(screen.getByLabelText('Decisión')).toHaveValue('');
+    expect(screen.getByLabelText(/^Decisión\*?$/)).toHaveValue('');
   });
 
   it('requires explicit PO approval confirmation and supports return with a reason', async () => {
     const user = userEvent.setup();
     const onResume = vi.fn();
     render(conModal(<WorkflowInterruptionForm interrupt={{ interrupt_id: 'po-1', kind: 'po_approval', payload: {} }} onResume={onResume} />));
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'devolver_redactor');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'devolver_redactor');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     expect(onResume).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText(/motivo de devolución/i), 'Aclarar resultado esperado');
@@ -93,9 +93,9 @@ describe('WorkflowInterruptionForm', () => {
       interrupt_id: 'change-1', kind: 'change_decision',
       payload: { change_recommendation: { lessons_proposed: [{ category: 'Validaciones', suggested_question: '¿Cuál es el límite?' }] } },
     }} onResume={onResume} />));
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'aplicar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'aplicar');
     expect(screen.getByLabelText('Decisión sobre la lección')).toHaveValue('');
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'rechazar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'rechazar');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     await responderModal(user, /^Confirmar$/);
     expect(onResume).toHaveBeenCalledWith({
@@ -107,7 +107,7 @@ describe('WorkflowInterruptionForm', () => {
     const user = userEvent.setup();
     const onResume = vi.fn();
     const { rerender } = render(conModal(<WorkflowInterruptionForm interrupt={{ interrupt_id: 'po-reject', kind: 'po_approval', payload: {} }} onResume={onResume} />));
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'rechazar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'rechazar');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     // Rechazar es una acción destructiva: el botón del modal es de peligro.
     expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Confirmar$/ })).toHaveClass('btn--danger');

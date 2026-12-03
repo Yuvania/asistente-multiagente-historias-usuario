@@ -2,6 +2,7 @@ import React from 'react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { AreaTextoComponent } from '../Comun/AreaTextoComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
+import { DatosGeneralesComponent } from '../Comun/DatosGeneralesComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { estadoSistema, textoFuente, textoHu, textoRevisionAutomatica } from '../../utils/formatoSistema';
 
@@ -9,39 +10,21 @@ export const DATO_VACIO = Object.freeze({ nombre: '', descripcion: '', repositor
 
 // «1. Datos generales» en Ver: campos de solo lectura.
 export const DatosGeneralesSistemaComponent = ({ sistema }) => (
-  <section className="card detalle-datos" aria-labelledby="sistema-datos-titulo">
-    <h2 id="sistema-datos-titulo" className="detalle-datos__titulo">Datos generales</h2>
-    <dl className="detalle-datos__lista">
-      <div className="detalle-datos__campo">
-        <dt>Sistema</dt>
-        <dd>{sistema.nombre}</dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Estado</dt>
-        <dd><InsigniaComponent variant={estadoSistema(sistema).variante}>{estadoSistema(sistema).texto}</InsigniaComponent></dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Fuentes</dt>
-        <dd>{textoFuente(sistema.resumen)}</dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Historias de usuario</dt>
-        <dd>{textoHu(sistema.hu)}</dd>
-      </div>
-      <div className="detalle-datos__campo detalle-datos__campo--ancho">
-        <dt>Descripción</dt>
-        <dd>{sistema.descripcion || '—'}</dd>
-      </div>
-      <div className="detalle-datos__campo detalle-datos__campo--ancho">
-        <dt>Repositorio de código</dt>
-        <dd><span className="sistema__codigo">{sistema.repositorio_url}</span> · rama {sistema.rama || 'main'}</dd>
-      </div>
-      <div className="detalle-datos__campo detalle-datos__campo--ancho">
-        <dt>Revisión automática del código</dt>
-        <dd>{textoRevisionAutomatica(sistema)}</dd>
-      </div>
-    </dl>
-  </section>
+  <DatosGeneralesComponent campos={[
+    { etiqueta: 'Sistema', valor: sistema.nombre },
+    {
+      etiqueta: 'Estado',
+      valor: <InsigniaComponent variant={estadoSistema(sistema).variante}>{estadoSistema(sistema).texto}</InsigniaComponent>,
+    },
+    { etiqueta: 'Fuentes', valor: textoFuente(sistema.resumen) },
+    { etiqueta: 'Historias de usuario', valor: textoHu(sistema.hu) },
+    { etiqueta: 'Descripción', valor: sistema.descripcion, ancho: true },
+    {
+      etiqueta: 'Repositorio de código', ancho: true,
+      valor: <><span className="sistema__codigo">{sistema.repositorio_url}</span> · rama {sistema.rama || 'main'}</>,
+    },
+    { etiqueta: 'Revisión automática del código', valor: textoRevisionAutomatica(sistema), ancho: true },
+  ]} />
 );
 
 // «1. Datos generales» en Crear y Editar: el formulario. El nombre no cambia si el sistema ya tiene HU

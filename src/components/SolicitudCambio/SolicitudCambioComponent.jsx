@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Send } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
+import { CasillaComponent } from '../Comun/CasillaComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
@@ -246,10 +247,8 @@ export const SolicitudCambioComponent = ({ story }) => {
                         onChange={update('clasificacion')}
                       />
                       {form.clasificacion === 'cambio_alcance' && <>
-                        <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', margin: '0.5rem 0 1rem', fontSize: '0.95rem' }}>
-                          <input id="change-sin-vacio" type="checkbox" checked={sinVacio} onChange={(event) => setSinVacio(event.target.checked)} style={{ marginTop: '0.2rem' }} />
-                          <span>No fue un vacío del análisis: Negocio cambió de decisión</span>
-                        </label>
+                        <CasillaComponent id="change-sin-vacio" checked={sinVacio} onChange={(event) => setSinVacio(event.target.checked)}
+                          label="No fue un vacío del análisis: Negocio cambió de decisión" />
                         {!sinVacio && <div className="grid-2">
                           <SelectorComponent label="¿Qué no se preguntó a tiempo?" id="change-cause" required options={ROOT_CAUSES} value={form.causa_raiz} onChange={update('causa_raiz')} />
                           <CampoTextoComponent label="Términos clave (opcional, separados por coma)" id="change-terms" value={form.terminos} onChange={update('terminos')} placeholder="Ej. endoso, vigencia" />

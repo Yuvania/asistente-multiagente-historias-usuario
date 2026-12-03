@@ -9,6 +9,7 @@ import { FiltroBusquedaComponent } from '../Comun/FiltroBusquedaComponent';
 import { TablaPaginadaComponent } from '../Comun/TablaPaginadaComponent';
 import { ModalComponent } from '../Comun/ModalComponent';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
+import { useFiltro } from '../../hooks/useFiltro';
 import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { sistemasApi } from '../../services/sistemasApi';
 import { ETIQUETA_TIPO, NOMBRE_COLUMNA } from '../../utils/formatoSistema';
@@ -59,12 +60,14 @@ const DialogoFuente = ({ tipo, fuente, onCerrar, onGuardar }) => {
   );
 };
 
+const FILTRO_VACIO = Object.freeze({ texto: '' });
+
 // Sección «Glosario» o «Reglas» de un sistema. En Ver es de solo lectura; en Editar trae Crear y, por fila, Editar
 // y Eliminar, que se guardan de una vez, sin esperar el Guardar de la página.
 export const TablaFuenteSistemaComponent = ({ sistemaId, tipo, lista = [], editable = false, onCambio }) => {
   const confirmar = useConfirmacion();
-  const [borrador, setBorrador] = useState('');
-  const [filtro, setFiltro] = useState('');
+  const filtroFuente = useFiltro(FILTRO_VACIO);
+  const { borrador, filtro: { texto: filtro }, cambiar } = filtroFuente;
   const [dialogo, setDialogo] = useState(null); // { fuente } para editar o { fuente: null } para agregar
   const [error, setError] = useState('');
   const nombre = NOMBRE_COLUMNA[tipo];
@@ -132,11 +135,11 @@ export const TablaFuenteSistemaComponent = ({ sistemaId, tipo, lista = [], edita
       {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
       <FiltroBusquedaComponent
         etiqueta={`Filtros de ${ETIQUETA_TIPO[tipo].toLowerCase()}`}
-        onBuscar={() => setFiltro(borrador)}
-        onLimpiar={() => { setBorrador(''); setFiltro(''); }}
+        onBuscar={filtroFuente.buscar}
+        onLimpiar={filtroFuente.limpiar}
       >
-        <CampoTextoComponent id={`filtro-fuente-${tipo}`} label={nombre} value={borrador} maxLength={200}
-          placeholder="Parte del nombre o de la descripción" onChange={(evento) => setBorrador(evento.target.value)} />
+        <CampoTextoComponent id={`filtro-fuente-${tipo}`} label={nombre} value={borrador.texto} maxLength={200}
+          placeholder="Parte del nombre o de la descripción" onChange={cambiar('texto')} />
       </FiltroBusquedaComponent>
       <TablaPaginadaComponent
         etiqueta={ETIQUETA_TIPO[tipo]}

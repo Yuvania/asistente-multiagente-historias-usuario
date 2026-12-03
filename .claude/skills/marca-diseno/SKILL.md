@@ -23,6 +23,10 @@ La guía completa es `docs/marca.md`. Léela antes de tocar la interfaz. Una tar
    - Crear: todo, tablas incluidas, se guarda solo con Guardar.
    - Modal solo para una fila de una tabla y para confirmar; nunca para un registro completo.
    - El `<form>` envuelve solo Datos generales; el botón Guardar lo envía con `form="…"` (sin formularios anidados).
+9. **Componentes reutilizables, como en la plataforma de referencia:** una pantalla nueva solo declara sus campos, columnas y secciones.
+   - Listado: `PaginaListadoComponent` + `useFiltro` + `TablaPaginadaComponent`.
+   - Ver, Editar y Crear: `PaginaDetalleComponent`; solo lectura con `DatosGeneralesComponent`; asignaciones con `TablaAsignacionComponent`.
+   - Campos: `CampoTexto`, `AreaTexto`, `Selector`, `Casilla` y `CampoArchivo` (nunca `<input>`, `<select>` ni `<textarea>` sueltos; lo vigila una prueba).
 
 ## Dónde va cada cosa
 - Color o token nuevo: `_theme.scss` (claro y oscuro) + documentarlo en `docs/marca.md`. Solo si el equipo lo pidió.

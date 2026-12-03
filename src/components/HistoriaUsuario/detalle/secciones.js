@@ -36,12 +36,15 @@ const DEFINICION = [
   },
   { id: 'analisis', titulo: 'Análisis del requerimiento', visible: (story) => Boolean(story.analysis) },
   { id: 'plantilla', titulo: 'Datos de la plantilla', visible: tienePlantilla },
-  // La HU generada (Word o PDF), la HU firmada y sus adendas. El contador son los documentos adjuntos.
+  // La HU generada (Word o PDF) y los documentos adjuntos (firmada, adendas y otros). El contador son los adjuntos.
   {
     id: 'documentos',
     titulo: 'Documentos',
     visible: () => true,
-    contador: (story) => (resumenDocumentos(story).firmada ? 1 : 0) + resumenDocumentos(story).adendas,
+    contador: (story) => {
+      const resumen = resumenDocumentos(story);
+      return (resumen.firmada ? 1 : 0) + resumen.adendas + resumen.otros;
+    },
   },
   // Solo para quien puede ver las métricas (acción «Ver el consumo del modelo»).
   { id: 'consumo', titulo: 'Consumo del modelo', visible: (_story, opcion) => Boolean(opcion.puedeVerConsumo) },

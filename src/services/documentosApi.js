@@ -33,7 +33,7 @@ async function enviar(path, { method, body }) {
 
 export const documentosApi = Object.freeze({
   listar: (historiaId, { signal } = {}) => request(ruta(historiaId), { signal }),
-  subir: async (historiaId, { archivo, tipo, motivo = '', leccion = '', categoria = '' }) => {
+  subir: async (historiaId, { archivo, tipo, motivo = '', leccion = '', categoria = '', descripcion = '' }) => {
     const datos = new FormData();
     datos.append('archivo', archivo, archivo.name);
     datos.append('tipo', tipo);
@@ -42,6 +42,7 @@ export const documentosApi = Object.freeze({
       datos.append('leccion', leccion);
       datos.append('categoria', categoria);
     }
+    if (tipo === 'otro' && descripcion) datos.append('descripcion', descripcion);
     const response = await enviar(ruta(historiaId), { method: 'POST', body: datos });
     return response.json();
   },

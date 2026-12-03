@@ -8,6 +8,7 @@
 // Ver docs/arquitectura.md y la skill «agregar-agente».
 import React from 'react';
 import { AreaTextoComponent } from '../components/Comun/AreaTextoComponent';
+import { SelectorComponent } from '../components/Comun/SelectorComponent';
 import { ACCION } from '../config/acciones';
 
 // [valor, etiqueta, acción que hace falta]. Solo se muestran las opciones que la persona tiene permitidas.
@@ -116,14 +117,20 @@ const CamposRespuestaNegocio = ({ interrupt, valor, cambiar }) => {
   );
 };
 
+const OPCION_LECCION = [
+  { value: '', label: 'Dejar como propuesta' },
+  { value: 'aprobar', label: 'Aprobar lección' },
+  { value: 'rechazar', label: 'Rechazar lección' },
+];
+
 const SelectorDecision = ({ id, lista, valor, cambiar, puede }) => (
-  <>
-    <label htmlFor={id}>Decisión</label>
-    <select id={id} className="select" required value={valor.decision} onChange={(event) => cambiar({ decision: event.target.value })}>
-      <option value="">Seleccione una decisión</option>
-      {opcionesPermitidas(lista, puede).map(([opcion, etiqueta]) => <option key={opcion} value={opcion}>{etiqueta}</option>)}
-    </select>
-  </>
+  <SelectorComponent
+    id={id} label="Decisión" required value={valor.decision} onChange={(event) => cambiar({ decision: event.target.value })}
+    options={[
+      { value: '', label: 'Seleccione una decisión' },
+      ...opcionesPermitidas(lista, puede).map(([opcion, etiqueta]) => ({ value: opcion, label: etiqueta })),
+    ]}
+  />
 );
 
 const Motivo = ({ id, valor, cambiar }) => (
@@ -217,17 +224,13 @@ export const registroInterrupcion = Object.freeze({
         {valor.decision === 'aplicar' && (interrupt.payload?.change_recommendation?.lessons_proposed ?? []).map((lesson, index) => (
           <div className="workflow-human-form__lesson" key={`${lesson.category}-${index}`}>
             <p><strong>Lección propuesta:</strong> {lesson.suggested_question}</p>
-            <label htmlFor={`workflow-lesson-${index}`}>Decisión sobre la lección</label>
-            <select
+            <SelectorComponent
               id={`workflow-lesson-${index}`}
-              className="select"
+              label="Decisión sobre la lección"
               value={valor.lessonDecisions[index] ?? ''}
               onChange={(event) => cambiar({ lessonDecisions: { ...valor.lessonDecisions, [index]: event.target.value } })}
-            >
-              <option value="">Dejar como propuesta</option>
-              <option value="aprobar">Aprobar lección</option>
-              <option value="rechazar">Rechazar lección</option>
-            </select>
+              options={OPCION_LECCION}
+            />
           </div>
         ))}
       </>

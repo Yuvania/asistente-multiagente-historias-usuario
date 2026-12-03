@@ -1,26 +1,12 @@
 import React from 'react';
+import { CampoFormularioComponent, atributoCampo } from './CampoFormularioComponent';
 
+// Campo de texto de una línea (también correo, contraseña, número o fecha con type).
 export const CampoTextoComponent = React.forwardRef(({
-  label,
-  id,
-  required = false,
-  hint,
-  error,
-  className = '',
-  ...props
-}, ref) => {
-  return (
-    <div className="form-group">
-      {label && (
-        <label htmlFor={id}>
-          {label}
-          {required && <span className="required">*</span>}
-        </label>
-      )}
-      <input id={id} ref={ref} className={`input ${className}`} {...props} />
-      {hint && <p className="form-hint">{hint}</p>}
-      {error && <p className="form-hint" style={{ color: 'var(--color-danger-text)' }}>{error}</p>}
-    </div>
-  );
-});
-CampoTextoComponent.displayName = 'Input';
+  label, id, required = false, hint, error, className = '', claseGrupo = '', ...props
+}, ref) => (
+  <CampoFormularioComponent id={id} label={label} required={required} hint={hint} error={error} className={claseGrupo}>
+    <input id={id} ref={ref} className={`input ${className}`.trim()} {...atributoCampo({ id, required, hint, error })} {...props} />
+  </CampoFormularioComponent>
+));
+CampoTextoComponent.displayName = 'CampoTextoComponent';

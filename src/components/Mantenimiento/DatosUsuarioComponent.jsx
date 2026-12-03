@@ -3,33 +3,24 @@ import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { TablaAsignacionComponent } from '../Comun/TablaAsignacionComponent';
+import { DatosGeneralesComponent } from '../Comun/DatosGeneralesComponent';
+import { CasillaComponent } from '../Comun/CasillaComponent';
 
 export const LISTADO_USUARIO = '/seguridad/usuarios';
 export const USUARIO_VACIO = Object.freeze({ usuario: '', nombre: '', clave: '', activo: true });
 
 // «1. Datos generales» en Ver: campos de solo lectura.
 export const DatosGeneralesUsuarioComponent = ({ usuario }) => (
-  <section className="card detalle-datos" aria-labelledby="usuario-datos-titulo">
-    <h2 id="usuario-datos-titulo" className="detalle-datos__titulo">Datos generales</h2>
-    <dl className="detalle-datos__lista">
-      <div className="detalle-datos__campo">
-        <dt>Nombre</dt>
-        <dd>{usuario.nombre}</dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Usuario</dt>
-        <dd>{usuario.usuario}</dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Estado</dt>
-        <dd>
-          {usuario.activo
-            ? <InsigniaComponent variant="aprobada">Activo</InsigniaComponent>
-            : <InsigniaComponent variant="borrador">Inactivo</InsigniaComponent>}
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <DatosGeneralesComponent campos={[
+    { etiqueta: 'Nombre', valor: usuario.nombre },
+    { etiqueta: 'Usuario', valor: usuario.usuario },
+    {
+      etiqueta: 'Estado',
+      valor: usuario.activo
+        ? <InsigniaComponent variant="aprobada">Activo</InsigniaComponent>
+        : <InsigniaComponent variant="borrador">Inactivo</InsigniaComponent>,
+    },
+  ]} />
 );
 
 // «1. Datos generales» en Crear y Editar. Con Microsoft la contraseña la administra Microsoft. Una persona no se
@@ -51,11 +42,8 @@ export const FormularioUsuarioComponent = ({ dato, onCambiar, esNuevo, conMicros
         )}
       </div>
       {!esNuevo && puedeDesactivar && (
-        <label className="mantenimiento__casilla">
-          <input type="checkbox" checked={dato.activo}
-            onChange={(evento) => onCambiar({ ...dato, activo: evento.target.checked })} />
-          <span>Usuario activo (si se desactiva, no puede ingresar)</span>
-        </label>
+        <CasillaComponent id="usuario-activo" checked={dato.activo} label="Usuario activo"
+          hint="Si se desactiva, no puede ingresar." onChange={(evento) => onCambiar({ ...dato, activo: evento.target.checked })} />
       )}
     </TarjetaComponent>
   );

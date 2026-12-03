@@ -7,6 +7,8 @@
   funcionalidad) o adjuntar una adenda (cuando el cambio es solo de forma).
 - Al subir una adenda es obligatorio escribir la lección aprendida: se registra como cambio «adenda» con su
   lección, que entra aprobada (la escribe una persona con el permiso) y la consultan los agentes después.
+- «Otro» (minuta, correo de Negocio, anexo…) se adjunta en cualquier estado, con una descripción opcional, y no
+  cambia el estado de la HU. Adjuntar a tiempo la HU firmada y las adendas es responsabilidad del Product Owner.
 - Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB.
 """
 from __future__ import annotations
@@ -17,7 +19,9 @@ from typing import Any
 
 from agentes.analista.memory.repositorio import CATEGORIAS, RepositorioError, RepositorioHU, detect_personal_data
 from agentes.documentos.almacenamiento_service import Almacenamiento, AlmacenamientoError
-from agentes.documentos.repositorio_documento import TIPO_ADENDA, TIPO_FIRMADA, RepositorioDocumento
+from agentes.documentos.repositorio_documento import (
+    RESUMEN_VACIO, TIPO_ADENDA, TIPO_FIRMADA, TIPO_OTRO, RepositorioDocumento,
+)
 from agentes.documentos.validacion import (
     LISTA_FORMATO, DocumentoInvalidoError, nombre_seguro, tamano_maximo_bytes, validar_documento,
 )
@@ -69,7 +73,7 @@ class DocumentoService:
 
     # --- Estado de la HU -------------------------------------------------------------------------------
     def resumen(self, historia_id: str) -> dict[str, Any]:
-        return self.documentos.resumen(historia_id).get(historia_id) or {"firmada": False, "firmada_en": None, "adendas": 0}
+        return self.documentos.resumen(historia_id).get(historia_id) or dict(RESUMEN_VACIO)
 
     def resumen_todas(self) -> dict[str, dict[str, Any]]:
         return self.documentos.resumen()
@@ -147,8 +151,20 @@ class DocumentoService:
         return self._guardar(historia, TIPO_ADENDA, nombre, contenido, usuario,
                              adenda={"motivo": motivo, "leccion": leccion, "categoria": categoria})
 
+    def subir_otro(self, historia_id: str, *, nombre: str, contenido: bytes, usuario: dict[str, Any],
+                   descripcion: str = "") -> dict[str, Any]:
+        historia = self._historia(historia_id)
+        descripcion = (descripcion or "").strip()
+        if len(descripcion) > 300:
+            raise DocumentoError(CODIGO_DOCUMENTO_INVALIDO, "La descripción admite 300 caracteres.")
+        hallazgo = detect_personal_data(descripcion) if descripcion else []
+        if hallazgo:
+            raise DocumentoError(CODIGO_DOCUMENTO_INVALIDO, "La descripción parece contener datos personales ("
+                                 + ", ".join(hallazgo) + "). Anonimícela antes de guardarla.")
+        return self._guardar(historia, TIPO_OTRO, nombre, contenido, usuario, descripcion=descripcion or None)
+
     def _guardar(self, historia: dict[str, Any], tipo: str, nombre: str, contenido: bytes, usuario: dict[str, Any],
-                 *, adenda: dict[str, str] | None = None) -> dict[str, Any]:
+                 *, adenda: dict[str, str] | None = None, descripcion: str | None = None) -> dict[str, Any]:
         almacen = self._almacen()
         nombre = nombre_seguro(nombre)
         try:
@@ -177,7 +193,7 @@ class DocumentoService:
                 "id": documento_id, "historia_id": historia_id, "tipo": tipo,
                 "revision": _revision(historia), "nombre": nombre, "extension": formato.extension,
                 "tipo_contenido": formato.tipo_contenido, "tamano": len(contenido), "sha256": huella, "clave": clave,
-                "motivo": adenda["motivo"] if adenda else None, "leccion_id": leccion_id,
+                "motivo": adenda["motivo"] if adenda else descripcion, "leccion_id": leccion_id,
                 "leccion": adenda["leccion"] if adenda else None,
                 "subido_por": (usuario.get("nombre") or "")[:120] or None,
                 "subido_por_usuario": (str(usuario.get("id") or ""))[:60] or None,

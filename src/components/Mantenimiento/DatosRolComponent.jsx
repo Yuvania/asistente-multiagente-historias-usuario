@@ -4,6 +4,7 @@ import { AreaTextoComponent } from '../Comun/AreaTextoComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { InsigniaComponent } from '../Comun/InsigniaEstadoComponent';
 import { TablaAsignacionComponent } from '../Comun/TablaAsignacionComponent';
+import { DatosGeneralesComponent } from '../Comun/DatosGeneralesComponent';
 import { fechaCorta } from '../../utils/paginacionHistoria';
 
 export const LISTADO_ROL = '/seguridad/roles';
@@ -16,31 +17,17 @@ export const auditoriaRol = (rol) => [
 
 // «1. Datos generales» en Ver: campos de solo lectura.
 export const DatosGeneralesRolComponent = ({ rol }) => (
-  <section className="card detalle-datos" aria-labelledby="rol-datos-titulo">
-    <h2 id="rol-datos-titulo" className="detalle-datos__titulo">Datos generales</h2>
-    <dl className="detalle-datos__lista">
-      <div className="detalle-datos__campo">
-        <dt>Nombre del rol</dt>
-        <dd>{rol.nombre}</dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Estado</dt>
-        <dd>
-          {rol.activo === false
-            ? <InsigniaComponent variant="borrador">Inactivo</InsigniaComponent>
-            : <InsigniaComponent variant="aprobada">Activo</InsigniaComponent>}
-        </dd>
-      </div>
-      <div className="detalle-datos__campo">
-        <dt>Usuarios con este rol</dt>
-        <dd>{rol.usuarios ?? 0}</dd>
-      </div>
-      <div className="detalle-datos__campo detalle-datos__campo--ancho">
-        <dt>Descripción</dt>
-        <dd>{rol.descripcion || '—'}</dd>
-      </div>
-    </dl>
-  </section>
+  <DatosGeneralesComponent campos={[
+    { etiqueta: 'Nombre del rol', valor: rol.nombre },
+    {
+      etiqueta: 'Estado',
+      valor: rol.activo === false
+        ? <InsigniaComponent variant="borrador">Inactivo</InsigniaComponent>
+        : <InsigniaComponent variant="aprobada">Activo</InsigniaComponent>,
+    },
+    { etiqueta: 'Usuarios con este rol', valor: rol.usuarios ?? 0 },
+    { etiqueta: 'Descripción', valor: rol.descripcion, ancho: true },
+  ]} />
 );
 
 // «1. Datos generales» en Crear y Editar. El rol Administrador no cambia de nombre.

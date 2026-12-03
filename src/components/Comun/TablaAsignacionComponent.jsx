@@ -5,6 +5,7 @@ import { AlertaComponent } from './AlertaComponent';
 import { InsigniaComponent } from './InsigniaEstadoComponent';
 import { FiltroBusquedaComponent } from './FiltroBusquedaComponent';
 import { TablaPaginadaComponent } from './TablaPaginadaComponent';
+import { useFiltro } from '../../hooks/useFiltro';
 import { usePaginacionLocal } from '../../hooks/usePaginacionLocal';
 import { normalizarTexto } from '../../utils/paginacionHistoria';
 
@@ -17,8 +18,8 @@ const FILTRO_VACIO = Object.freeze({ nombre: '', asignacion: '' });
 export const TablaAsignacionComponent = ({
   id, etiqueta, nombreColumna, lista = [], asignado = [], onAlternar, femenino = false, error = '',
 }) => {
-  const [borrador, setBorrador] = useState(FILTRO_VACIO);
-  const [filtro, setFiltro] = useState(FILTRO_VACIO);
+  const filtroAsignacion = useFiltro(FILTRO_VACIO);
+  const { borrador, filtro, cambiar } = filtroAsignacion;
   const [ocupado, setOcupado] = useState(false);
   const conjunto = useMemo(() => new Set(asignado), [asignado]);
   const texto = femenino
@@ -80,13 +81,13 @@ export const TablaAsignacionComponent = ({
       {error && <AlertaComponent type="danger" title="No se pudo completar">{error}</AlertaComponent>}
       <FiltroBusquedaComponent
         etiqueta={`Filtros de ${etiqueta.toLowerCase()}`}
-        onBuscar={() => setFiltro({ ...borrador })}
-        onLimpiar={() => { setBorrador(FILTRO_VACIO); setFiltro(FILTRO_VACIO); }}
+        onBuscar={filtroAsignacion.buscar}
+        onLimpiar={filtroAsignacion.limpiar}
       >
         <CampoTextoComponent label={nombreColumna} id={`filtro-${id}-nombre`} value={borrador.nombre} maxLength={120}
-          placeholder="Parte del nombre" onChange={(evento) => setBorrador({ ...borrador, nombre: evento.target.value })} />
+          placeholder="Parte del nombre" onChange={cambiar('nombre')} />
         <SelectorComponent label="Asignación" id={`filtro-${id}-asignacion`} value={borrador.asignacion} options={opcionAsignacion}
-          onChange={(evento) => setBorrador({ ...borrador, asignacion: evento.target.value })} />
+          onChange={cambiar('asignacion')} />
       </FiltroBusquedaComponent>
       <TablaPaginadaComponent
         etiqueta={etiqueta}

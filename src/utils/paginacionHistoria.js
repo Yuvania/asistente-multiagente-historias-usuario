@@ -1,8 +1,8 @@
-import { estadoVisible, tieneAdenda } from './documentosHu';
+import { estadoVisible, tieneAdenda, tieneOtro } from './documentosHu';
 
 // Filtros del listado de historias. El servidor aplica los mismos (agentes/historias/paginacion.py); este archivo
 // los usa sin backend (pruebas, desarrollo local) sobre la caché del navegador.
-export const FILTRO_HISTORIA_VACIO = Object.freeze({ codigo: '', titulo: '', estado: '', sistema: '', anio: '' });
+export const FILTRO_HISTORIA_VACIO = Object.freeze({ codigo: '', titulo: '', estado: '', sistema: '', anio: '', documento: '' });
 
 export const OPCION_ESTADO_HISTORIA = Object.freeze([
   { value: '', label: 'Todos' },
@@ -11,9 +11,15 @@ export const OPCION_ESTADO_HISTORIA = Object.freeze([
   { value: 'pendiente_de_informacion', label: 'Pendiente de información' },
   { value: 'generada', label: 'Generada' },
   { value: 'revisada', label: 'Revisada' },
-  { value: 'aprobada', label: 'Aprobada (sin firmar)' },
+  { value: 'aprobada', label: 'Aprobada' },
   { value: 'firmada', label: 'Firmada' },
+]);
+
+// Documentos adjuntos: la adenda no es un estado (la HU sigue firmada); se busca aquí.
+export const OPCION_DOCUMENTO_HISTORIA = Object.freeze([
+  { value: '', label: 'Todos' },
   { value: 'con_adenda', label: 'Con adenda' },
+  { value: 'con_otro', label: 'Con otros documentos' },
 ]);
 
 export const normalizarTexto = (texto) => String(texto ?? '')
@@ -35,7 +41,8 @@ export function filtrarHistoria(lista = [], filtro = FILTRO_HISTORIA_VACIO) {
     if (filtro.titulo && !contiene(historia.title, filtro.titulo)) return false;
     if (filtro.sistema && normalizarTexto(historia.system) !== normalizarTexto(filtro.sistema)) return false;
     if (filtro.anio && anioDe(historia) !== Number(filtro.anio)) return false;
-    if (filtro.estado === 'con_adenda') return tieneAdenda(historia);
+    if (filtro.documento === 'con_adenda' && !tieneAdenda(historia)) return false;
+    if (filtro.documento === 'con_otro' && !tieneOtro(historia)) return false;
     if (filtro.estado) return estadoVisible(historia) === filtro.estado;
     return true;
   });

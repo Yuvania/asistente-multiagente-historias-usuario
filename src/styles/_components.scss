@@ -165,6 +165,22 @@
   }
 }
 
+// Error de un campo (CampoFormularioComponent): debajo de la ayuda, en el color de peligro de la marca.
+.form-hint.form-error { color: var(--color-danger-text); }
+
+// Casilla con su texto (CasillaComponent).
+.casilla {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.6rem;
+  align-items: start;
+  margin: 0.75rem 0;
+
+  &__control { width: 18px; height: 18px; margin-top: 0.15rem; accent-color: $color-primary; cursor: pointer; }
+  &__texto { font-size: 0.95rem; color: $color-text-primary; cursor: pointer; }
+  &__nota { grid-column: 2; .form-hint { margin: 0.2rem 0 0; } }
+}
+
 .input, .textarea, .select {
   width: 100%;
   padding: 0.65rem 0.85rem;

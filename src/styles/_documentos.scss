@@ -11,34 +11,6 @@
 
   &__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-  &__formulario {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 1rem 1.25rem;
-    border: 1px solid $color-border;
-    border-radius: $radius-md;
-    background-color: $color-surface;
-
-    h3 { margin: 0; font-size: 1rem; font-weight: 600; }
-  }
-
-  &__formulario-encabezado { @include flex-between; margin-bottom: 0.5rem; }
-
-  &__cerrar {
-    border: none;
-    background: transparent;
-    color: $color-text-muted;
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: $radius-sm;
-
-    &:hover { background-color: $color-surface-hover; }
-  }
-
-  &__formulario-acciones { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
-  &__error { color: $color-danger-text; }
-
   &__tabla-contenedor { overflow-x: auto; }
 
   &__tabla {

@@ -72,7 +72,7 @@ describe('Gestor de Cambios post_grooming', () => {
     expect(screen.getByText(/No cambia la regla de negocio/)).toBeInTheDocument();
     expect(screen.getByText(/Lecciones propuestas \(no aprobadas\)/)).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'aplicar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'aplicar');
     expect(screen.getByLabelText('Decisión sobre la lección')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
     await waitFor(() => expect(resumeWorkflow).toHaveBeenCalledTimes(1));
@@ -97,7 +97,7 @@ describe('Gestor de Cambios post_grooming', () => {
     await user.type(await screen.findByLabelText(/Solicitud de cambio/i), 'Agregar fecha alternativa');
     await user.click(screen.getByRole('button', { name: /Analizar con Gestor de Cambios/i }));
     await screen.findByText(/Recomendación del Gestor de Cambios: cambio_alcance/i);
-    await user.selectOptions(screen.getByLabelText('Decisión'), 'aplicar');
+    await user.selectOptions(screen.getByLabelText(/^Decisión\*?$/), 'aplicar');
     await user.click(screen.getByRole('button', { name: /Confirmar y continuar/i }));
 
     expect(resumeWorkflow).toHaveBeenCalledWith(pendingDecision.workflow_id, expect.objectContaining({ interrupt_id: 'change-interrupt-1', response: { decision: 'aplicar', lesson_decisions: [] } }), expect.anything());

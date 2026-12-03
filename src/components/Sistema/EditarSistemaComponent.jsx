@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AlertaComponent } from '../Comun/AlertaComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
-import { CargandoComponent } from '../Comun/CargandoComponent';
-import { EncabezadoDetalleComponent } from '../Comun/EncabezadoDetalleComponent';
-import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
+import { PaginaDetalleComponent } from '../Comun/PaginaDetalleComponent';
 import { useSistema } from '../../hooks/useSistema';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
@@ -42,17 +39,7 @@ export const EditarSistemaComponent = () => {
     }
   }, [sistema, dato]);
 
-  if (!sistema || !dato) {
-    return (
-      <div className="sistema">
-        <EncabezadoDetalleComponent etiqueta="Editar sistema" titulo="Sistema" onVolver={() => navegar(LISTADO)} />
-        {errorCarga ? <AlertaComponent type="danger" title="No se pudo cargar el sistema">{errorCarga}</AlertaComponent>
-          : <CargandoComponent texto="Cargando el sistema" />}
-      </div>
-    );
-  }
-
-  const errorCampo = {
+  const errorCampo = !dato ? {} : {
     nombre: dato.nombre.trim().length < 2 ? 'Escriba el nombre del sistema.' : '',
     repositorio: validarRepositorio(dato.repositorio_url),
   };
@@ -74,51 +61,51 @@ export const EditarSistemaComponent = () => {
     }
   };
 
-  const fuentes = sistema.fuentes ?? {};
+  const fuentes = sistema?.fuentes ?? {};
+  const listo = Boolean(sistema && dato);
   return (
-    <div className="sistema">
-      <EncabezadoDetalleComponent etiqueta="Editar sistema" titulo={sistema.nombre} auditoria={auditoriaSistema(sistema)}
-        onVolver={() => navegar(LISTADO)} />
-      <AvisoCodigoSistemaComponent sistema={sistema} />
-      <SeccionesConPestanasComponent
-        etiqueta="Secciones del sistema"
-        inicial="datos"
-        secciones={[
-          {
-            id: 'datos', titulo: 'Datos generales',
-            contenido: (
-              // Formulario solo de esta sección: las tablas tienen sus propios filtros y modales.
-              <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del sistema">
-                <FormularioSistemaComponent dato={dato} onCambiar={setDato} error={tocado ? errorCampo : {}}
-                  bloqueado={!puedeDatos} nombreBloqueado={(sistema.hu?.total ?? 0) > 0}
-                  nota={<p className="form-hint">Si cambia el repositorio o la rama, el código se vuelve a leer al guardar.</p>} />
-              </form>
-            ),
-          },
-          {
-            id: 'glosario', titulo: 'Glosario', contador: (fuentes.glosario ?? []).length,
-            contenido: (
-              <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="glosario" lista={fuentes.glosario}
-                editable={puedeFuentes} onCambio={recargar} />
-            ),
-          },
-          {
-            id: 'regla', titulo: 'Reglas', contador: (fuentes.regla ?? []).length,
-            contenido: (
-              <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="regla" lista={fuentes.regla}
-                editable={puedeFuentes} onCambio={recargar} />
-            ),
-          },
-        ]}
-      />
-      {error && <AlertaComponent type="danger" title="No se pudo guardar">{error}</AlertaComponent>}
-      {guardando && <AlertaComponent type="info">Guardando… si cambió el repositorio, puede tardar hasta un minuto.</AlertaComponent>}
-      <div className="mantenimiento__botones">
-        <Link className="btn btn--outline btn--md" to={LISTADO}>Cancelar</Link>
-        {puedeDatos && (
-          <BotonComponent type="submit" form={FORMULARIO} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
-        )}
-      </div>
-    </div>
+    <PaginaDetalleComponent
+      className="sistema"
+      etiqueta="Editar sistema"
+      titulo={sistema?.nombre ?? 'Sistema'}
+      auditoria={sistema ? auditoriaSistema(sistema) : []}
+      onVolver={() => navegar(LISTADO)}
+      listo={listo}
+      errorCarga={errorCarga}
+      textoCargando="Cargando el sistema"
+      antes={sistema && <AvisoCodigoSistemaComponent sistema={sistema} />}
+      etiquetaSecciones="Secciones del sistema"
+      secciones={listo ? [
+        {
+          id: 'datos', titulo: 'Datos generales',
+          contenido: (
+            // Formulario solo de esta sección: las tablas tienen sus propios filtros y modales.
+            <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del sistema">
+              <FormularioSistemaComponent dato={dato} onCambiar={setDato} error={tocado ? errorCampo : {}}
+                bloqueado={!puedeDatos} nombreBloqueado={(sistema.hu?.total ?? 0) > 0}
+                nota={<p className="form-hint">Si cambia el repositorio o la rama, el código se vuelve a leer al guardar.</p>} />
+            </form>
+          ),
+        },
+        {
+          id: 'glosario', titulo: 'Glosario', contador: (fuentes.glosario ?? []).length,
+          contenido: (
+            <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="glosario" lista={fuentes.glosario}
+              editable={puedeFuentes} onCambio={recargar} />
+          ),
+        },
+        {
+          id: 'regla', titulo: 'Reglas', contador: (fuentes.regla ?? []).length,
+          contenido: (
+            <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="regla" lista={fuentes.regla}
+              editable={puedeFuentes} onCambio={recargar} />
+          ),
+        },
+      ] : []}
+      pie={{
+        formulario: FORMULARIO, volverA: LISTADO, guardando, puedeGuardar: puedeDatos, error,
+        nota: guardando && <AlertaComponent type="info">Guardando… si cambió el repositorio, puede tardar hasta un minuto.</AlertaComponent>,
+      }}
+    />
   );
 };

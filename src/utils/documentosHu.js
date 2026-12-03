@@ -1,8 +1,12 @@
-// Documentos de una HU: la HU firmada y sus adendas (las reglas las valida el servidor; aquí se muestran).
-// Una HU aprobada pasa a «Firmada» cuando se adjunta su documento firmado; desde ahí queda cerrada a revisiones:
-// si cambia la funcionalidad se crea una HU nueva y si el cambio es solo de forma se adjunta una adenda.
+// Documentos de una HU: la HU firmada, sus adendas y otros documentos (las reglas las valida el servidor).
+// Una HU aprobada pasa a «Firmada» (su último estado) cuando se adjunta su documento firmado; desde ahí queda cerrada
+// a revisiones: si cambia la funcionalidad se crea una HU nueva y si el cambio es solo de forma se adjunta una adenda,
+// y la HU sigue firmada. «Otro» (minuta, correo, anexo) se adjunta en cualquier estado y no cambia nada.
 
-export const TIPO_DOCUMENTO = Object.freeze({ firmada: 'HU firmada', adenda: 'Adenda' });
+export const TIPO_DOCUMENTO = Object.freeze({ firmada: 'HU firmada', adenda: 'Adenda', otro: 'Otro' });
+export const OPCION_TIPO_DOCUMENTO = Object.freeze(
+  Object.entries(TIPO_DOCUMENTO).map(([value, label]) => ({ value, label })),
+);
 export const EXTENSION_PERMITIDA = Object.freeze(['.pdf', '.docx', '.xlsx']);
 export const ACEPTA_ARCHIVO = EXTENSION_PERMITIDA.join(',');
 export const TAMANO_MAXIMO_MB = 10;
@@ -10,15 +14,17 @@ export const CATEGORIA_LECCION = Object.freeze([
   'Reglas de negocio', 'Datos requeridos', 'Validaciones', 'Excepciones', 'Comportamiento esperado',
 ]);
 
-// El servidor agrega a cada historia { firmada, firmada_en, adendas }; una historia vieja puede no traerlo.
+// El servidor agrega a cada historia { firmada, firmada_en, adendas, otros }; una historia vieja puede no traerlo.
 export const resumenDocumentos = (story) => ({
   firmada: Boolean(story?.documentos?.firmada),
   firmadaEn: story?.documentos?.firmada_en ?? null,
   adendas: Number(story?.documentos?.adendas) || 0,
+  otros: Number(story?.documentos?.otros) || 0,
 });
 
 export const estaFirmada = (story) => resumenDocumentos(story).firmada;
 export const tieneAdenda = (story) => resumenDocumentos(story).adendas > 0;
+export const tieneOtro = (story) => resumenDocumentos(story).otros > 0;
 
 // El estado que se muestra: «firmada» en lugar de «aprobada» cuando ya tiene su documento firmado.
 export const estadoVisible = (story) => (estaFirmada(story) ? 'firmada' : story?.status);

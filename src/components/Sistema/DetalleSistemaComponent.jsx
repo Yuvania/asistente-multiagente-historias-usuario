@@ -1,9 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertaComponent } from '../Comun/AlertaComponent';
-import { CargandoComponent } from '../Comun/CargandoComponent';
-import { EncabezadoDetalleComponent } from '../Comun/EncabezadoDetalleComponent';
-import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
+import { PaginaDetalleComponent } from '../Comun/PaginaDetalleComponent';
 import { useSistema } from '../../hooks/useSistema';
 import { textoRevision } from '../../utils/formatoSistema';
 import { fechaCorta } from '../../utils/paginacionHistoria';
@@ -37,38 +35,31 @@ export const DetalleSistemaComponent = () => {
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const { sistema, error } = useSistema(id);
+  const fuentes = sistema?.fuentes ?? {};
 
-  if (!sistema) {
-    return (
-      <div className="sistema">
-        <EncabezadoDetalleComponent etiqueta="Sistema" titulo="Sistema" onVolver={() => navegar(LISTADO)} />
-        {error ? <AlertaComponent type="danger" title="No se pudo cargar el sistema">{error}</AlertaComponent>
-          : <CargandoComponent texto="Cargando el sistema" />}
-      </div>
-    );
-  }
-
-  const fuentes = sistema.fuentes ?? {};
   return (
-    <div className="sistema">
-      <EncabezadoDetalleComponent etiqueta="Sistema" titulo={sistema.nombre} auditoria={auditoriaSistema(sistema)}
-        onVolver={() => navegar(LISTADO)} />
-      <AvisoCodigoSistemaComponent sistema={sistema} revision={ubicacion.state?.revision} />
-      <SeccionesConPestanasComponent
-        etiqueta="Secciones del sistema"
-        inicial="datos"
-        secciones={[
-          { id: 'datos', titulo: 'Datos generales', contenido: <DatosGeneralesSistemaComponent sistema={sistema} /> },
-          {
-            id: 'glosario', titulo: 'Glosario', contador: (fuentes.glosario ?? []).length,
-            contenido: <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="glosario" lista={fuentes.glosario} />,
-          },
-          {
-            id: 'regla', titulo: 'Reglas', contador: (fuentes.regla ?? []).length,
-            contenido: <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="regla" lista={fuentes.regla} />,
-          },
-        ]}
-      />
-    </div>
+    <PaginaDetalleComponent
+      className="sistema"
+      etiqueta="Sistema"
+      titulo={sistema?.nombre ?? 'Sistema'}
+      auditoria={sistema ? auditoriaSistema(sistema) : []}
+      onVolver={() => navegar(LISTADO)}
+      listo={Boolean(sistema)}
+      errorCarga={error}
+      textoCargando="Cargando el sistema"
+      antes={sistema && <AvisoCodigoSistemaComponent sistema={sistema} revision={ubicacion.state?.revision} />}
+      etiquetaSecciones="Secciones del sistema"
+      secciones={sistema ? [
+        { id: 'datos', titulo: 'Datos generales', contenido: <DatosGeneralesSistemaComponent sistema={sistema} /> },
+        {
+          id: 'glosario', titulo: 'Glosario', contador: (fuentes.glosario ?? []).length,
+          contenido: <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="glosario" lista={fuentes.glosario} />,
+        },
+        {
+          id: 'regla', titulo: 'Reglas', contador: (fuentes.regla ?? []).length,
+          contenido: <TablaFuenteSistemaComponent sistemaId={sistema.id} tipo="regla" lista={fuentes.regla} />,
+        },
+      ] : []}
+    />
   );
 };
