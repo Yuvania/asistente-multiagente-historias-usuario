@@ -43,7 +43,7 @@ describe('edición de criterios de aceptación', () => {
     const cuando = await screen.findByLabelText('Cuando');
     await user.clear(cuando);
     await user.type(cuando, 'se cancela');
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardado().acceptanceCriteria[0].when).toBe('se cancela'));
     expect(guardado().criteriosModificados).toBe(true);
     expect(guardado().analisisDesactualizado).toBeUndefined();
@@ -55,7 +55,7 @@ describe('edición de criterios de aceptación', () => {
     const user = userEvent.setup();
     renderAt(`/historias/${STORY.id}/editar`);
     await screen.findByText(/Editar Historia/);
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardado().updatedBy).toBeDefined());
     expect(guardado().criteriosModificados).toBeUndefined();
   });
@@ -67,7 +67,7 @@ describe('edición de criterios de aceptación', () => {
     await abrir(user, /Criterios de aceptación/);
     const entonces = await screen.findByLabelText('Entonces');
     await user.clear(entonces);
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Revise los criterios de aceptación')).toBeInTheDocument();
     expect(screen.getAllByText(/Complete Dado que, Cuando y Entonces del criterio 1/).length).toBeGreaterThan(0);
     expect(guardado().acceptanceCriteria[0].then).toBe('se registra');

@@ -49,7 +49,7 @@ Las HU que todavía no terminan aparecen arriba del listado, en «En proceso», 
 
 ### Ver detalle
 
-Muestra la historia en pestañas (Historia, Criterios de aceptación, Preguntas pendientes, Observaciones, Historial, Análisis, Datos de la plantilla y Documentos); cada pestaña aparece solo si la HU tiene ese dato, salvo Documentos, que siempre está. En Observaciones, las dependencias y los pendientes técnicos se pueden marcar como atendidos. Si hay preguntas pendientes o el análisis quedó desactualizado, avisa y ofrece responderlas o volver a analizar.
+Muestra la historia en pestañas (Historia, Criterios de aceptación, Preguntas pendientes, Observaciones, Historial, Análisis, Datos de la plantilla y Documentos); cada pestaña aparece solo si la HU tiene ese dato, salvo Documentos, que siempre está. Ver es solo consulta: muestra y descarga, pero no cambia nada. Si hay preguntas pendientes o el análisis quedó desactualizado, lo avisa; se responden, se vuelve a analizar y las dependencias y pendientes técnicos se marcan como atendidos en Editar.
 
 ### Editar
 
@@ -72,13 +72,13 @@ En el detalle › Documentos. La HU generada se arma en Word o PDF con la planti
 
 ### Documentos: HU firmada, adendas y otros
 
-En el detalle › Documentos, un solo botón: «Adjuntar documento» (acción «Adjuntar documentos a una HU»). Al adjuntar se elige el tipo:
+En Editar › Documentos, un solo botón: «Adjuntar documento» (acción «Adjuntar documentos a una HU»); en Ver solo se consultan y descargan. Al adjuntar se elige el tipo:
 - **HU firmada:** la firma se hace fuera de la aplicación. Se adjunta cuando la HU está aprobada y la HU pasa a su último estado, «Firmada». Adjuntarla a tiempo le corresponde al Product Owner.
 - **Adenda:** sobre una HU firmada, solo para cambios de forma. Pide qué cambia y la lección aprendida (por qué fue necesaria); la lección queda aprobada y los agentes la usan en las próximas historias. La HU sigue firmada.
 - **Otro:** minuta, correo de Negocio, anexo… En cualquier estado, con una descripción opcional. No cambia la HU.
 
 Además:
-- Una HU firmada queda cerrada: no se edita, no admite solicitudes de cambio ni se elimina. Si cambia la funcionalidad, se crea una HU nueva (sin vínculo con la original).
+- Una HU firmada queda cerrada: no admite cambios, solicitudes de cambio ni se elimina. Su Editar solo permite adjuntar o eliminar documentos. Si cambia la funcionalidad, se crea una HU nueva desde el listado (sin vínculo con la original).
 - Solo PDF, Word (.docx) y Excel (.xlsx), sin macros y de hasta 10 MB. Cada archivo guarda quién lo subió y cuándo; si se elimina, quién y cuándo.
 - En el listado, «Firmada» es un estado y la adenda se ve como «Con adenda» junto a él. El filtro Documentos busca las HU con adenda o con otros documentos.
 
@@ -110,7 +110,7 @@ Todo lo de las historias, desde el listado:
 - El listado es una tabla paginada (10, 25, 50 o 100 por página) con filtros por Código, Título, Estado, Sistema, Año y Documentos: se aplican con Buscar y Limpiar los quita. Muestra Acciones, Número de HU, Título, Estado, Sistema y Fecha de creación.
 - Crear (botón arriba a la derecha) abre el asistente de los agentes para una historia nueva.
 - Ver el detalle, editar y solicitar un cambio sobre una HU aprobada. El detalle muestra arriba el número de la HU, quién la creó y quién la modificó; el título, el estado y el sistema están en «Datos generales».
-- En el detalle › Documentos: descargar la HU en Word o PDF y adjuntar documentos (HU firmada, adenda u otro).
+- En Ver › Documentos se descarga la HU en Word o PDF y sus documentos; en Editar › Documentos se adjuntan (HU firmada, adenda u otro).
 - Una HU firmada ya no se edita ni admite cambios: si cambia la funcionalidad se crea una HU nueva; si el cambio es solo de forma se adjunta una adenda con su lección aprendida (obligatoria).
 - Estados: Borrador, En análisis, Pendiente de información, Generada, Revisada, Aprobada y Firmada (el último). «Con adenda» no es un estado: se busca con el filtro Documentos.
 

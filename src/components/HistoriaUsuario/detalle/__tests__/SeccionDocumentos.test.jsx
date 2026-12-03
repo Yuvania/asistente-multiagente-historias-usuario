@@ -25,7 +25,7 @@ describe('Documentos de la HU', () => {
 
   it('un solo «Adjuntar documento»: se elige el tipo y la HU firmada se adjunta', async () => {
     const usuario = userEvent.setup();
-    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    render(<SeccionDocumentosComponent story={HISTORIA} editable />);
     // La HU generada (Word o PDF de la revisión vigente) siempre se puede descargar.
     const tabla = await screen.findByRole('table', { name: 'Documentos de la HU' });
     expect(within(tabla).getByText('HU generada')).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('Documentos de la HU', () => {
     const usuario = userEvent.setup();
     const MINUTA = { ...FIRMADA, id: 'd-2', tipo: 'otro', nombre: 'Minuta.pdf', motivo: 'Minuta con Negocio' };
     vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, documentos: [MINUTA] });
-    render(<SeccionDocumentosComponent story={{ ...HISTORIA, status: 'borrador' }} onCrearHuNueva={vi.fn()} />);
+    render(<SeccionDocumentosComponent story={{ ...HISTORIA, status: 'borrador' }} editable />);
     const tabla = await screen.findByRole('table', { name: 'Documentos de la HU' });
     expect(within(tabla).getByText('Otro')).toBeInTheDocument();
     expect(within(tabla).getByText('Minuta con Negocio')).toBeInTheDocument();
@@ -64,17 +64,14 @@ describe('Documentos de la HU', () => {
     expect(documentosApi.subir).toHaveBeenCalledWith('h-1', expect.objectContaining({ tipo: 'otro', descripcion: 'Correo de Negocio' }));
   });
 
-  it('la adenda pide la lección obligatoria; con la HU firmada se ofrece crear una HU nueva', async () => {
+  it('la adenda pide la lección obligatoria', async () => {
     const usuario = userEvent.setup();
-    const onCrearHuNueva = vi.fn();
     vi.mocked(documentosApi.listar).mockResolvedValue({
       ...LISTA_BASE, documentos: [FIRMADA], resumen: { firmada: true, firmada_en: '2030-01-02T10:00:00Z', adendas: 0 },
     });
-    render(<SeccionDocumentosComponent story={{ ...HISTORIA, documentos: { firmada: true } }} onCrearHuNueva={onCrearHuNueva} />);
+    render(<SeccionDocumentosComponent story={{ ...HISTORIA, documentos: { firmada: true } }} editable />);
     expect(await screen.findByText('HU firmada.pdf')).toBeInTheDocument();
-
-    await usuario.click(screen.getByRole('button', { name: 'Crear HU nueva' }));
-    expect(onCrearHuNueva).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Crear HU nueva' })).not.toBeInTheDocument();
 
     await usuario.click(screen.getByRole('button', { name: 'Adjuntar documento' }));
     const formulario = screen.getByRole('dialog', { name: 'Adjuntar documento' });
@@ -93,17 +90,19 @@ describe('Documentos de la HU', () => {
     }));
   });
 
-  it('descarga un documento adjunto con su nombre', async () => {
+  it('en Ver solo se consulta: descarga, pero no adjunta ni elimina', async () => {
     const usuario = userEvent.setup();
     vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, documentos: [FIRMADA], resumen: { firmada: true, adendas: 0 } });
-    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    render(<SeccionDocumentosComponent story={HISTORIA} />);
     await usuario.click(await screen.findByRole('button', { name: 'Descargar HU firmada.pdf' }));
     expect(documentosApi.descargar).toHaveBeenCalledWith('h-1', FIRMADA);
+    expect(screen.queryByRole('button', { name: 'Adjuntar documento' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Eliminar HU firmada.pdf' })).not.toBeInTheDocument();
   });
 
   it('sin almacenamiento configurado lo explica y no ofrece adjuntar', async () => {
     vi.mocked(documentosApi.listar).mockResolvedValue({ ...LISTA_BASE, almacenamiento_configurado: false });
-    render(<SeccionDocumentosComponent story={HISTORIA} onCrearHuNueva={vi.fn()} />);
+    render(<SeccionDocumentosComponent story={HISTORIA} editable />);
     expect(await screen.findByText('No se pueden adjuntar documentos')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Adjuntar documento' })).not.toBeInTheDocument();
   });

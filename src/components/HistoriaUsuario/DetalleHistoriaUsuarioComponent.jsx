@@ -3,9 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
-import { EVENTO_SINCRONIZADO, getStoryById, updateStory } from '../../utils/storage';
-import { bitacoraConEstado } from '../../utils/bitacora';
-import { construirReanalisis } from '../../utils/plantillaHu';
+import { EVENTO_SINCRONIZADO, getStoryById } from '../../utils/storage';
+import { estaFirmada } from '../../utils/documentosHu';
 import { EncabezadoHistoriaComponent } from './detalle/EncabezadoHistoriaComponent';
 import { AvisosHistoriaComponent } from './detalle/AvisosHistoriaComponent';
 import { NavegacionSeccionesComponent, idPanel, idPestana } from '../Comun/SeccionesComponent';
@@ -23,14 +22,16 @@ import { ConsumoHistoriaComponent } from '../Metricas/ConsumoHistoriaComponent';
 import { useSesion } from '../Sesion/SesionContext';
 import { ACCION } from '../../config/acciones';
 
-// Contenedor: carga la HU, decide la navegación y delega cada sección en su componente.
+// Ver una HU: solo se consulta (y se descargan sus documentos); todo lo que cambia algo está en Editar.
+// soloDocumentos: Editar de una HU firmada (o de quien solo puede adjuntar documentos): todo se ve como en Ver,
+// salvo la sección Documentos, donde se adjunta y se elimina.
 // Todas las secciones quedan montadas (solo se oculta la inactiva) para no perder lo escrito al cambiar de pestaña.
-export const DetalleHistoriaUsuarioComponent = () => {
+export const DetalleHistoriaUsuarioComponent = ({ soloDocumentos = false }) => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { puede } = useSesion();
   const [story, setStory] = useState(null);
-  const [seccionPedida, setSeccionPedida] = useState(SECCION_INICIAL);
+  const [seccionPedida, setSeccionPedida] = useState(soloDocumentos ? 'documentos' : SECCION_INICIAL);
 
   useEffect(() => {
     const refrescar = () => setStory(getStoryById(id));
@@ -59,26 +60,12 @@ export const DetalleHistoriaUsuarioComponent = () => {
     datos: <SeccionDatosGeneralesComponent story={story} />,
     historia: <SeccionHistoriaComponent story={story} />,
     criterios: <SeccionCriteriosComponent story={story} />,
-    preguntas: story.pendingQuestions?.length > 0 && (
-      <SeccionPreguntasPendientesComponent
-        story={story}
-        onResponder={() => navigate(`/historias/${story.id}/editar`, { state: { abrirPreguntas: true } })}
-      />
-    ),
-    observaciones: (
-      <SeccionObservacionesComponent
-        story={story}
-        onCambiarEstado={(indice, estado) => {
-          const actualizada = updateStory(story.id, { bitacora: bitacoraConEstado(story, indice, estado) });
-          if (actualizada) setStory(actualizada);
-        }}
-      />
-    ),
+    preguntas: story.pendingQuestions?.length > 0 && <SeccionPreguntasPendientesComponent story={story} />,
+    observaciones: <SeccionObservacionesComponent story={story} />,
     revisiones: <SeccionRevisionesComponent story={story} />,
     analisis: story.analysis && <SeccionAnalisisComponent story={story} />,
     plantilla: <SeccionPlantillaComponent story={story} />,
-    // Una HU nueva no queda vinculada a la original: se abre el asistente vacío.
-    documentos: <SeccionDocumentosComponent story={story} onCrearHuNueva={() => navigate('/historias/nueva')} />,
+    documentos: <SeccionDocumentosComponent story={story} editable={soloDocumentos} />,
     consumo: puedeVerConsumo && <ConsumoHistoriaComponent historiaId={story.id} />,
   };
 
@@ -86,12 +73,17 @@ export const DetalleHistoriaUsuarioComponent = () => {
     <div>
       <EncabezadoHistoriaComponent
         story={story}
+        etiqueta={soloDocumentos ? 'Editar historia de usuario' : 'Historia de usuario'}
         onVolver={() => navigate('/historias')}
       />
-      <AvisosHistoriaComponent
-        story={story}
-        onReanalizar={() => navigate('/historias/nueva', { state: { prefill: construirReanalisis(story), reanalizarId: story.id } })}
-      />
+      {soloDocumentos && (
+        <AlertaComponent type="info" title={estaFirmada(story) ? 'HU firmada' : 'Solo documentos'}>
+          {estaFirmada(story)
+            ? 'La HU está firmada y no admite cambios: aquí solo se adjuntan o eliminan documentos (adenda u otro).'
+            : 'Su rol solo permite adjuntar o eliminar documentos de la HU.'}
+        </AlertaComponent>
+      )}
+      <AvisosHistoriaComponent story={story} />
       <div className="detalle-layout">
         <NavegacionSeccionesComponent secciones={secciones} activa={activa} onSelect={setSeccionPedida} />
         <div className="detalle-contenido">

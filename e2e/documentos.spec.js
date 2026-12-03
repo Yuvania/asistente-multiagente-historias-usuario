@@ -42,15 +42,23 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     });
     await page.evaluate((datos) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([datos])), historia);
 
-    await test.step('Adjunta la HU firmada con «Adjuntar documento»', async () => {
+    await test.step('Ver solo consulta: no ofrece adjuntar', async () => {
       await page.goto(`/historias/${HISTORIA.id}`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('tab', { name: /Documentos/ }).click();
+      await expect(page.getByRole('table', { name: 'Documentos de la HU' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Adjuntar documento' })).toHaveCount(0);
+    });
+
+    await test.step('En Editar adjunta la HU firmada con «Adjuntar documento»', async () => {
+      await page.goto(`/historias/${HISTORIA.id}/editar`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('tab', { name: /Documentos/ }).click();
       await page.getByRole('button', { name: 'Adjuntar documento' }).click();
       const formulario = page.getByRole('dialog', { name: 'Adjuntar documento' });
       await formulario.getByLabel(/Tipo de documento/).selectOption('firmada');
       await formulario.getByLabel(/Archivo/).setInputFiles(PDF);
       await formulario.getByRole('button', { name: 'Adjuntar', exact: true }).click();
-      await expect(page.getByText(/la HU quedó firmada/)).toBeVisible();
+      // Firmada: la HU queda cerrada y Editar pasa a «solo documentos».
+      await expect(page.getByText(/aquí solo se adjuntan o eliminan documentos/)).toBeVisible();
       await expect(page.getByRole('table', { name: 'Documentos de la HU' }).getByText('HU firmada.pdf')).toBeVisible();
       // El estado de la HU está en «1. Datos generales».
       await page.getByRole('tab', { name: /Datos generales/ }).click();
@@ -77,7 +85,7 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     });
   });
 
-  test('una HU firmada no se edita ni admite cambios', async ({ page }) => {
+  test('una HU firmada no admite cambios: Editar solo abre sus documentos', async ({ page }) => {
     const firmada = { ...HISTORIA, documentos: { firmada: true, firmada_en: FIRMADA.subido_en, adendas: 1 } };
     await abrirSinSeguridad(page, '/', { listaHistoria: [firmada] });
     await page.evaluate((datos) => localStorage.setItem('historias_usuario_prototipo', JSON.stringify([datos])), firmada);
@@ -86,10 +94,11 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
     const tarjeta = page.getByRole('table', { name: 'Historias de usuario' }).getByRole('row').filter({ hasText: HISTORIA.title });
     await expect(tarjeta.getByText('Firmada')).toBeVisible();
     await expect(tarjeta.getByText('Con adenda')).toBeVisible();
-    await expect(tarjeta.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+    await expect(tarjeta.getByRole('button', { name: 'Editar' })).toHaveCount(1);
     await expect(tarjeta.getByRole('button', { name: 'Solicitar cambio' })).toHaveCount(0);
 
     await page.goto(`/historias/${HISTORIA.id}/editar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/La HU ya está firmada/)).toBeVisible();
+    await expect(page.getByText(/aquí solo se adjuntan o eliminan documentos/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Guardar' })).toHaveCount(0);
   });
 });

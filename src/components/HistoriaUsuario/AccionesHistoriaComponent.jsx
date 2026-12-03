@@ -12,8 +12,9 @@ export const AccionesHistoriaComponent = ({ story, onVer, onEditar, onSolicitarC
   const { puede } = useSesion();
   const disponibles = accionesDisponibles(story, { omitir });
   // Además del estado de la HU, cada botón pide la acción del rol de la persona.
+  // Editar también lo abre quien solo adjunta o elimina documentos (ve la HU y edita solo la sección Documentos).
   const permiso = {
-    [ACCION.EDITAR]: PERMISO.HISTORIA_EDITAR,
+    [ACCION.EDITAR]: [PERMISO.HISTORIA_EDITAR, PERMISO.HISTORIA_DOCUMENTO_ADJUNTAR, PERMISO.HISTORIA_DOCUMENTO_ELIMINAR],
     [ACCION.SOLICITAR_CAMBIO]: PERMISO.CAMBIO_SOLICITAR,
     [ACCION.ELIMINAR]: PERMISO.HISTORIA_ELIMINAR,
   };

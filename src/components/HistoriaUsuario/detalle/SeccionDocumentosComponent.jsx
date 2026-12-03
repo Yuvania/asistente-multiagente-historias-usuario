@@ -16,8 +16,9 @@ import { etiquetaRevision } from '../../../utils/revisiones';
 import { TIPO_DOCUMENTO, formatoFecha, formatoTamano } from '../../../utils/documentosHu';
 import { FormularioDocumentoComponent } from './FormularioDocumentoComponent';
 
-// Pestaña «Documentos» del detalle: la HU generada (Word o PDF de la revisión vigente) y los documentos adjuntos.
-// Un solo «Adjuntar documento» con su tipo (HU firmada, Adenda u Otro). Adjuntar a tiempo la firmada y las adendas es
+// Pestaña «Documentos»: la HU generada (Word o PDF de la revisión vigente) y los documentos adjuntos. En Ver solo se
+// consultan y se descargan; en Editar (editable) hay un solo «Adjuntar documento» con su tipo (HU firmada, Adenda u Otro)
+// y se eliminan, de una vez, como las demás tablas. Adjuntar a tiempo la firmada y las adendas es
 // responsabilidad del Product Owner; las reglas (quién, cuándo y qué archivo) las valida el servidor.
 
 // Firmada en verde y adenda en ámbar (las mismas insignias que en el listado); lo demás en gris.
@@ -29,7 +30,7 @@ const TEXTO_ADJUNTO = {
   otro: 'Se adjuntó el documento.',
 };
 
-export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
+export const SeccionDocumentosComponent = ({ story, editable = false }) => {
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const { datos, cargando, error, subir, eliminar, descargar } = useDocumentosHistoria(story.id);
@@ -37,10 +38,9 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
   const [mensaje, setMensaje] = useState(null);
 
   const lista = datos?.documentos ?? [];
-  const resumen = datos?.resumen ?? { firmada: false, adendas: 0 };
   const configurado = datos?.almacenamiento_configurado !== false;
-  const puedeAdjuntar = puede(ACCION.HISTORIA_DOCUMENTO_ADJUNTAR) && configurado;
-  const puedeEliminar = puede(ACCION.HISTORIA_DOCUMENTO_ELIMINAR);
+  const puedeAdjuntar = editable && puede(ACCION.HISTORIA_DOCUMENTO_ADJUNTAR) && configurado;
+  const puedeEliminar = editable && puede(ACCION.HISTORIA_DOCUMENTO_ELIMINAR);
 
   const accion = async (tarea, texto) => {
     setMensaje(null);
@@ -74,7 +74,7 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
 
   return (
     <div className="documentos">
-      {datos && !configurado && (
+      {editable && datos && !configurado && (
         <AlertaComponent type="warning" title="No se pueden adjuntar documentos">
           El almacenamiento de documentos no está configurado. Avise a quien administra la aplicación.
         </AlertaComponent>
@@ -82,16 +82,13 @@ export const SeccionDocumentosComponent = ({ story, onCrearHuNueva }) => {
       {error && <AlertaComponent type="danger" title="No se pudieron consultar los documentos">{error}</AlertaComponent>}
       {mensaje && <AlertaComponent type={mensaje.tipo}>{mensaje.texto}</AlertaComponent>}
 
-      <div className="documentos__acciones">
-        {puedeAdjuntar && (
+      {puedeAdjuntar && (
+        <div className="documentos__acciones">
           <BotonComponent variant="primary" icon={Upload} onClick={() => { setMensaje(null); setAdjuntando(true); }}>
             Adjuntar documento
           </BotonComponent>
-        )}
-        {resumen.firmada && puede(ACCION.HISTORIA_CREAR) && (
-          <BotonComponent variant="secondary" icon={FileText} onClick={onCrearHuNueva}>Crear HU nueva</BotonComponent>
-        )}
-      </div>
+        </div>
+      )}
       {adjuntando && (
         <FormularioDocumentoComponent
           maximoMb={datos?.tamano_maximo_mb}

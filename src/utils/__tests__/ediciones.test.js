@@ -35,8 +35,8 @@ describe('acciones disponibles de una HU', () => {
     expect(accionesDisponibles({ status: 'aprobada' })).toEqual(['ver', 'editar', 'solicitar-cambio', 'eliminar']);
   });
 
-  it('una HU firmada solo se consulta: no se edita, no admite cambios ni se elimina', () => {
-    expect(accionesDisponibles({ status: 'aprobada', documentos: { firmada: true, adendas: 1 } })).toEqual(['ver']);
+  it('una HU firmada no admite cambios ni se elimina; Editar solo abre sus documentos', () => {
+    expect(accionesDisponibles({ status: 'aprobada', documentos: { firmada: true, adendas: 1 } })).toEqual(['ver', 'editar']);
   });
 
   it('se pueden omitir acciones (el detalle no repite Ver ni Eliminar)', () => {

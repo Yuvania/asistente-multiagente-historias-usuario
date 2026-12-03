@@ -99,7 +99,8 @@ Mayúsculas solo al inicio de la oración («Nueva historia», no «Nueva Histor
 
 El mismo patrón en Historias, Sistemas, Usuarios y Roles:
 
-- **Desde el listado:** el ojo abre **Ver** (solo lectura) y el lápiz abre **Editar**. **Crear** usa la misma pantalla que Editar.
+- **Desde el listado:** el ojo abre **Ver** y el lápiz abre **Editar**. **Crear** usa la misma pantalla que Editar.
+- **Ver es solo consulta:** nunca cambia nada (sin adjuntar, marcar, responder ni volver a analizar); solo muestra y descarga. Todo lo que cambia algo está en Editar. Si el registro está cerrado (una HU firmada), Editar muestra todo como Ver y deja editable solo lo que sí se puede cambiar (sus documentos).
 - **La pantalla:** encabezado y menú de secciones numerado a la izquierda. **«1. Datos generales» es siempre la primera sección**; después, las tablas del registro (Glosario, Reglas, Roles, Acciones…).
 - **Editar:** «Guardar» guarda solo los Datos generales. Una tabla se guarda de una vez al confirmar su fila (o al marcar su casilla); quitar algo pide confirmación.
 - **Crear:** todo, tablas incluidas, se guarda solo al presionar Guardar.

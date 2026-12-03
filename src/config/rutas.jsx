@@ -99,7 +99,10 @@ export const listaRuta = Object.freeze([
       ACCION.HISTORIA_DEVOLVER, ACCION.HISTORIA_RECHAZAR],
   },
   { ruta: 'historias/:id', componente: DetalleHistoriaUsuarioComponent, accion: ACCION.HISTORIA_VER },
-  { ruta: 'historias/:id/editar', componente: EditarHistoriaUsuarioComponent, accion: ACCION.HISTORIA_EDITAR },
+  {
+    ruta: 'historias/:id/editar', componente: EditarHistoriaUsuarioComponent,
+    accion: [ACCION.HISTORIA_EDITAR, ACCION.HISTORIA_DOCUMENTO_ADJUNTAR, ACCION.HISTORIA_DOCUMENTO_ELIMINAR],
+  },
   { ruta: 'historias/:id/solicitar-cambio', componente: SolicitarCambioHistoriaComponent, accion: ACCION.CAMBIO_SOLICITAR },
   { ruta: 'lecciones', componente: ListaLeccionComponent, accion: ACCION.LECCION_VER },
   { ruta: 'skills', componente: ListaHabilidadComponent },

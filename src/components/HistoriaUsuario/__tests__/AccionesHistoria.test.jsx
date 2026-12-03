@@ -25,9 +25,9 @@ describe('acciones de una HU (íconos)', () => {
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
   });
 
-  it('una HU firmada solo ofrece Ver', () => {
+  it('una HU firmada ofrece Ver y Editar (solo sus documentos), sin solicitar cambio ni eliminar', () => {
     render(<AccionesHistoriaComponent story={{ id: 'a', status: 'aprobada', documentos: { firmada: true } }} {...manejadores()} />);
-    expect(screen.getAllByRole('button').map((boton) => boton.getAttribute('aria-label'))).toEqual(['Ver']);
+    expect(screen.getAllByRole('button').map((boton) => boton.getAttribute('aria-label'))).toEqual(['Ver', 'Editar']);
   });
 
   it('avisa qué acción se eligió', async () => {

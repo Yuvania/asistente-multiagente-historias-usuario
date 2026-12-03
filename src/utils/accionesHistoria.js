@@ -10,8 +10,8 @@ export const ACCION = Object.freeze({
 });
 
 export function accionesDisponibles(story = {}, { omitir = [] } = {}) {
-  // Una HU firmada queda cerrada: solo se consulta (desde su detalle se crea una HU nueva o se adjunta una adenda).
-  if (estaFirmada(story)) return [ACCION.VER].filter((accion) => !omitir.includes(accion));
+  // Una HU firmada queda cerrada: se consulta y, en Editar, solo se adjuntan o eliminan documentos (adenda u otro).
+  if (estaFirmada(story)) return [ACCION.VER, ACCION.EDITAR].filter((accion) => !omitir.includes(accion));
   const acciones = [ACCION.VER, ACCION.EDITAR];
   // Solo una HU aprobada pasa por Solicitar cambio: antes de aprobarse se edita directamente.
   if (story.status === 'aprobada') acciones.push(ACCION.SOLICITAR_CAMBIO);

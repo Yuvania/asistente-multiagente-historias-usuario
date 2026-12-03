@@ -17,7 +17,8 @@ La guía completa es `docs/marca.md`. Léela antes de tocar la interfaz. Una tar
 7. **Accesible:** contraste AA (4,5:1), foco visible, `aria-label` en botones de solo ícono, estados nunca solo por color.
 
 8. **Ver, Editar y Crear** (Historias, Sistemas, Usuarios, Roles; ver `docs/marca.md`):
-   - En el listado, ojo = Ver (solo lectura) y lápiz = Editar. Crear usa la misma pantalla que Editar.
+   - En el listado, ojo = Ver y lápiz = Editar. Crear usa la misma pantalla que Editar.
+   - **Ver es solo consulta:** nada de adjuntar, marcar, responder ni volver a analizar; solo mostrar y descargar. Un registro cerrado (HU firmada) abre Editar con todo de solo lectura salvo lo que sí cambia (documentos).
    - Pantalla = `EncabezadoDetalleComponent` + `SeccionesConPestanasComponent`. **«Datos generales» es siempre la primera sección.**
    - Editar: «Guardar» guarda solo los Datos generales; las tablas se guardan de una vez por fila o casilla, y quitar pide confirmación.
    - Crear: todo, tablas incluidas, se guarda solo con Guardar.

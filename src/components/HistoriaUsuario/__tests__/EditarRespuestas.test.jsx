@@ -42,7 +42,7 @@ describe('responder preguntas pendientes desde Editar', () => {
     await user.click(screen.getByRole('tab', { name: /Preguntas para Negocio/ }));
     await user.type(await screen.findByLabelText('Respuesta de Negocio'), 'Se muestra un mensaje');
     expect(screen.getByText(/Ya no quedan preguntas pendientes/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardado().questions[0].answer).toBe('Se muestra un mensaje'));
     expect(guardado().questions[0].status).toBe('respondida');
     expect(guardado().pendingQuestions).toEqual([]);
@@ -56,18 +56,18 @@ describe('responder preguntas pendientes desde Editar', () => {
     const user = userEvent.setup();
     renderAt(`/historias/${STORY.id}/editar`);
     await screen.findByText(/Editar Historia/);
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardado().updatedBy).toBeDefined());
     expect(guardado().analisisDesactualizado).toBeUndefined();
     expect(guardado().pendingQuestions).toEqual(['¿Qué pasa si no existe?']);
   });
 
-  it('el detalle ofrece responder las preguntas pendientes', async () => {
+  it('en Ver las preguntas pendientes solo se muestran: se responden en Editar', async () => {
     const user = userEvent.setup();
     renderAt(`/historias/${STORY.id}`);
     await user.click(await screen.findByRole('tab', { name: /Preguntas pendientes/ }));
-    await user.click(await screen.findByRole('button', { name: /Responder preguntas/ }));
-    await screen.findByText(/Editar Historia/);
-    expect(await screen.findByLabelText('Respuesta de Negocio')).toBeInTheDocument();
+    expect(screen.getByText(/Se responden en Editar/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Responder preguntas/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Respuesta de Negocio')).not.toBeInTheDocument();
   });
 });

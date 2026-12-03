@@ -58,7 +58,7 @@ describe('editar una HU aprobada', () => {
     await user.type(campo, 'Ejecutivo de Servicio');
     await user.click(screen.getByRole('tab', { name: /Observaciones y notas/i }));
     await user.type(screen.getByLabelText(/Agregar nota/i), 'Se corrigió el nombre del rol');
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(repositorioApi.saveStory).toHaveBeenCalledTimes(1));
     expect(repositorioApi.saveStory.mock.calls[0][0]).toMatchObject({ id: 'HU-960', historia: { asA: 'Ejecutivo de Servicio' } });
@@ -81,7 +81,7 @@ describe('editar una HU aprobada', () => {
     renderAt('/historias/HU-960/editar');
     const campo = await screen.findByLabelText(/Como \(Rol \/ Actor\)/i);
     await user.type(campo, ' 1');
-    await user.click(screen.getByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText(/datos personales/i)).toBeInTheDocument();
     expect(guardada().userStory.asA).toBe('Ejecutivo de Servico');
     expect(guardada().ediciones).toBeUndefined();
@@ -90,7 +90,7 @@ describe('editar una HU aprobada', () => {
   it('sin cambios no llama al Repositorio ni deja registro', async () => {
     const user = userEvent.setup();
     renderAt('/historias/HU-960/editar');
-    await user.click(await screen.findByRole('button', { name: /Guardar Todos los Cambios/i }));
+    await user.click(await screen.findByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(screen.queryByText(/Historia aprobada/)).not.toBeInTheDocument());
     expect(repositorioApi.saveStory).not.toHaveBeenCalled();
     expect(guardada().ediciones).toBeUndefined();

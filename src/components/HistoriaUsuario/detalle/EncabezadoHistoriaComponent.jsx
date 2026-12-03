@@ -7,14 +7,14 @@ import { fechaCorta } from '../../../utils/paginacionHistoria';
 
 // Encabezado del detalle: el número de la HU y quién la creó y modificó. El título, el estado y el
 // sistema van en la sección «1. Datos generales» para no cargar el encabezado. Editar y Solicitar cambio se usan
-// desde el listado; descargar y adjuntar documentos, desde la sección Documentos.
-export const EncabezadoHistoriaComponent = ({ story, onVolver }) => {
+// desde el listado; en Ver solo se consulta (y se descarga), y los documentos se adjuntan en Editar › Documentos.
+export const EncabezadoHistoriaComponent = ({ story, onVolver, etiqueta = 'Historia de usuario' }) => {
   const revision = numeroRevision(story) > 1 ? ` · ${etiquetaRevision(story)}` : '';
   const creadoPor = story.createdBy || SIN_IDENTIFICAR;
   const modificadoPor = story.updatedBy || story.createdBy || SIN_IDENTIFICAR;
   return (
     <EncabezadoDetalleComponent
-      etiqueta="Historia de usuario"
+      etiqueta={etiqueta}
       titulo={`${etiquetaHistoria(story)}${revision}`}
       codigo
       auditoria={[

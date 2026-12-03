@@ -41,7 +41,8 @@ describe('reanálisis con respuestas ya registradas', () => {
 
   it('envía las respuestas guardadas junto con el requerimiento y las conserva en la lista', async () => {
     const user = userEvent.setup();
-    window.history.replaceState({}, '', `/historias/${STORY.id}`);
+    // «Volver a analizar» está en Editar: Ver solo avisa.
+    window.history.replaceState({}, '', `/historias/${STORY.id}/editar`);
     render(<App />);
     await user.click(await screen.findByRole('button', { name: /Volver a analizar/ }));
     await user.click(await screen.findByRole('button', { name: /Analizar Requerimiento/i }));

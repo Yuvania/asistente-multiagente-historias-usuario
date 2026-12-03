@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
@@ -10,12 +10,12 @@ import { SelectorComponent } from '../Comun/SelectorComponent';
 import { InsigniaEstadoComponent } from '../Comun/InsigniaEstadoComponent';
 import { EVENTO_SINCRONIZADO, getStoryById, updateStory } from '../../utils/storage';
 import { buildRepositoryPayload, repositorioApi, repositorioErrorMessage } from '../../services/repositorioApi';
-import { bitacoraConNota, leerBitacora } from '../../utils/bitacora';
+import { bitacoraConEstado, bitacoraConNota, leerBitacora } from '../../utils/bitacora';
 import { BitacoraComponent } from './detalle/BitacoraComponent';
 import { camposEditados, registrarEdicion } from '../../utils/ediciones';
 import { SIN_IDENTIFICAR, leerNombreUsuario } from '../../utils/usuarioActual';
 import { CamposPlantillaComponent } from './CamposPlantillaComponent';
-import { FIRMANTE_VACIO, etiquetaHistoria, limpiarLista, normalizarCodigoHu, requerimientoCambio } from '../../utils/plantillaHu';
+import { FIRMANTE_VACIO, construirReanalisis, etiquetaHistoria, limpiarLista, normalizarCodigoHu, requerimientoCambio } from '../../utils/plantillaHu';
 import { criteriosCambiaron, criteriosParaEditar, limpiarCriterios, validarCriterios } from '../../utils/criterios';
 import { OPCION_AREA_SOLICITANTE, armarOpcion } from '../../data/catalogos';
 import { useSistemaActivo } from '../../hooks/useSistemaActivo';
@@ -24,13 +24,23 @@ import { rotuloCategoria } from '../../data/rotulosPregunta';
 import { aplicarRespuestas, respuestasCambiaron, respuestasDePreguntas, textoPendiente } from '../../utils/preguntas';
 import { Save, ArrowLeft } from 'lucide-react';
 import { AlertaComponent } from '../Comun/AlertaComponent';
-import { estaFirmada } from '../../utils/documentosHu';
+import { estaFirmada, resumenDocumentos } from '../../utils/documentosHu';
 import { CargandoComponent } from '../Comun/CargandoComponent';
+import { useSesion } from '../Sesion/SesionContext';
+import { ACCION } from '../../config/acciones';
+import { AvisosHistoriaComponent } from './detalle/AvisosHistoriaComponent';
+import { SeccionDocumentosComponent } from './detalle/SeccionDocumentosComponent';
+import { DetalleHistoriaUsuarioComponent } from './DetalleHistoriaUsuarioComponent';
 
+const FORMULARIO = 'formulario-historia';
+
+// Editar una HU: aquí está todo lo que cambia algo (Ver solo consulta). «Guardar» guarda los datos de las secciones;
+// marcar una observación como atendida y los documentos se guardan de una vez. Una HU firmada (o quien solo puede
+// adjuntar documentos) abre la misma pantalla de Ver con solo la sección Documentos editable.
 export const EditarHistoriaUsuarioComponent = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const ubicacion = useLocation();
+  const { puede } = useSesion();
   const [story, setStory] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -89,7 +99,15 @@ export const EditarHistoriaUsuarioComponent = () => {
     };
     cargar();
     // Si se abrió desde otro dispositivo, la historia llega con la sincronización; nunca se pisan cambios en curso.
-    const alSincronizar = () => { if (!cargada) cargar(); };
+    // Después solo se toma el resumen de documentos: al adjuntar la HU firmada, la pantalla pasa a «solo documentos».
+    const alSincronizar = () => {
+      if (!cargada) {
+        cargar();
+        return;
+      }
+      const actual = getStoryById(id);
+      if (actual) setStory((previa) => (previa ? { ...previa, documentos: actual.documentos } : previa));
+    };
     window.addEventListener(EVENTO_SINCRONIZADO, alSincronizar);
     return () => window.removeEventListener(EVENTO_SINCRONIZADO, alSincronizar);
   }, [id]);
@@ -111,15 +129,8 @@ export const EditarHistoriaUsuarioComponent = () => {
     );
   }
 
-  if (estaFirmada(story)) {
-    return (
-      <div>
-        <AlertaComponent type="warning" title="No se puede editar">La HU ya está firmada: no admite revisiones ni cambios. Si cambia la funcionalidad, cree una HU nueva; si el cambio es solo de forma, adjunte una adenda en Detalle › Documentos.</AlertaComponent>
-        <BotonComponent variant="secondary" icon={ArrowLeft} onClick={() => navigate(`/historias/${id}`)}>
-          Ver la historia
-        </BotonComponent>
-      </div>
-    );
+  if (estaFirmada(story) || !puede(ACCION.HISTORIA_EDITAR)) {
+    return <DetalleHistoriaUsuarioComponent soloDocumentos />;
   }
 
   const esAprobada = story.status === 'aprobada';
@@ -167,6 +178,12 @@ export const EditarHistoriaUsuarioComponent = () => {
     }
     updateStory(id, { ...datos, ediciones: registrarEdicion(story, campos, { autor }) });
     navigate(`/historias/${id}`);
+  };
+
+  // Marcar una observación como atendida se guarda de una vez (como una fila de tabla).
+  const cambiarEstadoNota = (indice, estado) => {
+    const actualizada = updateStory(story.id, { bitacora: bitacoraConEstado(story, indice, estado) });
+    if (actualizada) setStory(actualizada);
   };
 
   const handleSave = (e) => {
@@ -218,7 +235,11 @@ export const EditarHistoriaUsuarioComponent = () => {
         }
       />
 
-      <form onSubmit={handleSave}>
+      <div>
+        <AvisosHistoriaComponent
+          story={story}
+          onReanalizar={() => navigate('/historias/nueva', { state: { prefill: construirReanalisis(story), reanalizarId: story.id } })}
+        />
         {esAprobada && (
           <AlertaComponent type="info" title="Historia aprobada">
             Edite para corregir redacción o datos mal escritos: se guarda en el lugar y queda registrado quién y cuándo.
@@ -233,12 +254,13 @@ export const EditarHistoriaUsuarioComponent = () => {
         )}
         <SeccionesConPestanasComponent
           etiqueta="Secciones de la edición"
-          inicial={!esAprobada && ubicacion.state?.abrirPreguntas ? 'preguntas' : 'datos'}
+          inicial="datos"
           secciones={[
           {
       id: 'datos',
       titulo: 'Datos generales',
       contenido: (
+        <form id={FORMULARIO} onSubmit={handleSave}>
         <TarjetaComponent title="Datos generales">
             <CampoTextoComponent
               label="Título del Requerimiento / Historia"
@@ -290,6 +312,7 @@ export const EditarHistoriaUsuarioComponent = () => {
             />
             </>)}
         </TarjetaComponent>
+        </form>
       ),
     },
           {
@@ -330,6 +353,7 @@ export const EditarHistoriaUsuarioComponent = () => {
       contador: story.questions?.length || 0,
       visible: !esAprobada,
       contenido: (
+        <form onSubmit={handleSave}>
         <TarjetaComponent title="Preguntas para Negocio">
             {story.questions && story.questions.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -355,12 +379,14 @@ export const EditarHistoriaUsuarioComponent = () => {
               <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>No hay preguntas registradas.</p>
             )}
         </TarjetaComponent>
+        </form>
       ),
     },
           {
       id: 'historia',
       titulo: 'Historia de usuario',
       contenido: (
+        <form onSubmit={handleSave}>
         <TarjetaComponent title="Historia de usuario">
             <CampoTextoComponent
               label="Como (Rol / Actor)"
@@ -386,6 +412,7 @@ export const EditarHistoriaUsuarioComponent = () => {
               placeholder="Ej. Mantener actualizada la información contractual"
             />
         </TarjetaComponent>
+        </form>
       ),
     },
           {
@@ -393,6 +420,7 @@ export const EditarHistoriaUsuarioComponent = () => {
       titulo: 'Criterios de aceptación',
       contador: acceptanceCriteria.length,
       contenido: (
+        <form onSubmit={handleSave}>
         <TarjetaComponent title="Criterios de aceptación">
             <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
               Cambiar los criterios no exige un nuevo análisis: solo se vuelve a analizar si cambian el requerimiento o las respuestas.
@@ -404,28 +432,32 @@ export const EditarHistoriaUsuarioComponent = () => {
               error={criteriosError}
             />
         </TarjetaComponent>
+        </form>
       ),
     },
           {
       id: 'plantilla',
       titulo: 'Datos de la plantilla',
       contenido: (
+        <form onSubmit={handleSave}>
         <TarjetaComponent title="Datos de la plantilla">
             <SelectorComponent label="Sistema" id="system-edit" options={armarOpcion(listaNombreSistema, system, 'Seleccione un sistema')} value={system} onChange={(e) => setSystem(e.target.value)} />
             <CampoTextoComponent label="Código de HU" id="codigo-hu-edit" value={codigoHu} onChange={(e) => setCodigoHu(e.target.value)} />
             <SelectorComponent label="Área solicitante" id="requester-edit" options={armarOpcion(OPCION_AREA_SOLICITANTE, requester, 'Seleccione un área')} value={requester} onChange={(e) => setRequester(e.target.value)} />
             <CamposPlantillaComponent valor={plantilla} alCambiar={(cambio) => setPlantilla((previo) => ({ ...previo, ...cambio }))} prefijoId="edit" />
         </TarjetaComponent>
+        </form>
       ),
     },
           {
       id: 'observaciones',
       titulo: 'Observaciones y notas',
       contenido: (
+        <form onSubmit={handleSave}>
         <TarjetaComponent title="Observaciones y notas">
             {leerBitacora(story).length > 0 && (
               <div style={{ marginBottom: '1rem' }}>
-                <BitacoraComponent story={story} />
+                <BitacoraComponent story={story} onCambiarEstado={cambiarEstadoNota} />
               </div>
             )}
             <AreaTextoComponent
@@ -437,7 +469,15 @@ export const EditarHistoriaUsuarioComponent = () => {
               placeholder="Notas para el equipo de desarrollo, arquitectura o QA. Se guarda con su fecha y autor..."
             />
         </TarjetaComponent>
+        </form>
       ),
+    },
+          {
+      // Fuera de todo formulario: adjuntar y eliminar se guardan de una vez (su ventana tiene su propio formulario).
+      id: 'documentos',
+      titulo: 'Documentos',
+      contador: (() => { const resumen = resumenDocumentos(story); return (resumen.firmada ? 1 : 0) + resumen.adendas + resumen.otros; })(),
+      contenido: <SeccionDocumentosComponent story={story} editable />,
     },
           ]}
         />
@@ -446,11 +486,11 @@ export const EditarHistoriaUsuarioComponent = () => {
           <BotonComponent variant="secondary" icon={ArrowLeft} onClick={() => navigate('/historias')}>
             Cancelar
           </BotonComponent>
-          <BotonComponent type="submit" variant="primary" icon={Save} size="lg" disabled={guardando}>
-            Guardar Todos los Cambios
+          <BotonComponent type="submit" form={FORMULARIO} variant="primary" icon={Save} size="lg" disabled={guardando}>
+            Guardar
           </BotonComponent>
         </div>
-      </form>
+      </div>
     </div>
   );
 };
