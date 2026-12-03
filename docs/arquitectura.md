@@ -251,3 +251,7 @@ quién decide. Un agente nuevo necesita su ficha: la prueba de estructura lo exi
 - Ningún `catch`/`except` vacío: al menos se registra un log.
 - Confirmaciones con el modal de la aplicación (`useConfirmacion`), nunca con los cuadros nativos del navegador.
 - El backend nunca registra el contenido que genera el modelo; solo el tipo de error.
+
+## Orquestación: LangGraph y la alternativa en .NET
+
+Se usó **LangGraph** (Python) por ser el más maduro: versión estable desde octubre de 2025 y en producción en grandes empresas. LangGraph existe en Python y TypeScript, no en C#. En un equipo .NET, el equivalente estable es **Microsoft Agent Framework** (versión 1.0 desde abril de 2026, para .NET y Python), que también ofrece flujos en grafo, estado guardado y pausas para las personas. La arquitectura se mantiene igual: agentes con su servidor MCP de solo lectura, contratos tipados, pausas humanas y aprobación siempre de una persona. Otra opción es la híbrida: la API y el negocio en .NET y el servicio de agentes en Python con LangGraph, comunicados por HTTP o Azure Service Bus.
