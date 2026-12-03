@@ -1429,7 +1429,26 @@ class WorkflowRuntime:
     def listar(self) -> list[dict[str, Any]]:
         if self._persistencia is None:
             return []
-        return self._persistencia.listar_workflow()
+        lista = self._persistencia.listar_workflow()
+        for item in lista:
+            if item.get("modo") == FlowMode.POST_GROOMING.value and not item.get("historia_id"):
+                item["historia_id"] = self._completar_historia(item["id"])
+        return lista
+
+    def _completar_historia(self, workflow_id: str) -> str | None:
+        """Una solicitud de cambio guardada antes de existir la columna historia_id: se lee su HU aprobada del
+        punto de control y se vuelve a guardar con ella (una sola vez)."""
+        try:
+            identifier = UUID(str(workflow_id))
+            if identifier not in self._threads and not self._recuperar(identifier):
+                return None
+            aprobada = self._graph.get_state(self._thread_config(identifier)).values.get("approved_story_id")
+            if aprobada:
+                self._persistir(identifier)
+            return aprobada
+        except Exception as exc:
+            logger.warning("No se pudo completar la HU del flujo %s: %s", workflow_id, type(exc).__name__)
+            return None
 
     def guardar_borrador(self, workflow_id: UUID | str, respuestas: Mapping[str, str]) -> None:
         identifier = self._resolve_workflow_id(workflow_id)

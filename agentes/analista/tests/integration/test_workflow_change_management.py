@@ -501,3 +501,27 @@ async def test_la_solicitud_de_cambio_se_guarda_con_su_hu_y_se_retoma_despues_de
     final = await segundo.resume(pausado.workflow_id, {"decision": "rechazar"})
     assert final.status == WorkflowStatus.CANCELLED
     assert guardado.listar_workflow()[0]["estado"] == "cancelado"
+
+
+@pytest.mark.asyncio
+async def test_una_solicitud_guardada_sin_historia_id_la_recupera_del_punto_de_control(tmp_path):
+    from sqlalchemy import update
+
+    from agentes.analista.memory.repositorio import RepositorioHU, workflow_guardado
+
+    guardado = RepositorioHU(tmp_path / "flujos.db")
+
+    async def manager(_state, _repo):
+        return _recommendation("cambio_alcance")
+
+    pausado = await WorkflowRuntime(repository=RepositoryDouble(), change_manager=manager, persistencia=guardado) \
+        .execute(_post_request())
+    # Como quedó en Azure antes de la columna nueva.
+    with guardado.motor.begin() as conexion:
+        conexion.execute(update(workflow_guardado).values(historia_id=None))
+    assert guardado.listar_workflow()[0]["historia_id"] is None
+
+    nuevo = WorkflowRuntime(repository=RepositoryDouble(), change_manager=manager, persistencia=guardado)
+    assert nuevo.listar()[0]["historia_id"] == APPROVED_ID
+    assert guardado.listar_workflow()[0]["historia_id"] == APPROVED_ID
+    assert nuevo.get(pausado.workflow_id).approved_story_id == APPROVED_ID
