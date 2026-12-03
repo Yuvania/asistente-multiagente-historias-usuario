@@ -69,10 +69,10 @@ pedir() {
 }
 
 # Las de Azure se leen del recurso: si se regeneran en el portal, basta con volver a ejecutar el script.
-guardar azure-openai-api-key "$(az cognitiveservices account keys list -g "$GRUPO" -n "$(parametro openaiNombre)" --query key1 -o tsv)"
-guardar azure-search-api-key "$(az search admin-key show -g "$GRUPO" --service-name "$(parametro busquedaNombre)" --query primaryKey -o tsv)"
-guardar azure-storage-key "$(az storage account keys list -g "$GRUPO" -n "$(parametro almacenamientoNombre)" --query '[0].value' -o tsv)"
-guardar applicationinsights-connection-string "$(az monitor app-insights component show -g "$GRUPO" --query '[0].connectionString' -o tsv)"
+guardar azure-openai-api-key "$(az cognitiveservices account keys list --only-show-errors -g "$GRUPO" -n "$(parametro openaiNombre)" --query key1 -o tsv)"
+guardar azure-search-api-key "$(az search admin-key show --only-show-errors -g "$GRUPO" --service-name "$(parametro busquedaNombre)" --query primaryKey -o tsv)"
+guardar azure-storage-key "$(az storage account keys list --only-show-errors -g "$GRUPO" -n "$(parametro almacenamientoNombre)" --query '[0].value' -o tsv)"
+guardar applicationinsights-connection-string "$(az monitor app-insights component show --only-show-errors -g "$GRUPO" --query '[0].connectionString' -o tsv)"
 
 if ! existe sesion-secreto || [[ "$REEMPLAZAR" == "--reemplazar" ]]; then
   guardar sesion-secreto "$(openssl rand -hex 32)"
@@ -114,7 +114,8 @@ cat <<FIN
     ENTRA_CLIENT_ID          ${ENTRA_CLIENT_ID:-<Id. de aplicación del registro de Entra>}
     ENTRA_ADMIN_INICIAL_OID  $ADMIN_OID
 
-  Después: GitHub › Actions › «Desplegar en Azure» › Run workflow.
+  Después: cada push a main-azure con las pruebas en verde se publica solo. Para publicar sin cambios,
+  GitHub › Actions › «Feature 003 CI» › última ejecución de main-azure › Re-run all jobs.
   La aplicación quedará en: $URL
 FIN
 
