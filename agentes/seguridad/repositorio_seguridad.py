@@ -427,6 +427,9 @@ class RepositorioSeguridad:
         if nombre is not None:
             if not nombre.strip():
                 raise SeguridadError("Escriba el nombre del rol.")
+            # Las protecciones del rol Administrador (no se inactiva ni se elimina) van por su nombre.
+            if antes["nombre"] == ROL_ADMINISTRADOR and nombre.strip() != ROL_ADMINISTRADOR:
+                raise SeguridadError("El rol Administrador no se puede renombrar.")
             valores["nombre"] = nombre.strip()[:80]
         if descripcion is not None:
             valores["descripcion"] = descripcion.strip()[:300]

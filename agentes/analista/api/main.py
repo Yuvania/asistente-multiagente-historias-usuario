@@ -124,7 +124,8 @@ async def lifespan(app: FastAPI):
     # Sistemas que reciben HU: en una base nueva se registra Matrícula Demo leyendo su código. Las HU aprobadas
     # antes de guardar su sistema lo toman de su formulario, y la copia del código de cada sistema se prepara en
     # segundo plano (el disco se borra al redesplegar): todo sin pasos manuales.
-    app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor))
+    app.state.sistemas = SistemaService(RepositorioSistema(app.state.repositorio.motor),
+                                        resumen_hu=app.state.repositorio.resumen_hu_de_sistema)
     app.state.sistemas.sembrar_matricula()
     try:
         app.state.sistemas.completar_sistema_de_hu(app.state.repositorio)

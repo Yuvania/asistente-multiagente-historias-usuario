@@ -1,152 +1,149 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
-import { TarjetaComponent } from '../Comun/TarjetaComponent';
-import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
-import { BotonComponent } from '../Comun/BotonComponent';
 import { AlertaComponent } from '../Comun/AlertaComponent';
+import { BotonComponent } from '../Comun/BotonComponent';
 import { CargandoComponent } from '../Comun/CargandoComponent';
+import { EncabezadoDetalleComponent } from '../Comun/EncabezadoDetalleComponent';
+import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
+import { useConfirmacion } from '../Comun/ConfirmacionComponent';
+import { useUsuario } from '../../hooks/useUsuario';
 import { mantenimientoApi } from '../../services/seguridadApi';
 import { useSesion } from '../Sesion/SesionContext';
+import {
+  FormularioUsuarioComponent, LISTADO_USUARIO, TablaRolUsuarioComponent, USUARIO_VACIO,
+} from './DatosUsuarioComponent';
 
-const LISTADO = '/seguridad/usuarios';
-const NUEVO = Object.freeze({ id: '', usuario: '', nombre: '', clave: '', activo: true, roles: [] });
+const FORMULARIO = 'formulario-usuario';
 
-// Crear o editar un usuario en su propia pantalla (Seguridad › Usuarios › Editar): solo se ve lo que se está
-// editando. Al guardar o cancelar se vuelve al listado; «Atrás» del navegador también.
+// Seguridad › Usuarios › Editar y Crear: las mismas secciones que Ver, editables.
+// - Editar: «Guardar» guarda los datos generales; un rol se asigna o se quita de una vez al marcar su casilla
+//   (quitarlo pide confirmación).
+// - Crear: todo, roles incluidos, se guarda al presionar Guardar.
 export const EditarUsuarioComponent = () => {
   const { id } = useParams();
   const esNuevo = !id || id === 'nuevo';
   const navegar = useNavigate();
+  const confirmar = useConfirmacion();
   const { usuario: actual, autenticacion } = useSesion();
-  // Con Microsoft la contraseña y la verificación en dos pasos las administra Microsoft: aquí solo roles y estado.
   const conMicrosoft = autenticacion === 'entra';
-  const [listaRol, setListaRol] = useState([]);
-  const [edicion, setEdicion] = useState(esNuevo ? { ...NUEVO } : null);
+  const { usuario, listaRol, error: errorCarga, recargar } = useUsuario(esNuevo ? '' : id);
+  const [dato, setDato] = useState(esNuevo ? { ...USUARIO_VACIO } : null);
+  const [rolPendiente, setRolPendiente] = useState([]);
   const [error, setError] = useState('');
+  const [errorRol, setErrorRol] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const volver = () => navegar(LISTADO_USUARIO);
 
+  // Los datos se toman una sola vez, al abrir: recargar los roles no pisa lo que la persona está escribiendo.
   useEffect(() => {
-    let vigente = true;
-    const cargar = async () => {
-      try {
-        const [roles, encontrado] = await Promise.all([
-          mantenimientoApi.listarRol(),
-          esNuevo ? Promise.resolve(null) : mantenimientoApi.obtenerUsuario(id),
-        ]);
-        if (!vigente) return;
-        setListaRol(roles);
-        if (encontrado) setEdicion({ ...encontrado, clave: '', roles: encontrado.roles.map((rol) => rol.id) });
-      } catch (fallo) {
-        console.error('No se pudo cargar el usuario:', fallo);
-        if (vigente) setError(fallo?.message || 'No se pudo cargar el usuario.');
-      }
-    };
-    cargar();
-    return () => { vigente = false; };
-  }, [id, esNuevo]);
+    if (usuario && dato === null) {
+      setDato({ ...USUARIO_VACIO, usuario: usuario.usuario, nombre: usuario.nombre, activo: usuario.activo });
+    }
+  }, [usuario, dato]);
 
-  const cambiar = (campo) => (evento) => setEdicion((anterior) => ({ ...anterior, [campo]: evento.target.value }));
-  const alternarRol = (rolId) => setEdicion((anterior) => ({
-    ...anterior,
-    roles: anterior.roles.includes(rolId) ? anterior.roles.filter((otro) => otro !== rolId) : [...anterior.roles, rolId],
-  }));
+  const etiqueta = esNuevo ? 'Crear usuario' : 'Editar usuario';
+  if (!dato) {
+    return (
+      <div className="mantenimiento">
+        <EncabezadoDetalleComponent etiqueta={etiqueta} titulo="Usuario" onVolver={volver} />
+        {errorCarga ? <AlertaComponent type="danger" title="No se pudo cargar el usuario">{errorCarga}</AlertaComponent>
+          : <CargandoComponent texto="Cargando el usuario" />}
+      </div>
+    );
+  }
+
+  const asignado = esNuevo ? rolPendiente : (usuario?.roles ?? []).map((rol) => rol.id);
+
+  const alternarRol = async (rol, asignar) => {
+    const siguiente = asignar ? [...asignado, rol.id] : asignado.filter((otro) => otro !== rol.id);
+    if (esNuevo) {
+      setRolPendiente(siguiente);
+      return;
+    }
+    if (!asignar) {
+      const aceptado = await confirmar({
+        titulo: 'Quitar rol',
+        mensaje: `${usuario.nombre} dejará de tener el rol «${rol.nombre}» y sus acciones. El cambio aplica de inmediato.`,
+        textoConfirmar: 'Quitar',
+        textoCancelar: 'Conservar',
+        peligro: true,
+      });
+      if (!aceptado) return;
+    }
+    try {
+      await mantenimientoApi.actualizarUsuario(usuario.id, { roles: siguiente });
+      setErrorRol('');
+      await recargar();
+    } catch (causa) {
+      console.warn('No se pudo cambiar el rol del usuario', causa?.message);
+      setErrorRol(causa?.message || 'No se pudo cambiar el rol.');
+    }
+  };
 
   const guardar = async (evento) => {
     evento.preventDefault();
-    if (!edicion.nombre.trim() || (esNuevo && !edicion.usuario.trim())) {
+    if (!dato.nombre.trim() || (esNuevo && !dato.usuario.trim())) {
       setError('Escriba el nombre y el usuario.');
       return;
     }
-    if ((esNuevo || edicion.clave) && edicion.clave.length < 8) {
+    if ((esNuevo || dato.clave) && dato.clave.length < 8) {
       setError('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     setGuardando(true);
     setError('');
+    const nombre = dato.nombre.trim();
     try {
       if (esNuevo) {
-        await mantenimientoApi.crearUsuario({
-          usuario: edicion.usuario.trim(), nombre: edicion.nombre.trim(), clave: edicion.clave, roles: edicion.roles,
-        });
+        await mantenimientoApi.crearUsuario({ usuario: dato.usuario.trim(), nombre, clave: dato.clave, roles: rolPendiente });
       } else {
-        await mantenimientoApi.actualizarUsuario(edicion.id, {
-          nombre: edicion.nombre.trim(), activo: edicion.activo, roles: edicion.roles,
-          ...(edicion.clave ? { clave: edicion.clave } : {}),
+        await mantenimientoApi.actualizarUsuario(usuario.id, {
+          nombre, activo: dato.activo, ...(dato.clave ? { clave: dato.clave } : {}),
         });
       }
-      const nombre = edicion.nombre.trim();
-      navegar(LISTADO, { state: { aviso: esNuevo ? `Usuario «${nombre}» creado.` : `Cambios de «${nombre}» guardados.` } });
-    } catch (fallo) {
-      console.error('No se pudo guardar el usuario:', fallo);
-      setError(fallo?.message || 'No se pudo guardar el usuario.');
+      navegar(LISTADO_USUARIO, { state: { aviso: esNuevo ? `Usuario «${nombre}» creado.` : `Cambios de «${nombre}» guardados.` } });
+    } catch (causa) {
+      console.warn('No se pudo guardar el usuario', causa?.message);
+      setError(causa?.message || 'No se pudo guardar el usuario.');
       setGuardando(false);
     }
   };
 
-  const titulo = esNuevo ? 'Crear usuario' : 'Editar usuario';
-  if (!edicion) {
-    return (
-      <div>
-        <TituloPaginaComponent title={titulo} />
-        {error
-          ? <AlertaComponent type="danger" title="No se pudo cargar">{error}</AlertaComponent>
-          : <CargandoComponent texto="Cargando el usuario" />}
-        <div className="mantenimiento__botones">
-          <Link className="btn btn--outline btn--md" to={LISTADO}>Volver</Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div>
-      <TituloPaginaComponent
-        title={titulo}
-        description={esNuevo ? 'Indique sus datos y los roles que tendrá.' : `Asigne o quite roles a ${edicion.nombre}. El cambio aplica de inmediato.`}
+    <div className="mantenimiento">
+      <EncabezadoDetalleComponent etiqueta={etiqueta} titulo={esNuevo ? 'Nuevo usuario' : usuario.nombre} onVolver={volver} />
+      <SeccionesConPestanasComponent
+        etiqueta="Secciones del usuario"
+        inicial="datos"
+        secciones={[
+          {
+            id: 'datos', titulo: 'Datos generales',
+            contenido: (
+              // Formulario solo de esta sección: la tabla de roles tiene sus propios filtros.
+              <form id={FORMULARIO} onSubmit={guardar} noValidate aria-label="Datos generales del usuario">
+                <FormularioUsuarioComponent dato={dato} onCambiar={setDato} esNuevo={esNuevo} conMicrosoft={conMicrosoft}
+                  puedeDesactivar={usuario?.id !== actual?.id} />
+              </form>
+            ),
+          },
+          {
+            id: 'roles', titulo: 'Roles', contador: asignado.length,
+            contenido: (
+              <>
+                <p className="form-hint">
+                  {esNuevo ? 'Los roles marcados se asignan al guardar.' : 'Marcar o desmarcar un rol aplica de inmediato.'}
+                </p>
+                <TablaRolUsuarioComponent listaRol={listaRol} asignado={asignado} onAlternar={alternarRol} error={errorRol} />
+              </>
+            ),
+          },
+        ]}
       />
-      <form className="mantenimiento" onSubmit={guardar} aria-label={titulo} noValidate>
-        <TarjetaComponent title="Datos generales">
-          <div className="mantenimiento__campos">
-            <CampoTextoComponent label="Nombre" id="usuario-nombre" required maxLength={120}
-              value={edicion.nombre} onChange={cambiar('nombre')} />
-            <CampoTextoComponent label="Usuario" id="usuario-usuario" required={esNuevo} disabled={!esNuevo}
-              maxLength={60} autoComplete="off" value={edicion.usuario} onChange={cambiar('usuario')}
-              hint={esNuevo ? 'Letras, números, punto o guion. Ej. ana.mora' : 'El usuario no se cambia.'} />
-            {!conMicrosoft && (
-              <CampoTextoComponent label={esNuevo ? 'Contraseña' : 'Nueva contraseña'} id="usuario-clave" type="password"
-                required={esNuevo} autoComplete="new-password" maxLength={200} value={edicion.clave} onChange={cambiar('clave')}
-                hint={esNuevo ? 'Al menos 8 caracteres.' : 'Déjela en blanco para no cambiarla.'} />
-            )}
-          </div>
-          {!esNuevo && edicion.id !== actual?.id && (
-            <label className="mantenimiento__casilla">
-              <input type="checkbox" checked={edicion.activo}
-                onChange={(evento) => setEdicion((anterior) => ({ ...anterior, activo: evento.target.checked }))} />
-              <span>Usuario activo (si se desactiva, no puede ingresar)</span>
-            </label>
-          )}
-        </TarjetaComponent>
-
-        <TarjetaComponent title="Roles">
-          <fieldset className="mantenimiento__grupo">
-            <legend className="sr-only">Roles de {edicion.nombre || 'la persona'}</legend>
-            {listaRol.map((rol) => (
-              <label key={rol.id} className="mantenimiento__casilla">
-                <input type="checkbox" checked={edicion.roles.includes(rol.id)} onChange={() => alternarRol(rol.id)} />
-                <span>{rol.nombre}{rol.activo === false ? ' (inactivo)' : ''}</span>
-                {rol.descripcion && <span className="form-hint">{rol.descripcion}</span>}
-              </label>
-            ))}
-          </fieldset>
-        </TarjetaComponent>
-
-        {error && <AlertaComponent type="danger" title="No se pudo guardar">{error}</AlertaComponent>}
-        <div className="mantenimiento__botones">
-          <Link className="btn btn--outline btn--md" to={LISTADO}>Cancelar</Link>
-          <BotonComponent type="submit" variant="primary" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
-        </div>
-      </form>
+      {error && <AlertaComponent type="danger" title="No se pudo guardar">{error}</AlertaComponent>}
+      <div className="mantenimiento__botones">
+        <Link className="btn btn--outline btn--md" to={LISTADO_USUARIO}>Cancelar</Link>
+        <BotonComponent type="submit" form={FORMULARIO} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonComponent>
+      </div>
     </div>
   );
 };

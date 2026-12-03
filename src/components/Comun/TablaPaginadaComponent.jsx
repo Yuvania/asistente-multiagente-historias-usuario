@@ -5,7 +5,7 @@ import { CargandoComponent } from './CargandoComponent';
 export const CANTIDAD_POR_PAGINA = Object.freeze([10, 25, 50, 100]);
 const MAXIMO_BOTON = 5;
 
-// Números de página visibles: una ventana de 5 alrededor de la actual (como la tabla de KADSI).
+// Números de página visibles: una ventana de 5 alrededor de la actual.
 export function ventanaPagina(paginaActual, cantidadPaginas, maximo = MAXIMO_BOTON) {
   if (cantidadPaginas <= maximo) return Array.from({ length: cantidadPaginas }, (_, i) => i + 1);
   const mitad = Math.floor(maximo / 2);

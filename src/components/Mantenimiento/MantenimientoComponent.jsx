@@ -7,12 +7,11 @@ import { UsuariosMantenimientoComponent } from './UsuariosMantenimientoComponent
 import { RolesMantenimientoComponent } from './RolesMantenimientoComponent';
 
 // Seguridad: a los usuarios se les asignan o quitan roles y a los roles se les asignan o quitan acciones. Son
-// opciones del menú Seguridad (Usuarios y Roles y acciones) que comparten la carga de roles y acciones.
-// Las acciones salen del catálogo del backend: una acción nueva aparece aquí sin tocar esta pantalla.
+// opciones del menú Seguridad (Usuarios y Roles y acciones) que comparten la carga de roles.
+// Las acciones salen del catálogo del backend: una acción nueva aparece en el rol sin tocar estas pantallas.
 const useSeguridad = () => {
   const { seguridad } = useSesion();
   const [listaRol, setListaRol] = useState([]);
-  const [listaAccion, setListaAccion] = useState([]);
   const [error, setError] = useState('');
 
   const cargarRol = useCallback(async () => {
@@ -27,13 +26,9 @@ const useSeguridad = () => {
   useEffect(() => {
     if (!seguridad) return;
     cargarRol();
-    mantenimientoApi.listarAccion().then(setListaAccion).catch((fallo) => {
-      console.error('No se pudo cargar el catálogo de acciones:', fallo);
-      setError(fallo?.message || 'No se pudo cargar el catálogo de acciones.');
-    });
   }, [seguridad, cargarRol]);
 
-  return { seguridad, listaRol, listaAccion, error, cargarRol };
+  return { seguridad, listaRol, error, cargarRol };
 };
 
 const PaginaSeguridad = ({ titulo, descripcion, children, seguridad, error }) => (
@@ -55,7 +50,7 @@ const PaginaSeguridad = ({ titulo, descripcion, children, seguridad, error }) =>
 export const MantenimientoUsuariosComponent = () => {
   const { seguridad, listaRol, error } = useSeguridad();
   return (
-    <PaginaSeguridad titulo="Usuarios" descripcion="Busque a una persona y edítela para asignarle o quitarle roles. Un cambio aplica de inmediato."
+    <PaginaSeguridad titulo="Usuarios" descripcion="Busque a una persona para ver o editar sus datos y sus roles."
       seguridad={seguridad} error={error}>
       <UsuariosMantenimientoComponent listaRol={listaRol} />
     </PaginaSeguridad>
@@ -63,11 +58,11 @@ export const MantenimientoUsuariosComponent = () => {
 };
 
 export const MantenimientoRolesComponent = () => {
-  const { seguridad, listaRol, listaAccion, error, cargarRol } = useSeguridad();
+  const { seguridad, listaRol, error, cargarRol } = useSeguridad();
   return (
-    <PaginaSeguridad titulo="Roles y acciones" descripcion="Cree roles y asígneles acciones. Un rol inactivo deja de dar sus acciones. Los cambios aplican de inmediato."
+    <PaginaSeguridad titulo="Roles y acciones" descripcion="Cree roles y asígneles acciones. Un rol inactivo deja de dar sus acciones."
       seguridad={seguridad} error={error}>
-      <RolesMantenimientoComponent listaRol={listaRol} listaAccion={listaAccion} alCambiar={cargarRol} />
+      <RolesMantenimientoComponent listaRol={listaRol} alCambiar={cargarRol} />
     </PaginaSeguridad>
   );
 };

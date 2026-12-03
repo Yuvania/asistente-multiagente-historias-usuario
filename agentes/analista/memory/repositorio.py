@@ -18,7 +18,8 @@ from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import (
-    Column, ForeignKey, Index, Integer, MetaData, String, Table, Text, case, delete, insert, select, text, update,
+    Column, ForeignKey, Index, Integer, MetaData, String, Table, Text, case, delete, func, insert, select, text,
+    update,
 )
 from sqlalchemy.dialects import mysql
 from sqlalchemy import inspect
@@ -427,6 +428,22 @@ class RepositorioHU:
         ).where(hu_aprobada.c.sistema_id == sistema_id).order_by(hu_aprobada.c.aprobada_en.desc()).limit(limite)
         with self.motor.connect() as conexion:
             return [dict(fila._mapping) for fila in conexion.execute(consulta)]
+
+    def resumen_hu_de_sistema(self, nombre: str, sistema_id: str) -> dict[str, int]:
+        """Cuántas HU tiene un sistema: las del listado (por el nombre del sistema en su formulario) y los flujos
+        que se están redactando para él. Un sistema con HU no se elimina ni cambia de nombre."""
+        clave = (nombre or "").strip().casefold()
+        historias = aprobada = 0
+        for datos in self.listar_historias():
+            if str(datos.get("system") or "").strip().casefold() == clave:
+                historias += 1
+                aprobada += datos.get("status") == "aprobada"
+        consulta = select(func.count()).select_from(workflow_guardado).where(
+            workflow_guardado.c.sistema_id == sistema_id,
+            workflow_guardado.c.estado.in_(("esperando", "en_ejecucion", "error")))
+        with self.motor.connect() as conexion:
+            en_proceso = int(conexion.execute(consulta).scalar() or 0)
+        return {"total": historias + en_proceso, "historias": historias, "aprobada": aprobada, "en_proceso": en_proceso}
 
     def listar_en_proceso_para_comparar(self, sistema_id: str | None, limite: int = 100) -> list[dict[str, Any]]:
         """Las HU que se están redactando para el mismo sistema (sin terminar ni cancelar)."""

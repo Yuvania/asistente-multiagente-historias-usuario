@@ -145,7 +145,7 @@
   white-space: pre-wrap;
 }
 
-// Encabezado del detalle: el número de la HU a la izquierda y quién la creó y modificó a la derecha.
+// Encabezado de Ver, Editar y Crear: el código o el nombre a la izquierda y quién lo creó y modificó a la derecha.
 .detalle-encabezado {
   display: flex;
   flex-wrap: wrap;
@@ -167,6 +167,8 @@
     color: var(--color-secondary-text);
   }
 
+  &__titulo { margin: 0; font-size: 1.375rem; font-weight: 500; color: var(--color-text-primary); }
+
   &__auditoria {
     display: grid;
     grid-template-columns: auto auto;
@@ -179,7 +181,7 @@
   }
 }
 
-// Datos generales de la HU: título, estado, sistema, tipo y fuente.
+// Sección «1. Datos generales» en modo Ver: campos de solo lectura.
 .detalle-datos {
   margin-bottom: 1.25rem;
 

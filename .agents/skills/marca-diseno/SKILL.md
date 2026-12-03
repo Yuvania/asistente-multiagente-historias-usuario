@@ -16,6 +16,14 @@ La guía completa es `docs/marca.md`. Léela antes de tocar la interfaz. Una tar
 6. **Responsivo sin código por pantalla:** la estructura (`.barra-lateral` en `src/styles/_layout.scss`) ya resuelve web (barra lateral), tablet (íconos) y móvil (barra superior e inferior). Una opción de menú nueva lleva `etiqueta` y `corta` (máximo 9 letras) en `src/config/rutas.jsx`. Objetivos táctiles de 44 px; campos de 16 px en móvil.
 7. **Accesible:** contraste AA (4,5:1), foco visible, `aria-label` en botones de solo ícono, estados nunca solo por color.
 
+8. **Ver, Editar y Crear** (Historias, Sistemas, Usuarios, Roles; ver `docs/marca.md`):
+   - En el listado, ojo = Ver (solo lectura) y lápiz = Editar. Crear usa la misma pantalla que Editar.
+   - Pantalla = `EncabezadoDetalleComponent` + `SeccionesConPestanasComponent`. **«Datos generales» es siempre la primera sección.**
+   - Editar: «Guardar» guarda solo los Datos generales; las tablas se guardan de una vez por fila o casilla, y quitar pide confirmación.
+   - Crear: todo, tablas incluidas, se guarda solo con Guardar.
+   - Modal solo para una fila de una tabla y para confirmar; nunca para un registro completo.
+   - El `<form>` envuelve solo Datos generales; el botón Guardar lo envía con `form="…"` (sin formularios anidados).
+
 ## Dónde va cada cosa
 - Color o token nuevo: `_theme.scss` (claro y oscuro) + documentarlo en `docs/marca.md`. Solo si el equipo lo pidió.
 - Ajuste de un componente común: `src/styles/_marca.scss`.

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Pencil, PlusCircle } from 'lucide-react';
+import { Eye, Pencil, PlusCircle } from 'lucide-react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { SelectorComponent } from '../Comun/SelectorComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
@@ -21,8 +21,8 @@ const OPCION_ESTADO = [
   { value: '', label: 'Todos' }, { value: 'activo', label: 'Activo' }, { value: 'inactivo', label: 'Inactivo' },
 ];
 
-// Usuarios (como en KADSI): filtros, tabla paginada con Acciones primero y Editar en su propia pantalla
-// (Seguridad › Usuarios › Editar). Aquí solo se lista; no se mezcla con el formulario.
+// Usuarios: filtros y tabla paginada con Acciones primero. Ver (ojo) y Editar (lápiz) abren su propia pantalla;
+// aquí solo se lista, no se mezcla con el formulario.
 export const UsuariosMantenimientoComponent = ({ listaRol }) => {
   const { puede, autenticacion } = useSesion();
   const navegar = useNavigate();
@@ -65,14 +65,19 @@ export const UsuariosMantenimientoComponent = ({ listaRol }) => {
   ];
 
   const columnas = [
-    ...(editable ? [{
+    {
       titulo: 'Acciones',
       className: 'tabla-paginada__acciones',
-      render: (item) => (
-        <BotonIconoComponent icon={Pencil} etiqueta={`Editar a ${item.nombre}`}
-          onClick={() => navegar(`/seguridad/usuarios/${encodeURIComponent(item.id)}`)} />
-      ),
-    }] : []),
+      render: (item) => {
+        const ruta = `/seguridad/usuarios/${encodeURIComponent(item.id)}`;
+        return (
+          <div className="acciones-historia">
+            <BotonIconoComponent icon={Eye} etiqueta={`Ver a ${item.nombre}`} onClick={() => navegar(ruta)} />
+            {editable && <BotonIconoComponent icon={Pencil} etiqueta={`Editar a ${item.nombre}`} onClick={() => navegar(`${ruta}/editar`)} />}
+          </div>
+        );
+      },
+    },
     { titulo: 'Nombre', clave: 'nombre' },
     { titulo: 'Usuario', clave: 'usuario', className: 'mantenimiento__secundario' },
     {

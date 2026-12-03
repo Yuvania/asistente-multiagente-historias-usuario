@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ListChecks, Pencil, PlusCircle, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Eye, Pencil, PlusCircle, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { SelectorComponent } from '../Comun/SelectorComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
@@ -14,26 +15,24 @@ import { useSesion } from '../Sesion/SesionContext';
 import { useConfirmacion } from '../Comun/ConfirmacionComponent';
 import { ACCION } from '../../config/acciones';
 import { normalizarTexto } from '../../utils/paginacionHistoria';
-import { DialogoRolComponent } from './DialogoRolComponent';
-import { DialogoAccionesRolComponent } from './DialogoAccionesRolComponent';
+import { LISTADO_ROL, ROL_ADMINISTRADOR } from './DatosRolComponent';
 
-const ROL_ADMINISTRADOR = 'Administrador';
 const FILTRO_VACIO = Object.freeze({ nombre: '', estado: '' });
 const OPCION_ESTADO = [
   { value: '', label: 'Todos' }, { value: 'activo', label: 'Activo' }, { value: 'inactivo', label: 'Inactivo' },
 ];
 
-// Roles y acciones (como en KADSI): filtros, tabla paginada y, por fila, Editar (nombre), Acciones del rol,
-// Activar o Inactivar y Eliminar. Crear y Editar piden solo el nombre; las acciones se asignan en su propia ventana.
-export const RolesMantenimientoComponent = ({ listaRol, listaAccion, alCambiar }) => {
+// Roles y acciones: filtros, tabla paginada y, por fila, Ver (ojo), Editar (lápiz), Activar o Inactivar y Eliminar.
+// Crear, Ver y Editar abren su propia pantalla, con los datos generales y las acciones del rol.
+export const RolesMantenimientoComponent = ({ listaRol, alCambiar }) => {
   const { puede } = useSesion();
   const confirmar = useConfirmacion();
   const editable = puede(ACCION.ROL_ADMINISTRAR);
   const [borrador, setBorrador] = useState(FILTRO_VACIO);
   const [filtro, setFiltro] = useState(FILTRO_VACIO);
-  const [dialogoNombre, setDialogoNombre] = useState(null); // { rol } para editar o { rol: null } para crear
-  const [rolAcciones, setRolAcciones] = useState(null);
-  const [aviso, setAviso] = useState('');
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const [aviso, setAviso] = useState(ubicacion.state?.aviso ?? '');
   const [error, setError] = useState('');
 
   const filtrada = useMemo(() => listaRol.filter((rol) => {
@@ -100,10 +99,11 @@ export const RolesMantenimientoComponent = ({ listaRol, listaAccion, alCambiar }
       render: (rol) => {
         const esAdministrador = rol.nombre === ROL_ADMINISTRADOR;
         const activo = rol.activo !== false;
+        const ruta = `${LISTADO_ROL}/${encodeURIComponent(rol.id)}`;
         return (
           <div className="acciones-historia">
-            {editable && <BotonIconoComponent icon={Pencil} etiqueta={`Editar rol ${rol.nombre}`} onClick={() => setDialogoNombre({ rol })} />}
-            <BotonIconoComponent icon={ListChecks} etiqueta={`Acciones del rol ${rol.nombre}`} onClick={() => setRolAcciones(rol)} />
+            <BotonIconoComponent icon={Eye} etiqueta={`Ver rol ${rol.nombre}`} onClick={() => navegar(ruta)} />
+            {editable && <BotonIconoComponent icon={Pencil} etiqueta={`Editar rol ${rol.nombre}`} onClick={() => navegar(`${ruta}/editar`)} />}
             {editable && !esAdministrador && (
               <BotonIconoComponent
                 icon={activo ? ToggleRight : ToggleLeft}
@@ -131,7 +131,7 @@ export const RolesMantenimientoComponent = ({ listaRol, listaAccion, alCambiar }
     <div className="mantenimiento">
       {editable && (
         <div className="mantenimiento__crear">
-          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => setDialogoNombre({ rol: null })}>Crear</BotonComponent>
+          <BotonComponent variant="primary" icon={PlusCircle} onClick={() => navegar(`${LISTADO_ROL}/nuevo`)}>Crear</BotonComponent>
         </div>
       )}
       {aviso && <AlertaComponent type="success" title="Listo">{aviso}</AlertaComponent>}
@@ -158,32 +158,6 @@ export const RolesMantenimientoComponent = ({ listaRol, listaAccion, alCambiar }
         mensajeVacio="No hay roles que coincidan con los filtros."
       />
 
-      {dialogoNombre && (
-        <DialogoRolComponent
-          rol={dialogoNombre.rol}
-          onCerrar={() => setDialogoNombre(null)}
-          onGuardado={async (guardado, creado) => {
-            setDialogoNombre(null);
-            avisar(creado
-              ? `Rol «${guardado.nombre}» creado. Asígnele acciones con el ícono «Acciones del rol».`
-              : `Rol «${guardado.nombre}» actualizado.`);
-            await alCambiar();
-          }}
-        />
-      )}
-      {rolAcciones && (
-        <DialogoAccionesRolComponent
-          rol={rolAcciones}
-          listaAccion={listaAccion}
-          editable={editable}
-          onCerrar={() => setRolAcciones(null)}
-          onGuardado={async (guardado) => {
-            setRolAcciones(null);
-            avisar(`Acciones de «${guardado.nombre}» guardadas. Aplican de inmediato a los usuarios con este rol.`);
-            await alCambiar();
-          }}
-        />
-      )}
     </div>
   );
 };

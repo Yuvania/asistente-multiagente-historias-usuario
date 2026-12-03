@@ -33,6 +33,8 @@ vi.mock('../services/sistemasApi.js', () => ({
     listar: vi.fn(async () => ({ sistemas: [] })),
     obtener: vi.fn(),
     registrar: vi.fn(),
+    actualizar: vi.fn(),
+    eliminar: vi.fn(),
     crearFuente: vi.fn(),
     editarFuente: vi.fn(),
     eliminarFuente: vi.fn(),

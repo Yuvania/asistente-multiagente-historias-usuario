@@ -3,11 +3,12 @@ import { resumenDocumentos } from '../../../utils/documentosHu';
 
 // Qué secciones tiene el detalle de una HU y cuáles se muestran para una HU concreta.
 // Es lógica pura (sin React) para poder probar las reglas de visibilidad por separado.
-export const SECCION_INICIAL = 'historia';
+export const SECCION_INICIAL = 'datos';
 
 const tienePlantilla = (story) => Boolean(story.system || story.codigoHu || story.area || story.benefits?.length > 0);
 
 const DEFINICION = [
+  { id: 'datos', titulo: 'Datos generales', visible: () => true },
   { id: 'historia', titulo: 'Historia', visible: () => true },
   {
     id: 'criterios',

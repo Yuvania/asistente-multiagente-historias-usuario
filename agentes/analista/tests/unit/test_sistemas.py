@@ -76,7 +76,8 @@ def entorno(tmp_path):
         return ResultadoSincronizacion(True, str(codigo), "copia local", "abc1234")
 
     repositorio = RepositorioHU(tmp_path / "sistemas.db")
-    servicio = SistemaService(RepositorioSistema(repositorio.motor), project_root=RAIZ, sincronizador=sincronizar)
+    servicio = SistemaService(RepositorioSistema(repositorio.motor), project_root=RAIZ, sincronizador=sincronizar,
+                              resumen_hu=repositorio.resumen_hu_de_sistema)
     return servicio, codigo, estado, repositorio
 
 
@@ -244,6 +245,47 @@ def test_una_base_del_flujo_anterior_queda_vigente_y_activa(entorno):
 
 
 # --- API -------------------------------------------------------------------------------------------
+def test_editar_y_eliminar_un_sistema_sin_hu(entorno):
+    servicio, _, _, _ = entorno
+    creado = servicio.registrar({"nombre": "Biblioteca Demo", "repositorio_url": "https://github.com/org/b.git"}, None)
+    sistema_id = creado["id"]
+    assert creado["hu"] == {"total": 0, "historias": 0, "aprobada": 0, "en_proceso": 0}
+
+    # Solo datos: no vuelve a leer el código.
+    editado = servicio.actualizar(sistema_id, {"nombre": "Biblioteca", "descripcion": "Préstamos",
+                                               "repositorio_url": "https://github.com/org/b.git", "rama": "main"}, None)
+    assert editado["nombre"] == "Biblioteca" and editado["descripcion"] == "Préstamos" and "revision" not in editado
+    # Otra rama: lee el código de una vez.
+    assert "revision" in servicio.actualizar(sistema_id, {"nombre": "Biblioteca", "repositorio_url": "https://github.com/org/b.git",
+                                                          "rama": "desarrollo"}, None)
+    with pytest.raises(SistemaError, match="credenciales"):
+        servicio.actualizar(sistema_id, {"nombre": "Biblioteca", "repositorio_url": "https://u:secreto@github.com/org/b.git"}, None)
+
+    servicio.eliminar(sistema_id, None)
+    assert servicio.listar() == [] and servicio.repositorio.listar_fuente(sistema_id) == []
+    with pytest.raises(SistemaError):
+        servicio.obtener(sistema_id)
+
+
+def test_un_sistema_con_hu_no_se_elimina_ni_cambia_de_nombre(entorno):
+    servicio, _, _, repositorio = entorno
+    creado = servicio.registrar({"nombre": "Biblioteca Demo", "repositorio_url": "https://github.com/org/b.git"}, None)
+    repositorio.guardar_historia("11111111-1111-1111-1111-111111111111", {"system": "biblioteca demo", "status": "aprobada"})
+
+    assert servicio.obtener(creado["id"])["hu"]["total"] == 1
+    with pytest.raises(SistemaError, match="Elimínelas primero"):
+        servicio.eliminar(creado["id"], None)
+    with pytest.raises(SistemaError, match="no se puede cambiar"):
+        servicio.actualizar(creado["id"], {"nombre": "Otro nombre", "repositorio_url": "https://github.com/org/b.git"}, None)
+    # La descripción sí se puede cambiar.
+    assert servicio.actualizar(creado["id"], {"nombre": "Biblioteca Demo", "descripcion": "Nueva",
+                                             "repositorio_url": "https://github.com/org/b.git"}, None)["descripcion"] == "Nueva"
+
+    repositorio.eliminar_historia("11111111-1111-1111-1111-111111111111")
+    servicio.eliminar(creado["id"], None)
+    assert servicio.listar() == []
+
+
 @pytest.fixture()
 def api(entorno):
     from agentes.seguridad.repositorio_seguridad import RepositorioSeguridad
@@ -284,6 +326,12 @@ def test_api_registra_y_permite_agregar_editar_y_eliminar_fuentes(api):
     assert cliente.post(f"{base}/{sistema_id}/fuentes", json={"tipo": "otro", "titulo": "Aa", "texto": "Bbb"}).status_code == 422
     assert cliente.get(f"{base}/00000000-0000-0000-0000-000000000000").status_code == 404
 
+    cambio = cliente.put(f"{base}/{sistema_id}", json={"nombre": "Biblioteca", "descripcion": "Préstamos",
+                                                       "repositorio_url": "https://github.com/org/b.git", "rama": "main"})
+    assert cambio.status_code == 200 and cambio.json()["nombre"] == "Biblioteca"
+    assert cliente.delete(f"{base}/{sistema_id}").status_code == 204
+    assert cliente.delete(f"{base}/{sistema_id}").status_code == 404
+
 
 def test_api_requires_the_sistema_actions(api):
     cliente, seguridad = api
@@ -296,6 +344,7 @@ def test_api_requires_the_sistema_actions(api):
     assert cliente.get("/api/analista/sistemas").status_code == 403
     assert cliente.get("/api/analista/sistemas/activos").status_code == 200
     assert cliente.post("/api/analista/sistemas", json={"nombre": "Otro", "repositorio_url": "https://github.com/o/x.git"}).status_code == 403
+    assert cliente.delete("/api/analista/sistemas/00000000-0000-0000-0000-000000000000").status_code == 403
 
 
 def test_la_revision_es_automatica_cada_15_dias_para_todos_los_sistemas(entorno, monkeypatch):

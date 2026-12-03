@@ -11,7 +11,7 @@ import { repositorioApi, repositorioErrorMessage } from '../../services/reposito
 import { getWorkflow, resumeWorkflow, startWorkflow, WorkflowApiError } from '../../services/workflowApi';
 import { construirRevision } from '../../utils/revisiones';
 import { rotuloCategoria } from '../../data/rotulosPregunta';
-import { SeccionesConPestanasComponent } from '../HistoriaUsuario/detalle/SeccionesConPestanasComponent';
+import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
 import { WorkflowInterruptionForm } from '../Comun/WorkflowInterruptionForm';
 import { WorkflowResultsPanel } from '../Comun/WorkflowResultsPanel';
 import '../Comun/workflow-panels.scss';

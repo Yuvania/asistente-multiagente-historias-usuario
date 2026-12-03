@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
-import { SeccionesConPestanasComponent } from './detalle/SeccionesConPestanasComponent';
+import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
 import { BotonComponent } from '../Comun/BotonComponent';
 import { CampoTextoComponent } from '../Comun/CampoTextoComponent';
 import { AreaTextoComponent } from '../Comun/AreaTextoComponent';
@@ -233,13 +233,13 @@ export const EditarHistoriaUsuarioComponent = () => {
         )}
         <SeccionesConPestanasComponent
           etiqueta="Secciones de la edición"
-          inicial={!esAprobada && ubicacion.state?.abrirPreguntas ? 'preguntas' : 'requerimiento'}
+          inicial={!esAprobada && ubicacion.state?.abrirPreguntas ? 'preguntas' : 'datos'}
           secciones={[
           {
-      id: 'requerimiento',
-      titulo: 'Requerimiento inicial',
+      id: 'datos',
+      titulo: 'Datos generales',
       contenido: (
-        <TarjetaComponent title="Requerimiento inicial">
+        <TarjetaComponent title="Datos generales">
             <CampoTextoComponent
               label="Título del Requerimiento / Historia"
               id="title"

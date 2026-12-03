@@ -56,8 +56,8 @@ LISTA_ACCION: tuple[Accion, ...] = (
     Accion("metrica.ver", "Ver el consumo del modelo (tokens y costo)", MODULO_METRICA),
     Accion("observabilidad.ver", "Ver la observabilidad (latencia, alertas y trazas)", MODULO_METRICA),
     Accion("sistema.ver", "Acceder a Sistemas y sus fuentes", MODULO_SISTEMA),
-    Accion("sistema.administrar", "Registrar sistemas y revisar su código", MODULO_SISTEMA),
-    Accion("sistema.fuente_aprobar", "Agregar, editar o eliminar el glosario, las reglas y los módulos de un sistema", MODULO_SISTEMA),
+    Accion("sistema.administrar", "Crear, editar o eliminar sistemas", MODULO_SISTEMA),
+    Accion("sistema.fuente_aprobar", "Agregar, editar o eliminar el glosario y las reglas de un sistema", MODULO_SISTEMA),
 )
 
 # Acceso por nombre en el código: ACCION.HISTORIA_APROBAR == "historia.aprobar".

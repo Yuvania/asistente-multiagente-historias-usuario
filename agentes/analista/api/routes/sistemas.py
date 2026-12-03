@@ -1,7 +1,8 @@
 """Sistemas que reciben historias de usuario y sus fuentes (ver agentes/sistemas/sistema_service.py).
 
 - Ver la lista y las fuentes: «Acceder a Sistemas y sus fuentes».
-- Registrar un sistema y volver a leer su código: «Registrar sistemas y revisar su código».
+- Crear, editar o eliminar un sistema: «Crear, editar o eliminar sistemas». Uno con HU no se elimina ni cambia de
+  nombre: primero se eliminan sus historias de usuario.
 - Agregar, editar o eliminar fuentes (glosario, reglas y módulos): «Agregar, editar o eliminar las fuentes de un
   sistema». No hay nada que aprobar: lo generado desde el código queda vigente.
 - La lista de sistemas activos (para el selector de la HU) la puede leer cualquier sesión.
@@ -31,6 +32,10 @@ class SistemaNuevo(BaseModel):
     descripcion: str = Field(default="", max_length=500)
     repositorio_url: str = Field(min_length=8, max_length=300)
     rama: str = Field(default="main", max_length=100)
+
+
+class SistemaCambio(SistemaNuevo):
+    pass
 
 
 class FuenteDatos(BaseModel):
@@ -70,6 +75,18 @@ def registrar(datos: SistemaNuevo, request: Request, usuario: _Usuario) -> dict[
 @router.get("/sistemas/{sistema_id}", dependencies=[requiere_accion(ACCION.SISTEMA_VER)])
 def obtener(sistema_id: _Id, request: Request) -> dict[str, Any]:
     return _servicio(request).obtener(sistema_id)
+
+
+@router.put("/sistemas/{sistema_id}", dependencies=[requiere_accion(ACCION.SISTEMA_ADMINISTRAR)])
+def actualizar(sistema_id: _Id, datos: SistemaCambio, request: Request, usuario: _Usuario) -> dict[str, Any]:
+    return _servicio(request).actualizar(sistema_id, datos.model_dump(), usuario)
+
+
+@router.delete("/sistemas/{sistema_id}", status_code=status.HTTP_204_NO_CONTENT,
+               dependencies=[requiere_accion(ACCION.SISTEMA_ADMINISTRAR)])
+def eliminar(sistema_id: _Id, request: Request, usuario: _Usuario) -> Response:
+    _servicio(request).eliminar(sistema_id, usuario)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/sistemas/{sistema_id}/fuentes", status_code=status.HTTP_201_CREATED,

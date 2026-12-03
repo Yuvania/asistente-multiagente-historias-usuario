@@ -86,13 +86,26 @@ Mayúsculas solo al inicio de la oración («Nueva historia», no «Nueva Histor
 | Listados | `TablaPaginadaComponent` para todo listado que crece (Historias, Roles, Sistemas, acciones de un rol): columna Acciones primero, con íconos; registros por página 10, 25, 50 o 100; paginador «« ‹ 1 2 3 4 5 › »» con la página actual en morado y «Mostrando x–y de z». Lo que no es columna (quién creó, repositorio, fuentes) va en el detalle, en «Datos generales». |
 | Filtros | `FiltroBusquedaComponent`: todo espacio de filtros lleva Limpiar y Buscar, centrados debajo de los campos. Los filtros se aplican con Buscar (o Enter), no al escribir. |
 | Botón de alta | Se llama **Crear** en todas las pantallas (Historias, Roles, Sistemas) y va arriba a la derecha. |
-| Ventanas modales | `ModalComponent`: título, X para cerrar (y Escape), cuerpo y pie con Cancelar y la acción principal a la derecha. Pequeña (480 px) para un dato, mediana (880 px) para una tabla. |
-| Detalle | Encabezado con el código del registro y, a la derecha, «Creado por» y «Modificado por» con su fecha. Los datos del registro van en la tarjeta «Datos generales». |
+| Ventanas modales | `ModalComponent`: solo para agregar o editar **una fila** de una tabla dentro de una pantalla (un término, una regla) y para confirmar. Título, X para cerrar (y Escape), cuerpo y pie con Cancelar y la acción principal a la derecha. Pequeña (480 px). Un registro completo nunca se edita en un modal: tiene su pantalla. |
+| Detalle | `EncabezadoDetalleComponent`: qué es y su nombre o código a la izquierda; a la derecha, quién lo creó y modificó con su fecha, y Volver. Debajo, `SeccionesConPestanasComponent` (ver «Ver, Editar y Crear»). |
 | Texto de un agente | `contenido-markdown`: títulos de 14 px en 600 (no los tamaños de `h2`), listas alineadas con el texto. |
 | Insignias de estado | `badge badge--<estado>`: radio 4, 12 px, peso 500. |
 | Tablas | Encabezado en `--color-surface-alt` con texto tenue de 12 px; filas con divisor de 1 px; números tabulares. |
 | Avisos | `AlertaComponent` con el color del significado. |
 | Modales | `ConfirmacionComponent` (nunca `window.confirm`). |
+
+## Ver, Editar y Crear
+
+El mismo patrón en Historias, Sistemas, Usuarios y Roles:
+
+- **Desde el listado:** el ojo abre **Ver** (solo lectura) y el lápiz abre **Editar**. **Crear** usa la misma pantalla que Editar.
+- **La pantalla:** encabezado y menú de secciones numerado a la izquierda. **«1. Datos generales» es siempre la primera sección**; después, las tablas del registro (Glosario, Reglas, Roles, Acciones…).
+- **Editar:** «Guardar» guarda solo los Datos generales. Una tabla se guarda de una vez al confirmar su fila (o al marcar su casilla); quitar algo pide confirmación.
+- **Crear:** todo, tablas incluidas, se guarda solo al presionar Guardar.
+- **Volver o Cancelar** llevan al listado; Atrás del navegador también.
+- **Formularios:** el `<form>` envuelve solo la sección de Datos generales y el botón Guardar del pie lo envía con `form="…"`. Así los filtros y modales de las tablas no quedan anidados dentro de otro formulario.
+
+La prueba de estructura revisa que toda pantalla con secciones empiece por «Datos generales».
 
 ## Web, tablet y móvil
 

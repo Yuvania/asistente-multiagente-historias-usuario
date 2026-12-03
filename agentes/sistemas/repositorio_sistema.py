@@ -210,6 +210,16 @@ class RepositorioSistema:
         with self.motor.begin() as conexion:
             conexion.execute(delete(fuente_sistema).where(_F.sistema_id == sistema_id))
 
+    def eliminar_sistema(self, sistema_id: str) -> None:
+        """Borra el sistema, sus fuentes y los embeddings de sus fuentes, todo junto."""
+        with self.motor.begin() as conexion:
+            lista_id = conexion.execute(select(_F.id).where(_F.sistema_id == sistema_id)).scalars().all()
+            for inicio in range(0, len(lista_id), 500):
+                parte = [f"fuente:{fuente_id}" for fuente_id in lista_id[inicio:inicio + 500]]
+                conexion.execute(delete(vector_texto).where(_V.clave.in_(parte)))
+            conexion.execute(delete(fuente_sistema).where(_F.sistema_id == sistema_id))
+            conexion.execute(delete(sistema).where(sistema.c.id == sistema_id))
+
     def fuente_vigente(self, sistema_id: str, lista_tipo: tuple[str, ...]) -> list[dict[str, Any]]:
         """Lo que usan los agentes: las fuentes activas del sistema (generadas y manuales), nunca las eliminadas."""
         consulta = select(_F.id, _F.tipo, _F.titulo, _F.texto, _F.valor, _F.origen).where(

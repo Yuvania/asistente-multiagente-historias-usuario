@@ -231,6 +231,14 @@ def test_el_administrador_no_se_inactiva(repositorio):
         repositorio.actualizar_rol(_rol(repositorio, "Administrador")["id"], activo=False)
 
 
+def test_el_administrador_no_se_renombra_pero_si_cambia_su_descripcion(repositorio):
+    administrador = _rol(repositorio, "Administrador")
+    with pytest.raises(SeguridadError, match="no se puede renombrar"):
+        repositorio.actualizar_rol(administrador["id"], nombre="Jefatura")
+    cambiado = repositorio.actualizar_rol(administrador["id"], nombre="Administrador", descripcion="Administra todo.")
+    assert (cambiado["nombre"], cambiado["descripcion"]) == ("Administrador", "Administra todo.")
+
+
 def test_la_api_activa_e_inactiva_un_rol(repositorio):
     cliente = _app(repositorio)
     admin = _entrar(cliente, "admin", "clave-inicial-1")

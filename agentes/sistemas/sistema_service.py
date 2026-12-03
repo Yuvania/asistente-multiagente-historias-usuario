@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -53,6 +54,8 @@ CODIGO_REGENERADO = "regenerado"
 CODIGO_NO_DISPONIBLE = "no_disponible"
 
 Sincronizador = Callable[[str, str, str], ResultadoSincronizacion]
+ResumenHu = Callable[[str, str], dict[str, int]]
+SIN_HU = {"total": 0, "historias": 0, "aprobada": 0, "en_proceso": 0}
 
 
 def revision_dia() -> float:
@@ -118,9 +121,11 @@ def _clave_titulo(texto: Any) -> str:
 class SistemaService:
     def __init__(
         self, repositorio: RepositorioSistema, *, project_root: Path | None = None,
-        sincronizador: Sincronizador | None = None,
+        sincronizador: Sincronizador | None = None, resumen_hu: ResumenHu | None = None,
     ) -> None:
         self.repositorio = repositorio
+        # Cuántas HU tiene un sistema (las da el repositorio de HU): sin HU se puede eliminar o renombrar.
+        self.resumen_hu = resumen_hu
         self.project_root = (project_root or PROJECT_ROOT).resolve()
         self._sincronizador = sincronizador or self._sincronizar_git
         self._candado: dict[str, threading.Lock] = {}
@@ -141,7 +146,7 @@ class SistemaService:
         vigente = [f for f in self.repositorio.listar_fuente(sistema_id) if f["estado"] == ESTADO_FUENTE_ACTIVA]
         vigente.sort(key=lambda fuente: str(fuente["titulo"]).casefold())
         conteo = {tipo: {ESTADO_FUENTE_ACTIVA: sum(1 for f in vigente if f["tipo"] == tipo)} for tipo in LISTA_TIPO}
-        return {**self._con_resumen(item, conteo), "fuentes": {
+        return {**self._con_resumen(item, conteo), "hu": self._hu_de(item), "fuentes": {
             tipo: [{campo: f[campo] for campo in CAMPO_VISIBLE} for f in vigente if f["tipo"] == tipo]
             for tipo in LISTA_TIPO}}
 
@@ -149,6 +154,9 @@ class SistemaService:
         resumen = {tipo: {"total": conteo.get(tipo, {}).get(ESTADO_FUENTE_ACTIVA, 0)} for tipo in LISTA_TIPO}
         return {**item, "resumen": resumen, "aparece_en_hu": item["estado"] == ESTADO_SISTEMA_ACTIVO,
                 "proxima_revision": proxima_revision(item.get("revisado_en")), "revision_dia": revision_dia()}
+
+    def _hu_de(self, item: dict[str, Any]) -> dict[str, int]:
+        return dict(self.resumen_hu(item["nombre"], item["id"])) if self.resumen_hu else dict(SIN_HU)
 
     def _exigir(self, sistema_id: str) -> dict[str, Any]:
         item = self.repositorio.obtener_sistema(sistema_id)
@@ -176,6 +184,58 @@ class SistemaService:
             "repositorio_url": url, "rama": rama, "creado_por": _quien(usuario),
         })
         return self.revisar_codigo(item["id"], usuario)
+
+    def actualizar(self, sistema_id: str, datos: dict[str, Any], usuario: dict[str, Any] | None) -> dict[str, Any]:
+        """Editar los datos generales. Con HU, el nombre no cambia (las HU lo guardan por nombre). Si cambia el
+        repositorio o la rama, se borra la copia del código y se lee de nuevo de una vez."""
+        item = self._exigir(sistema_id)
+        nombre = _limpio(datos.get("nombre"), 120)
+        if len(nombre) < 2:
+            raise SistemaError("Escriba el nombre del sistema.")
+        if nombre != item["nombre"]:
+            hu = self._hu_de(item)
+            if hu["total"]:
+                raise SistemaError(f"El nombre no se puede cambiar: el sistema tiene {hu['total']} historia(s) de usuario.")
+            otro = self.repositorio.buscar_por_nombre(nombre)
+            if otro is not None and otro["id"] != sistema_id:
+                raise SistemaError(f"Ya existe un sistema llamado «{nombre}».")
+        url = _limpio(datos.get("repositorio_url"), 300)
+        if not url:
+            raise SistemaError("Indique el repositorio de código del sistema.")
+        try:
+            url = validar_url(url)
+        except RepositorioCodigoError as exc:
+            raise SistemaError(str(exc)) from None
+        rama = _limpio(datos.get("rama"), 100) or "main"
+        cambio_codigo = url != item.get("repositorio_url") or rama != (item.get("rama") or "main")
+        self.repositorio.actualizar_sistema(
+            sistema_id, nombre=nombre, descripcion=_limpio(datos.get("descripcion"), 500) or None,
+            repositorio_url=url, rama=rama)
+        logger.info("sistema_actualizado", extra={
+            "event": "sistema_actualizado", "sistema_id": sistema_id, "cambio_codigo": cambio_codigo})
+        if cambio_codigo:
+            with self._candado_de(sistema_id):
+                self._borrar_copia(sistema_id)
+            return self.revisar_codigo(sistema_id, usuario)
+        return self.obtener(sistema_id)
+
+    def eliminar(self, sistema_id: str, usuario: dict[str, Any] | None) -> None:
+        """Solo un sistema sin HU: primero se eliminan sus historias de usuario."""
+        item = self._exigir(sistema_id)
+        hu = self._hu_de(item)
+        if hu["total"]:
+            raise SistemaError(
+                f"No se puede eliminar «{item['nombre']}»: tiene {hu['total']} historia(s) de usuario. "
+                "Elimínelas primero.")
+        with self._candado_de(sistema_id):
+            self.repositorio.eliminar_sistema(sistema_id)
+            self._borrar_copia(sistema_id)
+        logger.info("sistema_eliminado", extra={"event": "sistema_eliminado", "sistema_id": sistema_id})
+
+    def _borrar_copia(self, sistema_id: str) -> None:
+        carpeta = self.project_root / CARPETA_SISTEMA / sistema_id
+        if carpeta.exists():
+            shutil.rmtree(carpeta, ignore_errors=True)
 
     def revisar_codigo(self, sistema_id: str, usuario: dict[str, Any] | None = None) -> dict[str, Any]:
         """Lee el código ahora y pone al día las fuentes (al crear el sistema). Devuelve el sistema y lo que cambió."""

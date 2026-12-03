@@ -1,6 +1,6 @@
 @use './variables' as *;
 
-// Mantenimiento › Sistemas: lista, creación y fuentes de cada sistema.
+// Mantenimiento › Sistemas: listado, Ver, Editar y Crear (las secciones usan el estándar de _detalle.scss).
 .sistema {
   display: flex;
   flex-direction: column;
@@ -8,52 +8,11 @@
 
   &__codigo { font-family: $font-mono; font-size: 0.8125rem; overflow-wrap: anywhere; }
   &__termino { min-width: 10rem; font-weight: 500; }
-  &__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-
-  &__columnas {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-    gap: 1rem;
-    align-items: start;
-
-    @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }
-  }
-  &__formulario { display: flex; flex-direction: column; gap: 1rem; }
   &__fila {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(120px, 1fr);
     gap: 0.75rem;
 
     @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
-  }
-  &__lista-paso {
-    margin: 0 0 1rem;
-    padding-left: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-
-    li { display: flex; flex-direction: column; gap: 0.125rem; color: $color-text-secondary; }
-    strong { color: $color-text-primary; }
-  }
-
-  &__pestanas { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid $color-border; }
-  &__pestana {
-    min-height: 40px;
-    padding: 0 0.875rem;
-    margin-bottom: -1px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: $color-text-secondary;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-
-    &--activa { border-bottom-color: $color-primary; color: $color-text-primary; }
   }
 }

@@ -55,7 +55,10 @@ test.describe('Documentos de la HU', { tag: ['@historias', '@documentos'] }, () 
       await formulario.getByRole('button', { name: 'Adjuntar', exact: true }).click();
       await expect(page.getByText(/la HU quedó firmada/)).toBeVisible();
       await expect(page.getByRole('table', { name: 'Documentos de la HU' }).getByText('HU firmada.pdf')).toBeVisible();
-      await expect(page.getByText('Firmada', { exact: false }).first()).toBeVisible();
+      // El estado de la HU está en «1. Datos generales».
+      await page.getByRole('tab', { name: /Datos generales/ }).click();
+      await expect(page.getByRole('tabpanel').getByText('Firmada', { exact: false }).first()).toBeVisible();
+      await page.getByRole('tab', { name: /Documentos/ }).click();
     });
 
     await test.step('La adenda no se adjunta sin la lección aprendida', async () => {

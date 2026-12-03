@@ -80,7 +80,7 @@ describe('legacy regression (Historias de Usuario)', () => {
   it('edit page shows one section at a time through its tabs and keeps what was typed', async () => {
     const user = userEvent.setup();
     renderAt('/historias/HU-101/editar');
-    const primera = screen.getByRole('tab', { name: /Requerimiento inicial/i });
+    const primera = screen.getByRole('tab', { name: /Datos generales/i });
     expect(primera).toHaveAttribute('aria-selected', 'true');
     const titulo = screen.getByLabelText(/Título del Requerimiento/i);
     await user.type(titulo, ' extra');

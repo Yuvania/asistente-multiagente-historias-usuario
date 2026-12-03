@@ -4,8 +4,8 @@ import { construirSecciones, seccionActiva } from '../secciones';
 const ids = (story) => construirSecciones(story).map((seccion) => seccion.id);
 
 describe('secciones del detalle de la HU', () => {
-  it('una HU sin datos opcionales muestra Historia, Criterios y Documentos (para descargar la HU generada)', () => {
-    expect(ids({ status: 'borrador' })).toEqual(['historia', 'criterios', 'documentos']);
+  it('una HU sin datos opcionales muestra Datos generales, Historia, Criterios y Documentos', () => {
+    expect(ids({ status: 'borrador' })).toEqual(['datos', 'historia', 'criterios', 'documentos']);
   });
 
   it('Documentos cuenta la HU firmada y las adendas', () => {
@@ -19,8 +19,12 @@ describe('secciones del detalle de la HU', () => {
       revisiones: [{ revision: 1 }], analysis: { resumen: 'x' }, system: 'Portal',
     };
     expect(ids(story)).toEqual([
-      'historia', 'criterios', 'preguntas', 'observaciones', 'revisiones', 'analisis', 'plantilla', 'documentos',
+      'datos', 'historia', 'criterios', 'preguntas', 'observaciones', 'revisiones', 'analisis', 'plantilla', 'documentos',
     ]);
+  });
+
+  it('«Datos generales» es siempre la primera sección', () => {
+    expect(ids({ status: 'aprobada' })[0]).toBe('datos');
   });
 
   it('el detalle no incluye solicitudes de cambio, ni siquiera en una HU aprobada', () => {
@@ -35,7 +39,7 @@ describe('secciones del detalle de la HU', () => {
 
   it('si la sección pedida no existe vuelve a la primera', () => {
     const secciones = construirSecciones({ status: 'borrador' });
-    expect(seccionActiva(secciones, 'analisis')).toBe('historia');
+    expect(seccionActiva(secciones, 'analisis')).toBe('datos');
     expect(seccionActiva(secciones, 'criterios')).toBe('criterios');
   });
 });

@@ -60,3 +60,16 @@ export function validarRepositorio(url) {
   if (partes.search || partes.hash) return 'La dirección no debe incluir parámetros.';
   return '';
 }
+
+// HU de un sistema: «3 historias (1 aprobada) · 1 en proceso» o «Ninguna». Un sistema con HU no se elimina.
+export function textoHu(hu = {}) {
+  const historias = hu.historias ?? 0;
+  const aprobada = hu.aprobada ?? 0;
+  const enProceso = hu.en_proceso ?? 0;
+  const parte = [];
+  if (historias) {
+    parte.push(`${historias} ${historias === 1 ? 'historia' : 'historias'}${aprobada ? ` (${aprobada} ${aprobada === 1 ? 'aprobada' : 'aprobadas'})` : ''}`);
+  }
+  if (enProceso) parte.push(`${enProceso} en proceso`);
+  return parte.length ? parte.join(' · ') : 'Ninguna';
+}

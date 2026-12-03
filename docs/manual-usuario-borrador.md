@@ -114,15 +114,16 @@ Todo lo de las historias, desde el listado:
 ### Seguridad
 
 Quién entra y qué puede hacer. El menú tiene como máximo dos niveles: Seguridad › la opción.
-- Usuarios: a cada persona se le asignan sus roles. Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.
-- Roles y acciones: tabla paginada con filtros por nombre y estado. Crear y Editar piden solo el nombre; el ícono «Acciones del rol» abre todas las acciones con su casilla y su estado (Asignada o No asignada), con filtros por nombre y asignación. Un rol se puede inactivar (deja de dar sus acciones, pero las conserva) o eliminar; el Administrador no.
+- Todas las pantallas siguen el mismo orden: en el listado, el ojo es Ver y el lápiz es Editar. La primera sección siempre es «Datos generales». En Editar, «Guardar» guarda los datos generales y las tablas se guardan de una vez; en Crear todo se guarda al presionar Guardar.
+- Usuarios: a cada persona se le asignan sus roles en la sección «Roles». Con Microsoft (Entra ID), las personas aparecen la primera vez que entran, sin roles, y la contraseña y la verificación en dos pasos las administra Microsoft.
+- Roles y acciones: tabla paginada con filtros por nombre y estado. Cada rol tiene «Datos generales» (nombre y descripción) y «Acciones» (todas las acciones con su casilla y su estado, con filtros por nombre y asignación). Un rol se puede inactivar (deja de dar sus acciones, pero las conserva) o eliminar; el Administrador no se inactiva, no se elimina ni se renombra.
 - Aprobar una historia: solo quien tiene la acción «Aprobar historia» en su rol (el Product Owner), incluso si él mismo la inició.
 - Cerrar sesión cierra todas las sesiones abiertas de la persona (y, con Microsoft, también la de Microsoft).
 
 ### Mantenimiento
 
 Cómo está funcionando el sistema: Mantenimiento › la opción.
-- Sistemas: tabla paginada con filtro por nombre; Crear registra un sistema con el enlace de su repositorio y queda activo de una vez (aparece en el campo «Sistema» de una HU). Al crearlo se lee el código y se generan su glosario y sus reglas, sin nada que aprobar. En el detalle cada tipo es una tabla con Término y Descripción: la persona puede editar, eliminar o agregar. El código se revisa solo cada 15 días para todos los sistemas: actualiza lo generado, agrega lo nuevo y no toca lo que se agregó o editó a mano (tampoco vuelve a crear lo eliminado). En «Datos generales» se ve la última y la próxima revisión.
+- Sistemas: tabla paginada con filtro por nombre; Crear registra un sistema con el enlace de su repositorio y queda activo de una vez (aparece en el campo «Sistema» de una HU). Al crearlo se lee el código y se generan su glosario y sus reglas, sin nada que aprobar. En el detalle cada tipo es una tabla con Término y Descripción; en Editar se puede agregar, editar o eliminar. Un sistema con historias de usuario no se elimina ni cambia de nombre: primero hay que eliminar sus historias. El código se revisa solo cada 15 días para todos los sistemas: actualiza lo generado, agrega lo nuevo y no toca lo que se agregó o editó a mano (tampoco vuelve a crear lo eliminado). En «Datos generales» se ve la última y la próxima revisión.
 - Pruebas automatizadas: ejecutar las pruebas y ver los resultados con el diagnóstico del Agente de Pruebas.
 - Consumo del modelo: cuántos tokens y cuánto dinero gasta cada historia, cada agente y cada día.
 - Observabilidad: alertas, cuánto tarda cada paso y cómo terminó cada historia, y el tope de gasto del mes.

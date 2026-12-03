@@ -8,7 +8,8 @@ import { bitacoraConEstado } from '../../utils/bitacora';
 import { construirReanalisis } from '../../utils/plantillaHu';
 import { EncabezadoHistoriaComponent } from './detalle/EncabezadoHistoriaComponent';
 import { AvisosHistoriaComponent } from './detalle/AvisosHistoriaComponent';
-import { NavegacionSeccionesComponent, idPanel, idPestana } from './detalle/NavegacionSeccionesComponent';
+import { NavegacionSeccionesComponent, idPanel, idPestana } from '../Comun/SeccionesComponent';
+import { SeccionDatosGeneralesComponent } from './detalle/SeccionDatosGeneralesComponent';
 import { SeccionHistoriaComponent } from './detalle/SeccionHistoriaComponent';
 import { SeccionCriteriosComponent } from './detalle/SeccionCriteriosComponent';
 import { SeccionPreguntasPendientesComponent } from './detalle/SeccionPreguntasPendientesComponent';
@@ -55,6 +56,7 @@ export const DetalleHistoriaUsuarioComponent = () => {
   const secciones = construirSecciones(story, { puedeVerConsumo });
   const activa = seccionActiva(secciones, seccionPedida);
   const contenido = {
+    datos: <SeccionDatosGeneralesComponent story={story} />,
     historia: <SeccionHistoriaComponent story={story} />,
     criterios: <SeccionCriteriosComponent story={story} />,
     preguntas: story.pendingQuestions?.length > 0 && (

@@ -19,14 +19,18 @@ import {
   MantenimientoRolesComponent, MantenimientoUsuariosComponent,
 } from '../components/Mantenimiento/MantenimientoComponent';
 import { EditarUsuarioComponent } from '../components/Mantenimiento/EditarUsuarioComponent';
+import { DetalleUsuarioComponent } from '../components/Mantenimiento/DetalleUsuarioComponent';
+import { DetalleRolComponent } from '../components/Mantenimiento/DetalleRolComponent';
+import { EditarRolComponent } from '../components/Mantenimiento/EditarRolComponent';
 import { NotificacionesComponent } from '../components/Notificaciones/NotificacionesComponent';
 import { PruebasComponent } from '../components/Pruebas/PruebasComponent';
 import { ResultadoPruebaComponent } from '../components/Pruebas/ResultadoPruebaComponent';
 import { ConsumoModeloComponent } from '../components/Metricas/ConsumoModeloComponent';
 import { ObservabilidadComponent } from '../components/Metricas/ObservabilidadComponent';
 import { ListaSistemaComponent } from '../components/Sistema/ListaSistemaComponent';
-import { RegistrarSistemaComponent } from '../components/Sistema/RegistrarSistemaComponent';
-import { FuenteSistemaComponent } from '../components/Sistema/FuenteSistemaComponent';
+import { CrearSistemaComponent } from '../components/Sistema/CrearSistemaComponent';
+import { DetalleSistemaComponent } from '../components/Sistema/DetalleSistemaComponent';
+import { EditarSistemaComponent } from '../components/Sistema/EditarSistemaComponent';
 
 // REGLA DEL MENÚ: máximo 2 niveles de profundidad (grupo › opción), por ejemplo «Mantenimiento › Observabilidad».
 // No se agregan grupos dentro de grupos, submenús, títulos de sección ni opciones que abran otro menú.
@@ -106,21 +110,30 @@ export const listaRuta = Object.freeze([
     menu: { etiqueta: 'Usuarios', corta: 'Usuarios', titulo: 'Usuarios y sus roles', orden: 71, grupo: 'seguridad' },
   },
   { ruta: 'seguridad/usuarios/nuevo', componente: EditarUsuarioComponent, accion: ACCION.USUARIO_ADMINISTRAR },
-  { ruta: 'seguridad/usuarios/:id', componente: EditarUsuarioComponent, accion: ACCION.USUARIO_ADMINISTRAR },
+  { ruta: 'seguridad/usuarios/:id', componente: DetalleUsuarioComponent, accion: ACCION.MANTENIMIENTO_VER },
+  { ruta: 'seguridad/usuarios/:id/editar', componente: EditarUsuarioComponent, accion: ACCION.USUARIO_ADMINISTRAR },
   {
     ruta: 'seguridad/roles',
     componente: MantenimientoRolesComponent,
     accion: ACCION.MANTENIMIENTO_VER,
     menu: { etiqueta: 'Roles y acciones', corta: 'Roles', titulo: 'Roles y las acciones que permiten', orden: 72, grupo: 'seguridad' },
   },
+  { ruta: 'seguridad/roles/nuevo', componente: EditarRolComponent, accion: ACCION.ROL_ADMINISTRAR },
+  { ruta: 'seguridad/roles/:id', componente: DetalleRolComponent, accion: ACCION.MANTENIMIENTO_VER },
+  { ruta: 'seguridad/roles/:id/editar', componente: EditarRolComponent, accion: ACCION.ROL_ADMINISTRAR },
   {
     ruta: 'mantenimiento/sistemas',
     componente: ListaSistemaComponent,
     accion: ACCION.SISTEMA_VER,
     menu: { etiqueta: 'Sistemas', corta: 'Sistemas', titulo: 'Sistemas que reciben historias y sus fuentes de conocimiento', orden: 82, grupo: 'mantenimiento' },
   },
-  { ruta: 'mantenimiento/sistemas/nuevo', componente: RegistrarSistemaComponent, accion: ACCION.SISTEMA_ADMINISTRAR },
-  { ruta: 'mantenimiento/sistemas/:id', componente: FuenteSistemaComponent, accion: ACCION.SISTEMA_VER },
+  { ruta: 'mantenimiento/sistemas/nuevo', componente: CrearSistemaComponent, accion: ACCION.SISTEMA_ADMINISTRAR },
+  { ruta: 'mantenimiento/sistemas/:id', componente: DetalleSistemaComponent, accion: ACCION.SISTEMA_VER },
+  {
+    ruta: 'mantenimiento/sistemas/:id/editar',
+    componente: EditarSistemaComponent,
+    accion: [ACCION.SISTEMA_ADMINISTRAR, ACCION.SISTEMA_FUENTE_APROBAR],
+  },
   {
     ruta: 'mantenimiento/pruebas',
     componente: PruebasComponent,

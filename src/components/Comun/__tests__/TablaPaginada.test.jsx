@@ -6,7 +6,7 @@ import { TablaPaginadaComponent, ventanaPagina } from '../TablaPaginadaComponent
 import { filtrarHistoria, fechaCorta, listaAnio } from '../../../utils/paginacionHistoria';
 
 describe('TablaPaginadaComponent', () => {
-  it('muestra cinco números alrededor de la página actual, como la tabla de KADSI', () => {
+  it('muestra cinco números alrededor de la página actual', () => {
     expect(ventanaPagina(1, 3)).toEqual([1, 2, 3]);
     expect(ventanaPagina(1, 29)).toEqual([1, 2, 3, 4, 5]);
     expect(ventanaPagina(10, 29)).toEqual([8, 9, 10, 11, 12]);

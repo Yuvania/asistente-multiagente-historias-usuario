@@ -1,6 +1,6 @@
 import React from 'react';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
-import { SeccionesConPestanasComponent } from '../HistoriaUsuario/detalle/SeccionesConPestanasComponent';
+import { SeccionesConPestanasComponent } from '../Comun/SeccionesComponent';
 import { EjemploHuAyudaComponent } from './EjemploHuAyudaComponent';
 import { EquipoAyudaComponent } from './EquipoAyudaComponent';
 import { ArquitecturaAyudaComponent } from './ArquitecturaAyudaComponent';

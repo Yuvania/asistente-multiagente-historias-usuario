@@ -171,3 +171,28 @@ def test_la_gobernanza_tiene_la_ficha_de_cada_agente_y_su_umbral():
             umbral = f"{definicion.umbral_confianza:g}".replace(".", ",")
             bloque = gobernanza.split(f"nombre: '{definicion.nombre}'", 1)[1].split("nombre: '", 1)[0]
             assert f"umbral: '{umbral}" in bloque, f"El umbral de «{definicion.nombre}» en la Gobernanza no es {umbral}."
+
+
+# Pantallas con secciones que no son el detalle de un registro: la Ayuda (temas) y la solicitud de cambio (trámite).
+_SECCION_SIN_REGISTRO = {"src/components/Ayuda/AyudaComponent.jsx", "src/components/SolicitudCambio/SolicitudCambioComponent.jsx"}
+
+
+def test_las_pantallas_de_detalle_empiezan_por_datos_generales():
+    """Ver, Editar y Crear (docs/marca.md › Ver, Editar y Crear): «1. Datos generales» es siempre la primera sección."""
+    patron = re.compile(r"secciones=\{\[\s*\{\s*id: '([a-z_]+)',\s*titulo: '([^']+)'")
+    lista_pantalla = []
+    for ruta in (RAIZ / "src").rglob("*.jsx"):
+        relativa = ruta.relative_to(RAIZ).as_posix()
+        texto = ruta.read_text(encoding="utf-8")
+        if "__tests__" in ruta.parts or relativa in _SECCION_SIN_REGISTRO or "<SeccionesConPestanasComponent" not in texto:
+            continue
+        lista_pantalla.append(relativa)
+        encontrado = patron.search(texto)
+        assert encontrado, f"{relativa}: declare las secciones en línea, empezando por {{ id: 'datos', titulo: 'Datos generales' }}."
+        assert encontrado.groups() == ("datos", "Datos generales"), f"{relativa}: la primera sección debe ser «Datos generales»."
+    assert len(lista_pantalla) >= 7, "La prueba no encontró las pantallas de Ver, Editar y Crear."
+    historia = (RAIZ / "src" / "components" / "HistoriaUsuario" / "detalle" / "secciones.js").read_text(encoding="utf-8")
+    assert re.search(r"\[\s*\{ id: 'datos', titulo: 'Datos generales'", historia), \
+        "El detalle de la HU (detalle/secciones.js) debe empezar por «Datos generales»."
+    marca = (RAIZ / "docs" / "marca.md").read_text(encoding="utf-8")
+    assert "## Ver, Editar y Crear" in marca and "«1. Datos generales» es siempre la primera sección" in marca
