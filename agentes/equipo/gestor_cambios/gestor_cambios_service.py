@@ -13,6 +13,8 @@ El ciclo con el modelo y MCP lo pone la clase base; aquí va lo propio: la compa
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any
 
@@ -23,7 +25,7 @@ from agentes.analista.core.agent_registry import AgentId
 from agentes.analista.core.ciclo_agente import ConsultorAsesor
 from agentes.analista.core.azure_openai_service import AzureOpenAIService
 from agentes.analista.core.workflow_models import ChangeRecommendation
-from agentes.equipo.agente_modelo_service import AgenteModeloService, Turno
+from agentes.equipo.agente_modelo_service import AgenteModeloService, SalidaAgenteInvalidaError, Turno
 
 
 _PROMPT = ChatPromptTemplate.from_messages([
@@ -47,6 +49,28 @@ class ChangeManagerError(RuntimeError):
     """Safe error raised when change analysis cannot produce a valid contract."""
 
 
+class ChangeManagerOutputError(ChangeManagerError, SalidaAgenteInvalidaError):
+    """La salida del modelo no cumple el contrato: la base pide una corrección en la misma sesión (una vez).
+    El mensaje lo escribe el backend y solo nombra el campo, nunca el contenido."""
+
+
+_COMILLA = re.compile(r"[\"'“”«»‘’`]")
+_GUION = re.compile(r"[‐-―−]")
+
+
+def normalizar_cita(texto: str) -> str:
+    """Forma comparable de una cita: sin comillas, mayúsculas, tildes, espacios de más ni puntuación en los bordes.
+    Así una copia textual con otras comillas, otro espacio o un punto final de más sigue siendo la misma cita."""
+    base = unicodedata.normalize("NFKD", _GUION.sub("-", _COMILLA.sub("", str(texto or ""))))
+    base = "".join(letra for letra in base if not unicodedata.combining(letra))
+    return " ".join(base.casefold().split()).strip(" .,;:")
+
+
+def cita_presente(cita: str, texto: str) -> bool:
+    buscada = normalizar_cita(cita)
+    return bool(buscada) and buscada in normalizar_cita(texto)
+
+
 _TAREA = (
     "Compara la solicitud nueva con la HU aprobada, clasifícala como aclaración o cambio de alcance, "
     "identifica la causa raíz y propone una lección para el checklist de vacíos. Consulta HU similares y "
@@ -66,8 +90,8 @@ class GestorCambiosService(AgenteModeloService[ChangeRecommendation]):
     agente = AgentId.CHANGE_MANAGER
     titulo_sesion = "Gestor de Cambios: comparar HU aprobada"
     error_preparacion = ChangeManagerError
-    # La comparación se valida contra los textos originales; una salida inválida no se corrige, se rechaza.
-    corregir_salida = False
+    # La comparación se valida contra los textos originales. Si una cita no aparece se pide una corrección (una vez)
+    # y la respuesta corregida se vuelve a validar igual: una cita que no existe nunca pasa.
 
     def __init__(
         self,
@@ -141,17 +165,22 @@ class GestorCambiosService(AgenteModeloService[ChangeRecommendation]):
             return "\n".join(str(message.content) for message in rendered)
 
         def interpretar(generado: dict[str, Any], _turno: Turno) -> ChangeRecommendation:
+            # Nunca se incluye la salida del modelo ni el texto de la persona en el error: solo el campo que falló.
             try:
                 recommendation = ChangeRecommendation.model_validate(parser.parse(generado["text"]))
-                for difference in recommendation.comparison:
-                    if difference.approved_excerpt not in approved_text:
-                        raise ValueError("approved excerpt is not present in the HU")
-                    if difference.request_excerpt not in change_request:
-                        raise ValueError("request excerpt is not present in the request")
-                return recommendation
             except Exception as exc:
-                # Never include raw model output or user content in exceptions/logs.
-                raise ChangeManagerError("El Gestor de Cambios no produjo una comparación válida.") from exc
+                raise ChangeManagerOutputError(
+                    "el JSON no cumple el esquema (revisa recommendation, comparison, impact, rationale y la "
+                    "categoría de cada lección)") from exc
+            for indice, difference in enumerate(recommendation.comparison):
+                if not cita_presente(difference.approved_excerpt, approved_text):
+                    raise ChangeManagerOutputError(
+                        f"comparison[{indice}].approved_excerpt debe copiar textualmente un fragmento de un solo "
+                        "campo de approved_story")
+                if not cita_presente(difference.request_excerpt, change_request):
+                    raise ChangeManagerOutputError(
+                        f"comparison[{indice}].request_excerpt debe copiar textualmente un fragmento de new_request")
+            return recommendation
 
         return await self._ejecutar_turno(
             tarea=_TAREA,

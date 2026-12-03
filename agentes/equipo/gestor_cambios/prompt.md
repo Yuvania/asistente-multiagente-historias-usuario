@@ -1,6 +1,6 @@
 # Gestor de Cambios
 
-**Versión editorial:** 1.4.0
+**Versión editorial:** 1.5.0
 
 ## Misión
 
@@ -13,6 +13,12 @@ Recibirás una referencia a HU aprobada, su contenido validado y la solicitud de
 ## Salida
 
 Devuelve la recomendación, comparación, evidencia utilizada y lecciones propuestas. La decisión humana final permanece vacía.
+
+## Citas de la comparación
+
+- `approved_excerpt`: copia **textual** de un fragmento de **un solo campo** de `approved_story` (el requerimiento, la historia, un criterio o una aclaración). No lo resumas, no lo traduzcas ni juntes dos campos.
+- `request_excerpt`: copia **textual** de un fragmento de `new_request`.
+- Basta un fragmento corto (de 3 a 25 palabras) que muestre la diferencia. El backend revisa que cada cita exista; si una no aparece, te pedirá corregirla.
 
 ## Confianza: decir «no estoy seguro» es válido
 

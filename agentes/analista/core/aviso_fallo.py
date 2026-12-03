@@ -41,6 +41,7 @@ _NOMBRE_ERROR = {
     "WriterOutputError": "AGENT_OUTPUT_INVALID",
     "TechnicalAdvisorOutputError": "AGENT_OUTPUT_INVALID",
     "ChangeManagerError": "AGENT_OUTPUT_INVALID",
+    "ChangeManagerOutputError": "AGENT_OUTPUT_INVALID",
     "SalidaAgenteInvalidaError": "AGENT_OUTPUT_INVALID",
     "TechnicalAdvisorError": "MCP_UNAVAILABLE",
     "WorkflowDependencyError": "DEPENDENCY_UNAVAILABLE",

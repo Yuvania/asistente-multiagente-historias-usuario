@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentes.analista.core.agent_registry import AgentId
-from agentes.equipo.gestor_cambios.gestor_cambios_service import GestorCambiosService, ChangeManagerError
+from agentes.equipo.gestor_cambios.gestor_cambios_service import ChangeManagerError, GestorCambiosService, cita_presente
 from agentes.analista.core.workflow_graph import WorkflowNotInterruptedError, WorkflowRuntime
 from agentes.analista.core.workflow_models import (
     ChangeDecision,
@@ -204,10 +204,67 @@ async def test_change_manager_rejects_comparison_excerpts_not_present_in_source_
         async def wait_for_assistant(self, *_args, **_kwargs):
             return {"text": output}
 
-    with pytest.raises(ChangeManagerError, match="comparación válida"):
+    # Se pide una corrección (una vez); si sigue sin la cita, el error nombra el campo, nunca el contenido.
+    with pytest.raises(ChangeManagerError, match="approved_excerpt") as error:
         await GestorCambiosService(client_factory=FakeOpenCodeClient).evaluate(
             approved_story_id=APPROVED_ID, change_request=REQUEST, repository=RepositoryDouble(),
         )
+    assert "dato inventado" not in str(error.value)
+
+
+def test_una_cita_con_otras_comillas_mayusculas_o_espacios_sigue_siendo_la_misma():
+    assert cita_presente("«consultar  SALDO.»", "La persona puede Consultar saldo en la app")
+    assert cita_presente("período", "el periodo vigente")
+    assert not cita_presente("dato inventado", "Consultar saldo")
+    assert not cita_presente("  ", "Consultar saldo")
+
+
+@pytest.mark.asyncio
+async def test_si_una_cita_no_aparece_el_gestor_pide_corregirla_en_la_misma_sesion():
+    valida = ('{"recommendation":"aclaracion","comparison":[{"approved_excerpt":"Consultar saldo",'
+              '"request_excerpt":"consulta de movimientos","explanation":"Agrega movimientos."}],'
+              '"impact":["Impacto"],"rationale":"Justificación","lessons_proposed":[]}')
+    salida = ['{"razonamiento":"No consulto.","consultas":[]}', valida.replace("Consultar saldo", "Ver el saldo"), valida]
+    mensaje = []
+
+    class FakeOpenCodeClient:
+        def __init__(self, **_kwargs):
+            self.settings = SimpleNamespace(turn_timeout_seconds=30)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        def set_deadline(self, _deadline):
+            pass
+
+        async def server_info(self):
+            return {"version": "2.0.27"}
+
+        async def verify_agent(self, _agent):
+            return {"id": "gestor_cambios"}
+
+        async def select_model(self, _agent):
+            return {"providerID": "opencode", "id": "fake-model"}
+
+        @asynccontextmanager
+        async def session(self, **_kwargs):
+            yield {"id": "fake-session"}
+
+        async def submit_prompt(self, _session, prompt):
+            mensaje.append(prompt)
+            return {"time": {"created": 1}}
+
+        async def wait_for_assistant(self, *_args, **_kwargs):
+            return {"text": salida.pop(0)}
+
+    resultado = await GestorCambiosService(client_factory=FakeOpenCodeClient).evaluate(
+        approved_story_id=APPROVED_ID, change_request=REQUEST, repository=RepositoryDouble(),
+    )
+    assert resultado.comparison[0].approved_excerpt == "Consultar saldo"
+    assert "approved_excerpt" in mensaje[-1] and mensaje[-1].startswith("Tu respuesta anterior no cumplió")
 
 
 @pytest.mark.parametrize("kind", ["aclaracion", "cambio_alcance"])
