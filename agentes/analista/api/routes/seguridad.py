@@ -192,6 +192,14 @@ def listar_usuario(request: Request, busqueda: Annotated[str, Query(max_length=1
     return _seguridad(request).listar_usuario(busqueda)
 
 
+@router.get("/mantenimiento/usuarios/{usuario_id}", dependencies=[requiere_accion(ACCION.MANTENIMIENTO_VER)])
+def obtener_usuario(usuario_id: str, request: Request) -> dict[str, Any]:
+    encontrado = _seguridad(request).obtener_usuario(usuario_id)
+    if encontrado is None:
+        raise WorkflowApiError(ErrorCode.REPOSITORY_NOT_FOUND, "No existe ese usuario.", status_code=404)
+    return encontrado
+
+
 @router.post("/mantenimiento/usuarios", status_code=status.HTTP_201_CREATED,
              dependencies=[requiere_accion(ACCION.USUARIO_ADMINISTRAR)])
 def crear_usuario(body: UsuarioNuevo, request: Request,

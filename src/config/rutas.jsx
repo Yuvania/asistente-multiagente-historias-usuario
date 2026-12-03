@@ -18,6 +18,7 @@ import { ListaLeccionComponent } from '../components/Leccion/ListaLeccionCompone
 import {
   MantenimientoRolesComponent, MantenimientoUsuariosComponent,
 } from '../components/Mantenimiento/MantenimientoComponent';
+import { EditarUsuarioComponent } from '../components/Mantenimiento/EditarUsuarioComponent';
 import { NotificacionesComponent } from '../components/Notificaciones/NotificacionesComponent';
 import { PruebasComponent } from '../components/Pruebas/PruebasComponent';
 import { ResultadoPruebaComponent } from '../components/Pruebas/ResultadoPruebaComponent';
@@ -104,6 +105,8 @@ export const listaRuta = Object.freeze([
     accion: ACCION.MANTENIMIENTO_VER,
     menu: { etiqueta: 'Usuarios', corta: 'Usuarios', titulo: 'Usuarios y sus roles', orden: 71, grupo: 'seguridad' },
   },
+  { ruta: 'seguridad/usuarios/nuevo', componente: EditarUsuarioComponent, accion: ACCION.USUARIO_ADMINISTRAR },
+  { ruta: 'seguridad/usuarios/:id', componente: EditarUsuarioComponent, accion: ACCION.USUARIO_ADMINISTRAR },
   {
     ruta: 'seguridad/roles',
     componente: MantenimientoRolesComponent,

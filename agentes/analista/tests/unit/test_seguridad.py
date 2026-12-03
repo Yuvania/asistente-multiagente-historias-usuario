@@ -127,6 +127,12 @@ def test_api_pide_sesion_y_respeta_acciones(repositorio):
     acciones = cliente.get("/api/analista/mantenimiento/acciones", headers=admin).json()
     assert {a["codigo"] for a in acciones} == CODIGO_ACCION
 
+    leido = cliente.get(f"/api/analista/mantenimiento/usuarios/{creado.json()['id']}", headers=admin)
+    assert leido.status_code == 200 and leido.json()["nombre"] == "Luis Vega"
+    assert [r["nombre"] for r in leido.json()["roles"]] == ["Consulta"]
+    assert cliente.get("/api/analista/mantenimiento/usuarios/no-existe", headers=admin).status_code == 404
+    assert cliente.get(f"/api/analista/mantenimiento/usuarios/{creado.json()['id']}", headers=luis).status_code == 403
+
     desactivar = cliente.put(f"/api/analista/mantenimiento/usuarios/{creado.json()['id']}", headers=admin,
                              json={"activo": False})
     assert desactivar.status_code == 200

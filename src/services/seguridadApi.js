@@ -14,6 +14,7 @@ export const mantenimientoApi = Object.freeze({
   listarUsuario: (busqueda = '', { signal } = {}) => request(
     `/mantenimiento/usuarios${busqueda ? `?busqueda=${encodeURIComponent(busqueda)}` : ''}`, { signal },
   ),
+  obtenerUsuario: (id) => request(`/mantenimiento/usuarios/${encodeURIComponent(id)}`),
   crearUsuario: (datos) => request('/mantenimiento/usuarios', { method: 'POST', body: datos }),
   actualizarUsuario: (id, datos) => request(`/mantenimiento/usuarios/${encodeURIComponent(id)}`, { method: 'PUT', body: datos }),
   listarRol: ({ signal } = {}) => request('/mantenimiento/roles', { signal }),

@@ -31,7 +31,20 @@ test.describe('Seguridad', { tag: '@seguridad' }, () => {
     const tabla = page.getByRole('table');
     await expect(tabla.getByText('Product Owner de prueba')).toBeVisible();
     await expect(tabla.getByText('analista.prueba')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Nuevo usuario' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Crear' })).toBeVisible();
+  });
+
+  test('editar un usuario abre su propia pantalla, sin el listado, y Atrás vuelve al listado', { tag: '@usuarios' }, async ({ page }) => {
+    await page.route('**/api/analista/mantenimiento/usuarios/u-po', (route) => route.fulfill({ status: 200, json: LISTA_USUARIO[0] }));
+    await page.goto('/seguridad/usuarios', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Editar a Product Owner de prueba' }).click();
+    await expect(page).toHaveURL(/\/seguridad\/usuarios\/u-po$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar usuario' })).toBeVisible();
+    await expect(page.getByLabel('Product Owner')).toBeChecked();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Usuarios' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Usuarios' })).toBeVisible();
   });
 
   test('las acciones de un rol se muestran por nombre y no por código', { tag: '@roles' }, async ({ page }) => {

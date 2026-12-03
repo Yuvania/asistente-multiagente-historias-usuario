@@ -53,11 +53,11 @@ const PaginaSeguridad = ({ titulo, descripcion, children, seguridad, error }) =>
 );
 
 export const MantenimientoUsuariosComponent = () => {
-  const { seguridad, listaRol, error, cargarRol } = useSeguridad();
+  const { seguridad, listaRol, error } = useSeguridad();
   return (
-    <PaginaSeguridad titulo="Usuarios" descripcion="Busque a una persona y asígnele o quítele roles. Un cambio aplica de inmediato."
+    <PaginaSeguridad titulo="Usuarios" descripcion="Busque a una persona y edítela para asignarle o quitarle roles. Un cambio aplica de inmediato."
       seguridad={seguridad} error={error}>
-      <UsuariosMantenimientoComponent listaRol={listaRol} alCambiar={cargarRol} />
+      <UsuariosMantenimientoComponent listaRol={listaRol} />
     </PaginaSeguridad>
   );
 };

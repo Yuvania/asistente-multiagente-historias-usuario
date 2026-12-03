@@ -2,15 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TituloPaginaComponent } from '../Comun/TituloPaginaComponent';
 import { EVENTO_SINCRONIZADO, getStoredStories } from '../../utils/storage';
-import { PlusCircle, CheckCircle2, Clock, HelpCircle } from 'lucide-react';
+import { PlusCircle, CheckCircle2, Clock, HelpCircle, ShieldAlert } from 'lucide-react';
 import { TarjetaComponent } from '../Comun/TarjetaComponent';
 import { UltimasHistoriasComponent } from './UltimasHistoriasComponent';
 import { usePendientes } from '../../hooks/usePendientes';
+import { EstadoVacioComponent } from '../Comun/EstadoVacioComponent';
+import { useSesion } from '../Sesion/SesionContext';
+import { ACCION } from '../../config/acciones';
 
 export const TableroComponent = () => {
   const navigate = useNavigate();
   const [stories, setStories] = useState([]);
   const { por_decidir: porDecidir } = usePendientes();
+  const { puede, usuario, seguridad } = useSesion();
+  // Sin ningún rol no hay nada que mostrar: se explica qué hacer en vez de un panel vacío.
+  const sinRol = Boolean(seguridad && usuario && (usuario.acciones ?? []).length === 0);
+  const puedeVer = puede(ACCION.HISTORIA_VER);
 
   useEffect(() => {
     const refrescar = () => setStories(getStoredStories());
@@ -23,12 +30,29 @@ export const TableroComponent = () => {
   const inAnalysisCount = stories.filter(s => s.status === 'en_analisis' || s.status === 'borrador').length;
   const pendingCount = stories.filter(s => s.status === 'pendiente_de_informacion').length;
 
+  const titulo = (
+    <TituloPaginaComponent
+      title="Panel de Historias de Usuario"
+      description="Seguimiento de las historias del equipo, de la minuta a la aprobación."
+    />
+  );
+
+  if (sinRol) {
+    return (
+      <div>
+        {titulo}
+        <EstadoVacioComponent
+          icon={ShieldAlert}
+          title="Su usuario todavía no tiene un rol"
+          description="Pida a una persona administradora que le asigne uno en Seguridad › Usuarios. Mientras tanto, puede consultar la Ayuda."
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
-      <TituloPaginaComponent
-        title="Panel de Historias de Usuario"
-        description="Seguimiento de las historias del equipo, de la minuta a la aprobación."
-      />
+      {titulo}
 
       {porDecidir.length > 0 && (
         <section className="tablero-pendiente" aria-label="Espera su decisión">
@@ -51,12 +75,15 @@ export const TableroComponent = () => {
             Cree una historia a partir de una minuta o un requerimiento.
           </p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={() => navigate('/historias/nueva')}>
-          <PlusCircle size={18} />
-          Nueva historia
-        </button>
+        {puede(ACCION.HISTORIA_CREAR) && (
+          <button type="button" className="btn btn--primary" onClick={() => navigate('/historias/nueva')}>
+            <PlusCircle size={18} />
+            Nueva historia
+          </button>
+        )}
       </section>
 
+      {puedeVer && (<>
       <div className="grid-3">
         <TarjetaComponent title="Aprobadas">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
@@ -89,6 +116,7 @@ export const TableroComponent = () => {
       <div style={{ marginTop: '1.5rem' }}>
         <UltimasHistoriasComponent stories={stories} onVer={(id) => navigate(`/historias/${id}`)} onVerTodas={() => navigate('/historias')} />
       </div>
+      </>)}
     </div>
   );
 };
