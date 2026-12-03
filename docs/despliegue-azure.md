@@ -70,6 +70,7 @@ Desde ahí, cada push a `main-azure` con las pruebas en verde se publica solo. R
 | La revisión no arranca: «secret … not found» | Falta un secreto en Key Vault: vuelva a ejecutar el script |
 | `RequestDisallowedByPolicy` | Falta un tipo en la directiva (paso 1) |
 | No inicia sesión: «redirect URI mismatch» | La dirección de regreso no está en Entra ID (el script la agrega; revise *Registros de aplicaciones › Autenticación*) |
+| Faltan datos (por ejemplo, un solo sistema y ninguna HU) | `DATABASE_URL` sin `/<base>` al final: SQL Server conecta a `master`. Corrija el secreto en Key Vault y ejecute el script (vuelve a leer las claves y reinicia). Después, borre las tablas que la aplicación creó en `master` |
 | Lento al entrar | Estaba en cero y está despertando; para una presentación use 1 réplica mínima |
 
 Los registros de la aplicación están en *Container Apps › historias-de-usuario › Supervisión › Secuencia de registro*, y las trazas siguen en Application Insights.

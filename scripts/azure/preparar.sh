@@ -68,9 +68,13 @@ guardar() {
   echo "  ✗ No se pudo guardar $nombre. Revise que su cuenta tenga «Key Vault Secrets Officer»."; exit 1
 }
 pedir() {
-  local nombre="$1" descripcion="$2" valor=""
+  local nombre="$1" descripcion="$2" patron="${3:-.}" valor=""
   if existe "$nombre" && [[ "$REEMPLAZAR" != "--reemplazar" ]]; then echo "  = $nombre (ya existe)"; return 0; fi
-  while [[ -z "$valor" ]]; do read -rsp "  $descripcion: " valor; echo; done
+  while true; do
+    read -rsp "  $descripcion: " valor; echo
+    [[ -n "$valor" && "$valor" =~ $patron ]] && break
+    echo "  ✗ El valor no tiene el formato esperado. Intente de nuevo."
+  done
   guardar "$nombre" "$valor"
 }
 
@@ -86,7 +90,8 @@ else
   echo "  = sesion-secreto (ya existe)"
 fi
 
-pedir database-url "DATABASE_URL completa (mssql://usuario:clave@servidor:1433/base)"
+# Debe terminar en /<base>: sin ella, SQL Server conecta a «master» y la aplicación crea ahí sus tablas.
+pedir database-url "DATABASE_URL completa (mssql://usuario:clave@servidor:1433/base)" '^mssql://[^:]+:.+@[^/]+:[0-9]+/[A-Za-z0-9_-]+$'
 pedir entra-client-secret "Secreto de cliente de Entra ID (ENTRA_CLIENT_SECRET)"
 pedir repositorio-token-azure-devops "Token de Azure DevOps con Code › Read (REPOSITORIO_TOKEN_AZURE_DEVOPS)"
 pedir github-pruebas-token "Token de GitHub para las pruebas automatizadas (GITHUB_PRUEBAS_TOKEN)"
@@ -126,7 +131,16 @@ cat <<FIN
 FIN
 
 if az containerapp show -g "$GRUPO" -n "$APLICACION" -o none 2>/dev/null; then
+  # Container Apps guarda el valor de Key Vault hasta 30 minutos: se vuelven a declarar las referencias para que
+  # lea las versiones nuevas ya, y se reinicia.
+  IDENTIDAD="$(az identity show -g "$GRUPO" -n id-historias-aplicacion --query id -o tsv)"
+  LISTA_REFERENCIA=()
+  for secreto in azure-openai-api-key azure-search-api-key azure-storage-key applicationinsights-connection-string \
+                 database-url entra-client-secret sesion-secreto repositorio-token-azure-devops github-pruebas-token; do
+    LISTA_REFERENCIA+=("$secreto=keyvaultref:https://$ALMACEN.vault.azure.net/secrets/$secreto,identityref:$IDENTIDAD")
+  done
+  az containerapp secret set -g "$GRUPO" -n "$APLICACION" --secrets "${LISTA_REFERENCIA[@]}" -o none --only-show-errors
   REVISION="$(az containerapp show -g "$GRUPO" -n "$APLICACION" --query properties.latestRevisionName -o tsv)"
   az containerapp revision restart -g "$GRUPO" -n "$APLICACION" --revision "$REVISION" -o none
-  echo "  ✓ La aplicación se reinició para tomar las claves nuevas."
+  echo "  ✓ La aplicación leyó las claves nuevas de Key Vault y se reinició."
 fi
