@@ -66,7 +66,7 @@ Desde ahí, cada push a `main-azure` con las pruebas en verde se publica solo. R
 | Síntoma | Qué revisar |
 |---|---|
 | El job «desplegar-azure» no aparece o se omite | Faltan las variables de GitHub o el ambiente `produccion` |
-| `AADSTS700213` o no encuentra la credencial federada | El ambiente se llama distinto de `produccion` o el repositorio cambió de nombre: vuelva a ejecutar el script |
+| `AADSTS700213` o no encuentra la credencial federada | El ambiente se llama distinto de `produccion`, el repositorio cambió de nombre o GitHub envía la identidad con id. inmutables (`repo:dueño@id/nombre@id:…`): vuelva a ejecutar el script, que registra los dos formatos |
 | La revisión no arranca: «secret … not found» | Falta un secreto en Key Vault: vuelva a ejecutar el script |
 | `RequestDisallowedByPolicy` | Falta un tipo en la directiva (paso 1) |
 | No inicia sesión: «redirect URI mismatch» | La dirección de regreso no está en Entra ID (el script la agrega; revise *Registros de aplicaciones › Autenticación*) |

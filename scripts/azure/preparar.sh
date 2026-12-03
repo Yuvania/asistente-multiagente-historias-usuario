@@ -38,8 +38,14 @@ done
 echo "Proveedores de recursos registrados."
 
 paso "2/5 Base: Key Vault, Container Registry, entorno e identidades (tarda unos minutos)"
+# GitHub puede enviar la identidad con los id. inmutables de la cuenta y del repositorio: se registran los dos formatos.
+DATOS_REPOSITORIO="$(curl -fsS "https://api.github.com/repos/$REPOSITORIO" || true)"
+PROPIETARIO_ID="$(jq -r '.owner.id // empty' <<<"$DATOS_REPOSITORIO" 2>/dev/null || true)"
+REPOSITORIO_ID="$(jq -r '.id // empty' <<<"$DATOS_REPOSITORIO" 2>/dev/null || true)"
+[[ -n "$REPOSITORIO_ID" ]] || echo "  (No se leyeron los id. del repositorio en GitHub: solo se registra el formato clásico.)"
 az deployment group create -g "$GRUPO" -n historias-base -f infra/azure/base.bicep \
-  -p githubRepositorio="$REPOSITORIO" administradoraOid="$YO" -o none
+  -p githubRepositorio="$REPOSITORIO" administradoraOid="$YO" \
+     githubPropietarioId="$PROPIETARIO_ID" githubRepositorioId="$REPOSITORIO_ID" -o none
 salida() { az deployment group show -g "$GRUPO" -n historias-base --query "properties.outputs.$1.value" -o tsv; }
 ALMACEN="$(salida almacenClave)"
 DOMINIO="$(salida dominioEntorno)"

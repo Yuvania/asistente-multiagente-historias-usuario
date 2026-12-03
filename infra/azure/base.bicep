@@ -17,6 +17,12 @@ param githubRepositorio string
 @description('Ambiente de GitHub Actions autorizado para desplegar.')
 param githubAmbiente string = 'produccion'
 
+@description('Id. numérico de la cuenta dueña del repositorio en GitHub. Algunos repositorios envían la identidad con los id. inmutables (repo:dueño@id/nombre@id:...). Vacío para omitir.')
+param githubPropietarioId string = ''
+
+@description('Id. numérico del repositorio en GitHub (ver githubPropietarioId).')
+param githubRepositorioId string = ''
+
 @description('Id. de objeto de quien administra las claves (recibe «Key Vault Secrets Officer»). Vacío para omitir.')
 param administradoraOid string = ''
 
@@ -58,6 +64,19 @@ resource credencialGithub 'Microsoft.ManagedIdentity/userAssignedIdentities/fede
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
     subject: 'repo:${githubRepositorio}:environment:${githubAmbiente}'
+    audiences: ['api://AzureADTokenExchange']
+  }
+}
+
+// Misma identidad con los id. inmutables de GitHub. Las credenciales de una identidad se crean de a una.
+var partesRepositorio = split(githubRepositorio, '/')
+resource credencialGithubInmutable 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = if (!empty(githubPropietarioId) && !empty(githubRepositorioId)) {
+  parent: identidadDespliegue
+  name: 'github-${githubAmbiente}-id'
+  dependsOn: [credencialGithub]
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${partesRepositorio[0]}@${githubPropietarioId}/${partesRepositorio[1]}@${githubRepositorioId}:environment:${githubAmbiente}'
     audiences: ['api://AzureADTokenExchange']
   }
 }
